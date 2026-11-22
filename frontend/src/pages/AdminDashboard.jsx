@@ -436,6 +436,7 @@ const AdminDashboard = () => {
                         { to: '/admin/ml-dataset', icon: '📁', label: 'ML Dataset Studio', desc: 'Phase 9 dataset collection', color: 'from-purple-50 to-purple-100 border-purple-200 text-purple-700' },
                         { to: '/admin/ml-model', icon: '🤖', label: 'ML Models Management', desc: 'Phase 10 model training & metrics', color: 'from-pink-50 to-pink-100 border-pink-200 text-pink-700' },
                         { to: '/predict', icon: '🔮', label: 'Feasibility Predictor', desc: 'Real-time project ML inference', color: 'from-sky-50 to-sky-100 border-sky-200 text-sky-700' },
+                        { to: '/admin/risks', icon: '🛡️', label: 'Risk Governance (Phase 11)', desc: 'Early warning & project risk analysis', color: 'from-red-50 to-orange-100 border-orange-200 text-orange-800' },
                     ].map(({ to, icon, label, desc, color }) => (
                         <Link
                             key={to}

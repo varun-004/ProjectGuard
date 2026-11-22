@@ -23,12 +23,15 @@ const Navbar = () => {
         { to: '/assessments', label: 'Assessments', icon: '✦' },
         { to: '/recommendations', label: 'Recommendations', icon: '✨' },
         { to: '/predict',   label: '🎯 Feasibility', icon: '🎯' },
+        { to: '/risks',     label: '🛡️ Risk Analysis', icon: '🛡️' },
     ];
 
     const adminLinks = [
         { to: '/admin', label: '🔐 Admin', icon: '🔐' },
+        { to: '/admin/risks', label: '🛡️ Risk Center', icon: '🛡️' },
         { to: '/admin/ml-dataset', label: '📊 ML Dataset', icon: '📊' },
         { to: '/admin/ml-model', label: '🤖 ML Models', icon: '🤖' },
+        { to: '/risks', label: '⚡ Project Risks', icon: '⚡' },
         { to: '/predict', label: '🎯 Feasibility', icon: '🎯' },
         { to: '/dashboard', label: 'Dashboard', icon: '⊞' },
         { to: '/recommendations', label: 'Projects', icon: '📂' },

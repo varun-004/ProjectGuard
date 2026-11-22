@@ -12,6 +12,8 @@ import AdminDashboard from './pages/AdminDashboard';
 import MlDatasetManagement from './pages/MlDatasetManagement';
 import MlModelManagement from './pages/MlModelManagement';
 import ProjectFeasibilityPredictor from './pages/ProjectFeasibilityPredictor';
+import ProjectRiskDashboard from './pages/ProjectRiskDashboard';
+import AdminRiskOverview from './pages/AdminRiskOverview';
 import ProtectedRoute from './components/ProtectedRoute';
 import OAuth2RedirectHandler from './pages/OAuth2RedirectHandler';
 
@@ -40,6 +42,9 @@ function App() {
                 <Route path="/admin/ml-model" element={<MlModelManagement />} />
                 <Route path="/ml-model" element={<MlModelManagement />} />
                 <Route path="/predict" element={<ProjectFeasibilityPredictor />} />
+                <Route path="/risks" element={<ProjectRiskDashboard />} />
+                <Route path="/risks/:projectId" element={<ProjectRiskDashboard />} />
+                <Route path="/admin/risks" element={<AdminRiskOverview />} />
               </Route>
               
               {/* Fallback */}
