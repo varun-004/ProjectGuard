@@ -195,6 +195,16 @@ public class SecurityConfig {
                                 "/api/ml-model/**"
                         ).hasRole("ADMIN")
 
+                        // Phase 11: Project Execution, Risk Analysis & Early Warnings
+                        .requestMatchers(
+                                "/api/projects/**",
+                                "/api/milestones/**",
+                                "/api/tasks/**",
+                                "/api/risks/**",
+                                "/api/early-warnings/**",
+                                "/api/mitigation-actions/**"
+                        ).hasAnyRole("STUDENT", "ADMIN")
+
                         // Everything else requires authentication
                         .anyRequest().authenticated()
                 )
