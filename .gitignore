@@ -1,9 +1,12 @@
-﻿# Dependencies
+# Dependencies
 node_modules/
 frontend/dist/
 
 # Python
 ml-service/.venv/
+ml-service/.venv312/
+.venv/
+.venv*/
 __pycache__/
 *.py[cod]
 *.egg-info/
