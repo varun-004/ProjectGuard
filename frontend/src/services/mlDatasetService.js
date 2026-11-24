@@ -35,6 +35,31 @@ const mlDatasetService = {
         return api.post('/ml-dataset/register', payload);
     },
 
+    // ── Phase 12 Outcome Submission & Verification Workflow ──
+    submitOutcome: (payload) => {
+        return api.post('/ml-dataset/outcome/submit', payload);
+    },
+
+    getMyOutcomeSubmissions: () => {
+        return api.get('/ml-dataset/outcome/my-submissions');
+    },
+
+    getPendingVerifications: (page = 0, size = 20) => {
+        return api.get(`/ml-dataset/outcome/pending-verifications?page=${page}&size=${size}`);
+    },
+
+    getEvaluationAssistance: (id) => {
+        return api.get(`/ml-dataset/outcome/${id}/evaluation-assistance`);
+    },
+
+    verifyOutcome: (id, payload) => {
+        return api.put(`/ml-dataset/outcome/${id}/verify`, payload);
+    },
+
+    getDatasetGovernance: () => {
+        return api.get('/ml-dataset/governance/quality');
+    },
+
     downloadCleanedCsv: async () => {
         const response = await api.get('/ml-dataset/export', {
             responseType: 'blob'

@@ -1,8 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import mlModelService from '../services/mlModelService';
 import studentService from '../services/studentService';
+import recommendationService from '../services/recommendationService';
+import mlDatasetService from '../services/mlDatasetService';
 
 const ProjectFeasibilityPredictor = () => {
+    const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'submit_outcome' | 'my_submissions' | 'simulator'
+
+    // ── Simulation / What-If Form State ──
     const [formData, setFormData] = useState({
         student_skill_level: 2.8,
         skill_gap: 5.0,
@@ -17,31 +22,45 @@ const ProjectFeasibilityPredictor = () => {
     });
 
     const [modelStatus, setModelStatus] = useState(null);
-    const [predictionResult, setPredictionResult] = useState(null);
+    const [simResult, setSimResult] = useState(null);
     const [loading, setLoading] = useState(false);
     const [statusLoading, setStatusLoading] = useState(true);
     const [error, setError] = useState(null);
     const [message, setMessage] = useState(null);
 
-    const loadDemoProject = () => {
-        setFormData({
-            student_skill_level: 1.38,
-            skill_gap: 10.67,
-            project_complexity: 'MEDIUM',
-            team_size: 2,
-            available_hours_per_week: 15.0,
-            technology_familiarity: 1.45,
-            number_of_requirements: 5,
-            number_of_features: 5,
-            previous_experience: 0.0,
-            estimated_effort: 90.0
-        });
-        setMessage("Loaded actual parameters for recommended project: 'Non-Invasive Industrial Machine Health Monitoring'");
-        setError(null);
-    };
+    // ── Profile-based Authentic Feasibility State ──
+    const [recommendedProjects, setRecommendedProjects] = useState([]);
+    const [selectedProjectId, setSelectedProjectId] = useState('');
+    const [profilePrediction, setProfilePrediction] = useState(null);
+    const [profileLoading, setProfileLoading] = useState(false);
+    const [profileError, setProfileError] = useState(null);
 
+    // ── Outcome Submission Form State ──
+    const [submissionData, setSubmissionData] = useState({
+        projectId: '',
+        actualCompletionDate: new Date().toISOString().split('T')[0],
+        actualEffortHours: 120.0,
+        requirementsAchieved: 5,
+        featuresCompleted: 4,
+        timelineVarianceDays: 0,
+        finalCompletionStatus: 'COMPLETED',
+        technicalDifficulties: '',
+        resourceLimitations: '',
+        delayReasons: '',
+        evidence: '',
+        submissionNotes: ''
+    });
+    const [submittingOutcome, setSubmittingOutcome] = useState(false);
+    const [submissionError, setSubmissionError] = useState(null);
+    const [submissionSuccess, setSubmissionSuccess] = useState(null);
+
+    // ── Student Submissions History State ──
+    const [mySubmissions, setMySubmissions] = useState([]);
+    const [submissionsLoading, setSubmissionsLoading] = useState(false);
+
+    // ── Initial Data Load ──
     useEffect(() => {
-        const fetchStatusAndProfile = async () => {
+        const initData = async () => {
             setStatusLoading(true);
             try {
                 const statusRes = await mlModelService.getModelStatus();
@@ -51,26 +70,134 @@ const ProjectFeasibilityPredictor = () => {
             }
 
             try {
-                const profileRes = await studentService.getProfile();
+                const profileRes = await studentService.getMyProfile();
                 if (profileRes.data) {
                     const p = profileRes.data;
                     setFormData(prev => ({
                         ...prev,
-                        available_hours_per_week: p.availableHoursPerWeek || prev.available_hours_per_week,
-                        previous_experience: p.yearsOfExperience !== undefined ? p.yearsOfExperience : prev.previous_experience
+                        available_hours_per_week: p.availableTimeWeeks ? Number(p.availableTimeWeeks) : prev.available_hours_per_week,
+                        team_size: p.teamSize || prev.team_size
                     }));
                 }
             } catch {
-                // profile fetch is optional
+                // ignore
+            }
+
+            try {
+                const recRes = await recommendationService.getRecommendations();
+                const list = recRes.data?.recommendations || (Array.isArray(recRes.data) ? recRes.data : []);
+                setRecommendedProjects(list);
+                if (list.length > 0) {
+                    const firstId = list[0].projectId || list[0].id;
+                    setSelectedProjectId(String(firstId));
+                    setSubmissionData(prev => ({ ...prev, projectId: String(firstId) }));
+                }
+            } catch {
+                // recommendations might be empty if student has not completed profile
             } finally {
                 setStatusLoading(false);
             }
         };
 
-        fetchStatusAndProfile();
+        initData();
     }, []);
 
-    const handleChange = (e) => {
+    // ── Fetch Profile-based Feasibility ──
+    const fetchProfileFeasibility = useCallback(async (projectId) => {
+        if (!projectId) return;
+        setProfileLoading(true);
+        setProfileError(null);
+        try {
+            const res = await mlModelService.predictProjectFeasibility(projectId);
+            setProfilePrediction(res.data);
+        } catch (err) {
+            setProfileError(err.response?.data?.message || err.message || 'Failed to calculate profile feasibility.');
+            setProfilePrediction(null);
+        } finally {
+            setProfileLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (selectedProjectId && activeTab === 'profile') {
+            fetchProfileFeasibility(selectedProjectId);
+        }
+    }, [selectedProjectId, activeTab, fetchProfileFeasibility]);
+
+    // ── Fetch My Submissions ──
+    const loadMySubmissions = useCallback(async () => {
+        setSubmissionsLoading(true);
+        try {
+            const res = await mlDatasetService.getMyOutcomeSubmissions();
+            setMySubmissions(res.data || []);
+        } catch (err) {
+            console.error('Failed to load my submissions:', err);
+        } finally {
+            setSubmissionsLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (activeTab === 'my_submissions') {
+            loadMySubmissions();
+        }
+    }, [activeTab, loadMySubmissions]);
+
+    // ── Handle Outcome Submission ──
+    const handleOutcomeSubmit = async (e) => {
+        e.preventDefault();
+        setSubmittingOutcome(true);
+        setSubmissionError(null);
+        setSubmissionSuccess(null);
+
+        if (!submissionData.projectId) {
+            setSubmissionError('Please select a project to submit outcome for.');
+            setSubmittingOutcome(false);
+            return;
+        }
+
+        if (!submissionData.evidence || submissionData.evidence.trim().length < 10) {
+            setSubmissionError('Quality & acceptance evidence is required (at least 10 characters).');
+            setSubmittingOutcome(false);
+            return;
+        }
+
+        try {
+            const payload = {
+                projectId: Number(submissionData.projectId),
+                actualCompletionDate: submissionData.actualCompletionDate,
+                actualEffortHours: Number(submissionData.actualEffortHours),
+                requirementsAchieved: Number(submissionData.requirementsAchieved),
+                featuresCompleted: Number(submissionData.featuresCompleted),
+                timelineVarianceDays: Number(submissionData.timelineVarianceDays),
+                finalCompletionStatus: submissionData.finalCompletionStatus,
+                technicalDifficulties: submissionData.technicalDifficulties,
+                resourceLimitations: submissionData.resourceLimitations,
+                delayReasons: submissionData.delayReasons,
+                evidence: submissionData.evidence.trim(),
+                submissionNotes: submissionData.submissionNotes
+            };
+
+            await mlDatasetService.submitOutcome(payload);
+            setSubmissionSuccess('Project outcome successfully submitted for evaluation and verification! An authorized evaluator will review your evidence.');
+            setSubmissionData(prev => ({
+                ...prev,
+                evidence: '',
+                technicalDifficulties: '',
+                resourceLimitations: '',
+                delayReasons: '',
+                submissionNotes: ''
+            }));
+            loadMySubmissions();
+        } catch (err) {
+            setSubmissionError(err.response?.data?.message || err.message || 'Failed to submit outcome.');
+        } finally {
+            setSubmittingOutcome(false);
+        }
+    };
+
+    // ── Handle Simulation Predict ──
+    const handleSimChange = (e) => {
         const { name, value } = e.target;
         setFormData(prev => ({
             ...prev,
@@ -82,11 +209,11 @@ const ProjectFeasibilityPredictor = () => {
         }));
     };
 
-    const handlePredict = async (e) => {
+    const handleSimPredict = async (e) => {
         e.preventDefault();
         setLoading(true);
         setError(null);
-        setPredictionResult(null);
+        setSimResult(null);
 
         try {
             const payload = {
@@ -104,16 +231,16 @@ const ProjectFeasibilityPredictor = () => {
 
             const res = await mlModelService.predict(payload);
             if (res.data?.status === 'SUCCESS' && res.data?.prediction) {
-                setPredictionResult(res.data);
+                setSimResult(res.data);
                 setError(null);
             } else {
-                setPredictionResult(null);
+                setSimResult(null);
                 setError(res.data?.message || 'Model prediction is currently unavailable.');
             }
         } catch (err) {
-            setPredictionResult(null);
+            setSimResult(null);
             if (err.response?.status === 404 || err.response?.data?.status === 'NO_MODEL') {
-                setError('No trained ML model is currently active. Model training is pending authentic verified dataset records (Minimum 50 records required).');
+                setError('No trained ML model is currently active in the registry. Production training is pending authentic verified dataset collection (Minimum 50 records required).');
             } else if (err.response?.status === 503 || err.response?.data?.status === 'UNREACHABLE') {
                 setError('ML Service is currently offline or unreachable. Please verify Python FastAPI service is running on port 8000.');
             } else if (err.response?.status === 422) {
@@ -127,344 +254,880 @@ const ProjectFeasibilityPredictor = () => {
         }
     };
 
+    const loadDemoProject = () => {
+        setFormData({
+            student_skill_level: 1.38,
+            skill_gap: 10.67,
+            project_complexity: 'MEDIUM',
+            team_size: 2,
+            available_hours_per_week: 15.0,
+            technology_familiarity: 1.45,
+            number_of_requirements: 5,
+            number_of_features: 5,
+            previous_experience: 0.0,
+            estimated_effort: 90.0
+        });
+        setMessage("Loaded benchmark data for 'Non-Invasive Industrial Machine Health Monitoring'");
+        setError(null);
+    };
+
     return (
-        <div className="max-w-4xl mx-auto space-y-8 pb-12">
+        <div className="max-w-5xl mx-auto space-y-8 pb-16 animate-fadeIn">
             {/* Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6">
                 <div>
                     <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800">ML Prediction</span>
-                        <h1 className="text-2xl font-bold text-gray-900">Project Feasibility Predictor</h1>
+                        <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-indigo-100 text-indigo-800">Phase 12</span>
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Project Feasibility Intelligence</h1>
                     </div>
-                    <p className="text-gray-600 text-sm mt-1">
-                        Estimate whether a planned student-project combination is feasible based on the trained supervised classifier.
+                    <p className="text-slate-600 text-sm mt-1">
+                        Evaluate real project viability from authentic student profile baselines, submit verified outcomes, and explore what-if scenarios.
                     </p>
                 </div>
+
+                {/* Model Status Pill */}
+                <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-medium w-fit">
+                    <span className={`w-2 h-2 rounded-full ${modelStatus?.modelAvailable ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                    <span className="text-slate-700">
+                        {statusLoading ? 'Checking model...' : modelStatus?.modelAvailable ? `Active: ${modelStatus.activeVersion} (${modelStatus.algorithm})` : 'Model Training Pending (0/50 Verified)'}
+                    </span>
+                </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex border-b border-gray-200 gap-2 overflow-x-auto">
                 <button
-                    type="button"
-                    onClick={loadDemoProject}
-                    className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold rounded-xl text-xs transition shadow-sm flex items-center gap-2 w-fit"
+                    onClick={() => setActiveTab('profile')}
+                    className={`py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${
+                        activeTab === 'profile'
+                            ? 'border-indigo-600 text-indigo-600'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
                 >
-                    ⚡ Load "Machine Health Monitoring" Data
+                    <span>🎯</span> Authentic Profile Feasibility
+                </button>
+                <button
+                    onClick={() => setActiveTab('submit_outcome')}
+                    className={`py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${
+                        activeTab === 'submit_outcome'
+                            ? 'border-indigo-600 text-indigo-600'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    <span>📝</span> Submit Project Outcome
+                </button>
+                <button
+                    onClick={() => setActiveTab('my_submissions')}
+                    className={`py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${
+                        activeTab === 'my_submissions'
+                            ? 'border-indigo-600 text-indigo-600'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    <span>📋</span> My Submissions ({mySubmissions.length})
+                </button>
+                <button
+                    onClick={() => setActiveTab('simulator')}
+                    className={`py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${
+                        activeTab === 'simulator'
+                            ? 'border-indigo-600 text-indigo-600'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    <span>🧪</span> What-If Simulator
                 </button>
             </div>
 
-            {message && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center justify-between">
-                    <span>✨ {message}</span>
-                    <button onClick={() => setMessage(null)} className="text-emerald-600 font-bold hover:underline">✕</button>
-                </div>
-            )}
+            {/* ══════════════════════════════════════════════════════════════════════ */}
+            {/* TAB 1: AUTHENTIC PROFILE FEASIBILITY                                  */}
+            {/* ══════════════════════════════════════════════════════════════════════ */}
+            {activeTab === 'profile' && (
+                <div className="space-y-6">
+                    {/* Project Selector Bar */}
+                    <div className="p-4 bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div className="w-full sm:w-auto flex-1">
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Select Project to Evaluate</label>
+                            {recommendedProjects.length > 0 ? (
+                                <select
+                                    value={selectedProjectId}
+                                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                                    className="w-full sm:max-w-md text-sm rounded-xl border border-gray-300 p-2 font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500"
+                                >
+                                    {recommendedProjects.map((p) => {
+                                        const pid = p.projectId || p.id;
+                                        return (
+                                            <option key={pid} value={pid}>
+                                                {p.title || p.projectTitle} ({p.complexityLevel || p.complexity || 'MEDIUM'})
+                                            </option>
+                                        );
+                                    })}
+                                </select>
+                            ) : (
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="number"
+                                        placeholder="Enter Project ID"
+                                        value={selectedProjectId}
+                                        onChange={(e) => setSelectedProjectId(e.target.value)}
+                                        className="text-sm rounded-xl border border-gray-300 p-2 w-44 font-medium"
+                                    />
+                                    <button
+                                        onClick={() => fetchProfileFeasibility(selectedProjectId)}
+                                        className="px-3 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold"
+                                    >
+                                        Evaluate
+                                    </button>
+                                </div>
+                            )}
+                        </div>
 
-            {/* Model Status Banner */}
-            {!statusLoading && (
-                <div className={`p-4 rounded-xl border flex items-center justify-between text-xs font-semibold ${
-                    modelStatus?.modelAvailable
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-amber-50 border-amber-200 text-amber-800'
-                }`}>
-                    <div className="flex items-center gap-2">
-                        <span className="text-base">{modelStatus?.modelAvailable ? '✅' : '⏳'}</span>
-                        <span>
-                            {modelStatus?.modelAvailable
-                                ? `Active ML Model: ${modelStatus.algorithm} (${modelStatus.activeVersion}) ready for predictions.`
-                                : 'Notice: Model training is pending authentic verified dataset collection (Minimum 50 records required).'}
-                        </span>
+                        {profilePrediction && (
+                            <div className="text-right">
+                                <span className="text-2xs uppercase tracking-wide font-bold text-slate-400">Complexity</span>
+                                <div className="text-sm font-bold text-indigo-700">{profilePrediction.projectComplexity}</div>
+                            </div>
+                        )}
                     </div>
-                    {modelStatus?.modelAvailable && (
-                        <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-2xs uppercase tracking-wider font-bold">
-                            ONLINE
-                        </span>
+
+                    {profileLoading && (
+                        <div className="p-12 text-center bg-white rounded-2xl border border-gray-100 text-slate-500 text-sm">
+                            <div className="inline-block animate-spin text-2xl mb-2">⏳</div>
+                            <p>Analyzing student competencies, Phase 7 skill gaps, and project complexity...</p>
+                        </div>
+                    )}
+
+                    {profileError && (
+                        <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700">
+                            {profileError}
+                        </div>
+                    )}
+
+                    {profilePrediction && !profileLoading && (
+                        <div className="space-y-6">
+                            {/* Feasibility Result Banner */}
+                            <div className={`p-6 rounded-2xl border ${
+                                profilePrediction.status === 'MODEL_TRAINING_PENDING'
+                                    ? 'bg-amber-50/80 border-amber-200'
+                                    : profilePrediction.prediction === 'FEASIBLE'
+                                        ? 'bg-emerald-50/80 border-emerald-200'
+                                        : 'bg-rose-50/80 border-rose-200'
+                            }`}>
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Feasibility Outcome</span>
+                                            {profilePrediction.status === 'MODEL_TRAINING_PENDING' ? (
+                                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">
+                                                    Training Pending
+                                                </span>
+                                            ) : (
+                                                <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                                                    profilePrediction.prediction === 'FEASIBLE' ? 'bg-emerald-200 text-emerald-900' : 'bg-rose-200 text-rose-900'
+                                                }`}>
+                                                    {profilePrediction.prediction}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <h3 className="text-xl font-black text-slate-900 mt-1">
+                                            {profilePrediction.projectTitle}
+                                        </h3>
+                                        <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
+                                            {profilePrediction.message}
+                                        </p>
+                                    </div>
+
+                                    {profilePrediction.probability !== null && (
+                                        <div className="text-center sm:text-right bg-white p-3 rounded-xl border border-gray-100 shadow-sm min-w-[120px]">
+                                            <span className="text-2xs uppercase text-slate-400 font-bold">Probability</span>
+                                            <div className="text-2xl font-black text-indigo-600">
+                                                {(profilePrediction.probability * 100).toFixed(1)}%
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* 10 Baseline Features Snapshot */}
+                            {profilePrediction.featureSnapshot && (
+                                <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                            Authentic Feature Snapshot (Baseline Inputs)
+                                        </h4>
+                                        <span className="text-2xs text-slate-400">10 supervised features extracted from database</span>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Skill Level</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.student_skill_level} / 4.0
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Skill Gap</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.skill_gap} pts
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Tech Familiarity</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.technology_familiarity} / 4.0
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Available Time</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.available_hours_per_week} hrs/wk
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Team Size</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.team_size} member(s)
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Requirements</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.number_of_requirements}
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Features</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.number_of_features}
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Estimated Effort</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.estimated_effort} hrs
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Experience</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.previous_experience} yrs
+                                            </div>
+                                        </div>
+                                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                            <div className="text-xs text-slate-500">Complexity</div>
+                                            <div className="text-base font-black text-slate-800 mt-0.5">
+                                                {profilePrediction.featureSnapshot.project_complexity}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Explainability Factors & Recommendations */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                {/* Positive Factors */}
+                                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-emerald-600 font-bold text-lg">✓</span>
+                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Positive Signals</h4>
+                                    </div>
+                                    <ul className="space-y-2 text-xs text-slate-600">
+                                        {profilePrediction.positiveFactors?.length > 0 ? (
+                                            profilePrediction.positiveFactors.map((f, i) => (
+                                                <li key={i} className="flex items-start gap-1.5 leading-relaxed">
+                                                    <span className="text-emerald-500">•</span>
+                                                    <span>{f}</span>
+                                                </li>
+                                            ))
+                                        ) : (
+                                            <li className="text-slate-400 italic">No strong positive factors identified.</li>
+                                        )}
+                                    </ul>
+                                </div>
+
+                                {/* Risk Factors */}
+                                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-amber-600 font-bold text-lg">⚠️</span>
+                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Risk Factors</h4>
+                                    </div>
+                                    <ul className="space-y-2 text-xs text-slate-600">
+                                        {profilePrediction.riskFactors?.length > 0 ? (
+                                            profilePrediction.riskFactors.map((r, i) => (
+                                                <li key={i} className="flex items-start gap-1.5 leading-relaxed">
+                                                    <span className="text-amber-500">•</span>
+                                                    <span>{r}</span>
+                                                </li>
+                                            ))
+                                        ) : (
+                                            <li className="text-slate-400 italic">No elevated risks identified.</li>
+                                        )}
+                                    </ul>
+                                </div>
+
+                                {/* Actionable Recommendations */}
+                                <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-indigo-600 font-bold text-lg">💡</span>
+                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Recommendations</h4>
+                                    </div>
+                                    <ul className="space-y-2 text-xs text-slate-600">
+                                        {profilePrediction.recommendations?.length > 0 ? (
+                                            profilePrediction.recommendations.map((rec, i) => (
+                                                <li key={i} className="flex items-start gap-1.5 leading-relaxed">
+                                                    <span className="text-indigo-500">•</span>
+                                                    <span>{rec}</span>
+                                                </li>
+                                            ))
+                                        ) : (
+                                            <li className="text-slate-400 italic">Continue milestone tracking in execution dashboard.</li>
+                                        )}
+                                    </ul>
+                                </div>
+                            </div>
+
+                            {/* Honest Disclaimer */}
+                            {profilePrediction.disclaimer && (
+                                <div className="p-3 bg-slate-50 rounded-xl text-2xs text-slate-500 leading-relaxed border border-slate-200">
+                                    <strong>Advisory Notice:</strong> {profilePrediction.disclaimer}
+                                </div>
+                            )}
+                        </div>
                     )}
                 </div>
             )}
 
-            {error && (
-                <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-sm flex items-center justify-between">
-                    <span>⚠️ {error}</span>
-                    <button onClick={() => setError(null)} className="text-rose-600 font-bold hover:underline">✕</button>
+            {/* ══════════════════════════════════════════════════════════════════════ */}
+            {/* TAB 2: SUBMIT COMPLETED PROJECT OUTCOME                               */}
+            {/* ══════════════════════════════════════════════════════════════════════ */}
+            {activeTab === 'submit_outcome' && (
+                <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-100 shadow-sm space-y-6">
+                    <div>
+                        <span className="text-xs font-bold uppercase text-indigo-600">Phase 12 Real-World Data Collection</span>
+                        <h2 className="text-xl font-bold text-slate-900 mt-0.5">Submit Project Execution Outcome</h2>
+                        <p className="text-xs text-slate-500 mt-1">
+                            Record your actual post-execution project results. Submitted records are verified by evaluators to train the production ML model.
+                        </p>
+                    </div>
+
+                    {submissionSuccess && (
+                        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 font-medium">
+                            {submissionSuccess}
+                        </div>
+                    )}
+
+                    {submissionError && (
+                        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 font-medium">
+                            {submissionError}
+                        </div>
+                    )}
+
+                    <form onSubmit={handleOutcomeSubmit} className="space-y-5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Project *</label>
+                                {recommendedProjects.length > 0 ? (
+                                    <select
+                                        value={submissionData.projectId}
+                                        onChange={(e) => setSubmissionData(prev => ({ ...prev, projectId: e.target.value }))}
+                                        className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:ring-2 focus:ring-indigo-500 font-medium"
+                                        required
+                                    >
+                                        <option value="">Select Completed Project</option>
+                                        {recommendedProjects.map((p) => {
+                                            const pid = p.projectId || p.id;
+                                            return (
+                                                <option key={pid} value={pid}>
+                                                    {p.title || p.projectTitle} (ID: {pid})
+                                                </option>
+                                            );
+                                        })}
+                                    </select>
+                                ) : (
+                                    <input
+                                        type="number"
+                                        placeholder="Project ID"
+                                        value={submissionData.projectId}
+                                        onChange={(e) => setSubmissionData(prev => ({ ...prev, projectId: e.target.value }))}
+                                        className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                        required
+                                    />
+                                )}
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Completion Date *</label>
+                                <input
+                                    type="date"
+                                    value={submissionData.actualCompletionDate}
+                                    onChange={(e) => setSubmissionData(prev => ({ ...prev, actualCompletionDate: e.target.value }))}
+                                    className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Actual Effort Hours *</label>
+                                <input
+                                    type="number"
+                                    step="0.5"
+                                    min="1"
+                                    value={submissionData.actualEffortHours}
+                                    onChange={(e) => setSubmissionData(prev => ({ ...prev, actualEffortHours: e.target.value }))}
+                                    className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Final Completion Status *</label>
+                                <select
+                                    value={submissionData.finalCompletionStatus}
+                                    onChange={(e) => setSubmissionData(prev => ({ ...prev, finalCompletionStatus: e.target.value }))}
+                                    className="w-full text-xs rounded-xl border border-gray-300 p-2.5 font-medium"
+                                    required
+                                >
+                                    <option value="COMPLETED">COMPLETED (All core features delivered)</option>
+                                    <option value="PARTIALLY_COMPLETED">PARTIALLY COMPLETED (Some deliverables omitted)</option>
+                                    <option value="FAILED">FAILED (Non-functional or critical failure)</option>
+                                    <option value="ABANDONED">ABANDONED (Discontinued)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Requirements Achieved *</label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    value={submissionData.requirementsAchieved}
+                                    onChange={(e) => setSubmissionData(prev => ({ ...prev, requirementsAchieved: e.target.value }))}
+                                    className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Features Completed *</label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    value={submissionData.featuresCompleted}
+                                    onChange={(e) => setSubmissionData(prev => ({ ...prev, featuresCompleted: e.target.value }))}
+                                    className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Timeline Variance (Days)</label>
+                                <input
+                                    type="number"
+                                    value={submissionData.timelineVarianceDays}
+                                    onChange={(e) => setSubmissionData(prev => ({ ...prev, timelineVarianceDays: e.target.value }))}
+                                    placeholder="0 = on time, +days = delayed"
+                                    className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
+                                Quality & Acceptance Evidence * (Repository link, live demo, report, or test run)
+                            </label>
+                            <textarea
+                                rows={3}
+                                value={submissionData.evidence}
+                                onChange={(e) => setSubmissionData(prev => ({ ...prev, evidence: e.target.value }))}
+                                placeholder="e.g. GitHub repository: https://github.com/myteam/proj, 100% test pass rate, deployed on AWS with working demonstration."
+                                className="w-full text-xs rounded-xl border border-gray-300 p-3 focus:ring-2 focus:ring-indigo-500"
+                                required
+                            />
+                            <p className="text-2xs text-slate-400 mt-0.5">Minimum 10 characters required. Evaluators verify this evidence before validation.</p>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Technical Difficulties Encountered</label>
+                                <textarea
+                                    rows={2}
+                                    value={submissionData.technicalDifficulties}
+                                    onChange={(e) => setSubmissionData(prev => ({ ...prev, technicalDifficulties: e.target.value }))}
+                                    placeholder="Unfamiliar libraries, integration hurdles, API deprecations..."
+                                    className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Resource Limitations / Delay Reasons</label>
+                                <textarea
+                                    rows={2}
+                                    value={submissionData.resourceLimitations}
+                                    onChange={(e) => setSubmissionData(prev => ({ ...prev, resourceLimitations: e.target.value }))}
+                                    placeholder="Hardware availability, schedule compression, team absence..."
+                                    className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-3 pt-4 border-t">
+                            <button
+                                type="submit"
+                                disabled={submittingOutcome}
+                                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-200 transition-all disabled:opacity-50"
+                            >
+                                {submittingOutcome ? 'Submitting...' : 'Submit Outcome for Verification'}
+                            </button>
+                        </div>
+                    </form>
                 </div>
             )}
 
-            {/* Prediction Form & Results */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {/* Form */}
-                <form onSubmit={handlePredict} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
-                    <h2 className="text-base font-bold text-gray-900 border-b pb-3">Input Project & Student Features</h2>
-
-                    {/* Skill Level & Skill Gap */}
-                    <div className="grid grid-cols-2 gap-3">
+            {/* ══════════════════════════════════════════════════════════════════════ */}
+            {/* TAB 3: MY SUBMISSIONS HISTORY                                         */}
+            {/* ══════════════════════════════════════════════════════════════════════ */}
+            {activeTab === 'my_submissions' && (
+                <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-100 shadow-sm space-y-6">
+                    <div className="flex items-center justify-between">
                         <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Student Skill Level (1.0 - 4.0)
-                            </label>
-                            <input
-                                type="number"
-                                step="0.1"
-                                min="1.0"
-                                max="4.0"
-                                name="student_skill_level"
-                                value={formData.student_skill_level}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
+                            <h2 className="text-xl font-bold text-slate-900">My Submitted Outcomes</h2>
+                            <p className="text-xs text-slate-500 mt-0.5">Track verification status and reviewer notes for your project records.</p>
                         </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Skill Gap (0.0 - 25.0)
-                            </label>
-                            <input
-                                type="number"
-                                step="0.1"
-                                min="0.0"
-                                max="25.0"
-                                name="skill_gap"
-                                value={formData.skill_gap}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
-                        </div>
+                        <button
+                            onClick={loadMySubmissions}
+                            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
+                        >
+                            🔄 Refresh
+                        </button>
                     </div>
 
-                    {/* Complexity & Team Size */}
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Project Complexity
-                            </label>
-                            <select
-                                name="project_complexity"
-                                value={formData.project_complexity}
-                                onChange={handleChange}
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
-                            >
-                                <option value="EASY">EASY</option>
-                                <option value="MEDIUM">MEDIUM</option>
-                                <option value="HARD">HARD</option>
-                            </select>
+                    {submissionsLoading ? (
+                        <div className="p-8 text-center text-xs text-slate-400">Loading submitted records...</div>
+                    ) : mySubmissions.length === 0 ? (
+                        <div className="p-12 text-center text-slate-400 space-y-2">
+                            <span className="text-3xl">📭</span>
+                            <p className="text-sm font-medium">No project outcomes submitted yet.</p>
+                            <p className="text-xs">When you complete a project, submit your outcome deliverables in the "Submit Project Outcome" tab.</p>
                         </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Team Size
-                            </label>
-                            <input
-                                type="number"
-                                min="1"
-                                max="20"
-                                name="team_size"
-                                value={formData.team_size}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs">
+                                <thead>
+                                    <tr className="border-b border-gray-100 text-slate-400 uppercase tracking-wider text-2xs">
+                                        <th className="pb-3 font-bold">Project</th>
+                                        <th className="pb-3 font-bold">Effort</th>
+                                        <th className="pb-3 font-bold">Requirements</th>
+                                        <th className="pb-3 font-bold">Status</th>
+                                        <th className="pb-3 font-bold">Verified Outcome</th>
+                                        <th className="pb-3 font-bold">Auditor Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {mySubmissions.map((sub) => (
+                                        <tr key={sub.id} className="hover:bg-slate-50/50">
+                                            <td className="py-3 font-bold text-slate-800">
+                                                {sub.projectTitle || `Project #${sub.projectId}`}
+                                            </td>
+                                            <td className="py-3 text-slate-600">
+                                                {sub.actualEffortHours ? `${sub.actualEffortHours} hrs` : `${sub.estimatedEffort || '-'} hrs (est)`}
+                                            </td>
+                                            <td className="py-3 text-slate-600">
+                                                {sub.requirementsAchieved != null ? `${sub.requirementsAchieved} / ${sub.numberOfRequirements || '-'}` : '-'}
+                                            </td>
+                                            <td className="py-3">
+                                                <span className={`px-2 py-0.5 rounded-full text-2xs font-bold ${
+                                                    sub.validationStatus === 'VALIDATED'
+                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                        : sub.validationStatus === 'SUBMITTED_FOR_VERIFICATION'
+                                                            ? 'bg-blue-100 text-blue-800'
+                                                            : sub.validationStatus === 'REJECTED'
+                                                                ? 'bg-rose-100 text-rose-800'
+                                                                : 'bg-amber-100 text-amber-800'
+                                                }`}>
+                                                    {sub.validationStatus}
+                                                </span>
+                                            </td>
+                                            <td className="py-3 font-bold">
+                                                {sub.actualOutcome ? (
+                                                    <span className={sub.actualOutcome === 'FEASIBLE' ? 'text-emerald-600' : 'text-rose-600'}>
+                                                        {sub.actualOutcome}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-slate-400 italic">Pending Review</span>
+                                                )}
+                                            </td>
+                                            <td className="py-3 text-slate-500 max-w-xs truncate">
+                                                {sub.rejectionReason || sub.verificationNotes || sub.labelNotes || '-'}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
+                    )}
+                </div>
+            )}
+
+            {/* ══════════════════════════════════════════════════════════════════════ */}
+            {/* TAB 4: WHAT-IF SIMULATOR STUDIO                                       */}
+            {/* ══════════════════════════════════════════════════════════════════════ */}
+            {activeTab === 'simulator' && (
+                <div className="space-y-6">
+                    <div className="flex items-center justify-between bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                        <div>
+                            <span className="text-xs font-bold text-slate-700">What-If Simulation Studio</span>
+                            <p className="text-2xs text-slate-500">Manually tune individual feature inputs to observe model behavior.</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={loadDemoProject}
+                            className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-slate-700 font-bold rounded-xl text-xs transition"
+                        >
+                            ⚡ Load Benchmark Data
+                        </button>
                     </div>
 
-                    {/* Available Hours & Tech Familiarity */}
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Available Hours / Week
-                            </label>
-                            <input
-                                type="number"
-                                step="1"
-                                min="1"
-                                max="80"
-                                name="available_hours_per_week"
-                                value={formData.available_hours_per_week}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
+                    {message && (
+                        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 font-medium">
+                            {message}
                         </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Tech Familiarity (1.0 - 4.0)
-                            </label>
-                            <input
-                                type="number"
-                                step="0.1"
-                                min="1.0"
-                                max="4.0"
-                                name="technology_familiarity"
-                                value={formData.technology_familiarity}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
-                        </div>
-                    </div>
+                    )}
 
-                    {/* Requirements & Features */}
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Number of Requirements
-                            </label>
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                name="number_of_requirements"
-                                value={formData.number_of_requirements}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Number of Features
-                            </label>
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                name="number_of_features"
-                                value={formData.number_of_features}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    {/* Previous Experience & Estimated Effort */}
-                    <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Previous Experience (Years)
-                            </label>
-                            <input
-                                type="number"
-                                step="0.5"
-                                min="0"
-                                max="30"
-                                name="previous_experience"
-                                value={formData.previous_experience}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                Estimated Effort (Hours)
-                            </label>
-                            <input
-                                type="number"
-                                step="10"
-                                min="10"
-                                max="2000"
-                                name="estimated_effort"
-                                value={formData.estimated_effort}
-                                onChange={handleChange}
-                                required
-                                className="w-full px-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full mt-4 py-2.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold rounded-xl text-sm shadow-sm transition disabled:opacity-50 flex items-center justify-center gap-2"
-                    >
-                        {loading ? (
-                            <>
-                                <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
-                                Computing Feasibility...
-                            </>
-                        ) : (
-                            <>⚡ Predict Feasibility</>
-                        )}
-                    </button>
-                </form>
-
-                {/* Result Card */}
-                <div className="space-y-4">
-                    {predictionResult && predictionResult.status === 'SUCCESS' && predictionResult.prediction ? (
-                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6">
-                            <h2 className="text-base font-bold text-gray-900 border-b pb-3">Prediction Outcome</h2>
-
-                            {/* Outcome Badge */}
-                            <div className="text-center py-4">
-                                <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Calculated Result</span>
-                                <div className={`mt-2 text-3xl font-black ${
-                                    predictionResult.prediction === 'FEASIBLE' ? 'text-emerald-600' : 'text-rose-600'
-                                }`}>
-                                    {predictionResult.prediction === 'FEASIBLE' ? '✅ FEASIBLE' : (predictionResult.prediction === 'NOT_FEASIBLE' ? '⚠️ NOT FEASIBLE' : predictionResult.prediction)}
-                                </div>
-                                <p className="text-xs text-gray-500 mt-1">
-                                    Model version: <strong>{predictionResult.modelVersion || 'Active Model'}</strong> ({predictionResult.algorithm || 'Supervised Classifier'})
-                                </p>
-                            </div>
-
-                            {/* Probability Meter */}
-                            {predictionResult.probability !== null && predictionResult.probability !== undefined && (
-                                <div className="space-y-1.5">
-                                    <div className="flex justify-between text-xs font-semibold">
-                                        <span className="text-gray-600">Feasibility Probability:</span>
-                                        <span className="text-indigo-600 font-bold">
-                                            {(predictionResult.probability * 100).toFixed(1)}%
-                                        </span>
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        {/* Form Column */}
+                        <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-6">
+                            <form onSubmit={handleSimPredict} className="space-y-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Student Skill Level (1.0 - 4.0)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.1"
+                                            min="1.0"
+                                            max="4.0"
+                                            name="student_skill_level"
+                                            value={formData.student_skill_level}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
                                     </div>
-                                    <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
-                                        <div
-                                            className={`h-full rounded-full transition-all duration-500 ${
-                                                predictionResult.prediction === 'FEASIBLE' ? 'bg-emerald-500' : 'bg-rose-500'
-                                            }`}
-                                            style={{ width: `${Math.min(100, predictionResult.probability * 100)}%` }}
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Skill Gap (0.0 - 25.0)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.1"
+                                            min="0.0"
+                                            max="25.0"
+                                            name="skill_gap"
+                                            value={formData.skill_gap}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Project Complexity
+                                        </label>
+                                        <select
+                                            name="project_complexity"
+                                            value={formData.project_complexity}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5 font-medium"
+                                        >
+                                            <option value="EASY">EASY</option>
+                                            <option value="MEDIUM">MEDIUM</option>
+                                            <option value="HARD">HARD</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Team Size
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            max="10"
+                                            name="team_size"
+                                            value={formData.team_size}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Weekly Hours Available
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.5"
+                                            min="1.0"
+                                            max="80.0"
+                                            name="available_hours_per_week"
+                                            value={formData.available_hours_per_week}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Technology Familiarity (1.0 - 4.0)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.1"
+                                            min="1.0"
+                                            max="4.0"
+                                            name="technology_familiarity"
+                                            value={formData.technology_familiarity}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Number of Requirements
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            max="30"
+                                            name="number_of_requirements"
+                                            value={formData.number_of_requirements}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Number of Features
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            max="20"
+                                            name="number_of_features"
+                                            value={formData.number_of_features}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Previous Experience (Years)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.5"
+                                            min="0.0"
+                                            max="10.0"
+                                            name="previous_experience"
+                                            value={formData.previous_experience}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                                            Estimated Effort (Hours)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="5.0"
+                                            min="10.0"
+                                            max="1000.0"
+                                            name="estimated_effort"
+                                            value={formData.estimated_effort}
+                                            onChange={handleSimChange}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
                                         />
                                     </div>
                                 </div>
-                            )}
 
-                            {/* Risk Signals */}
-                            {predictionResult.riskFactors && predictionResult.riskFactors.length > 0 && (
-                                <div>
-                                    <h3 className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                                        Identified Risk Factors
-                                    </h3>
-                                    <ul className="space-y-1.5 text-xs text-amber-800 bg-amber-50/70 border border-amber-200/70 rounded-xl p-3">
-                                        {predictionResult.riskFactors.map((risk, idx) => (
-                                            <li key={idx} className="flex items-start gap-1.5">
-                                                <span>•</span>
-                                                <span>{risk}</span>
-                                            </li>
-                                        ))}
-                                    </ul>
+                                <div className="pt-2">
+                                    <button
+                                        type="submit"
+                                        disabled={loading}
+                                        className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition shadow-md shadow-indigo-200 disabled:opacity-50"
+                                    >
+                                        {loading ? 'Evaluating Model...' : 'Predict Feasibility (Simulation)'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        {/* Result Column */}
+                        <div className="space-y-4">
+                            {error && (
+                                <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 leading-relaxed font-medium">
+                                    {error}
                                 </div>
                             )}
 
-                            {/* Disclaimer */}
-                            {predictionResult.disclaimer && (
-                                <div className="p-3 bg-gray-50 rounded-xl text-2xs text-gray-500 leading-relaxed border border-gray-100">
-                                    <strong className="text-gray-700">Disclaimer:</strong> {predictionResult.disclaimer}
+                            {simResult ? (
+                                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
+                                    <div className="text-center pb-4 border-b">
+                                        <span className="text-2xs uppercase text-slate-400 font-bold">Predicted Outcome</span>
+                                        <div className={`text-2xl font-black mt-1 ${
+                                            simResult.prediction === 'FEASIBLE' ? 'text-emerald-600' : 'text-rose-600'
+                                        }`}>
+                                            {simResult.prediction === 'FEASIBLE' ? '✅ FEASIBLE' : '⚠️ NOT FEASIBLE'}
+                                        </div>
+                                        <p className="text-2xs text-slate-500 mt-1">
+                                            Model: {simResult.modelVersion || 'Active'} ({simResult.algorithm || 'Classifier'})
+                                        </p>
+                                    </div>
+
+                                    {simResult.probability !== null && (
+                                        <div className="space-y-1.5">
+                                            <div className="flex justify-between text-xs font-bold">
+                                                <span className="text-slate-600">Confidence:</span>
+                                                <span className="text-indigo-600">{(simResult.probability * 100).toFixed(1)}%</span>
+                                            </div>
+                                            <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                                                <div
+                                                    className={`h-full rounded-full transition-all ${
+                                                        simResult.prediction === 'FEASIBLE' ? 'bg-emerald-500' : 'bg-rose-500'
+                                                    }`}
+                                                    style={{ width: `${Math.min(100, simResult.probability * 100)}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {simResult.riskFactors?.length > 0 && (
+                                        <div className="space-y-2">
+                                            <span className="text-2xs uppercase font-bold text-slate-500">Key Risk Signals</span>
+                                            <ul className="text-xs space-y-1 bg-amber-50 p-3 rounded-xl border border-amber-200/60 text-amber-900">
+                                                {simResult.riskFactors.map((r, i) => (
+                                                    <li key={i}>• {r}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center text-slate-400 space-y-2">
+                                    <span className="text-3xl">🔮</span>
+                                    <p className="text-sm font-semibold text-slate-600">Simulator Ready</p>
+                                    <p className="text-xs">Adjust the 10 parameters and run prediction to view model response.</p>
                                 </div>
                             )}
                         </div>
-                    ) : (
-                        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center flex flex-col items-center justify-center min-h-[300px] text-gray-400 space-y-3">
-                            <span className="text-4xl">🔮</span>
-                            <p className="text-sm font-medium text-gray-600">
-                                {modelStatus?.modelAvailable ? 'Ready for Prediction' : 'Model Training Pending'}
-                            </p>
-                            <p className="text-xs text-gray-400 max-w-xs">
-                                {modelStatus?.modelAvailable
-                                    ? 'Adjust the parameters and click "Predict Feasibility" to evaluate whether this project configuration is viable.'
-                                    : 'A supervised classifier will become active once minimum 50 verified authentic dataset outcomes are collected and trained.'}
-                            </p>
-                        </div>
-                    )}
+                    </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 };
 
 export default ProjectFeasibilityPredictor;
-

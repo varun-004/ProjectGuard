@@ -30,6 +30,13 @@ const mlModelService = {
     predict: (payload) => api.post('/ml-model/predict', payload),
 
     /**
+     * Authentic student profile-based feasibility prediction for a specific project.
+     * Extracts genuine skill proficiency, Phase 7 skill gaps, requirements, and complexity.
+     * Accessible by both STUDENT and ADMIN roles.
+     */
+    predictProjectFeasibility: (projectId) => api.get(`/ml-model/predict/project/${projectId}`),
+
+    /**
      * List all saved model versions in the registry.
      * ADMIN only.
      */
