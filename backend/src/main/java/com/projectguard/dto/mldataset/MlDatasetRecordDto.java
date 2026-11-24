@@ -1,5 +1,6 @@
 package com.projectguard.dto.mldataset;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public class MlDatasetRecordDto {
@@ -29,6 +30,22 @@ public class MlDatasetRecordDto {
     private String validationStatus;
     private String labelEvidence;
     private String labelNotes;
+
+    // Phase 12 Outcome & Verification Fields
+    private LocalDate actualCompletionDate;
+    private Double actualEffortHours;
+    private Integer requirementsAchieved;
+    private Integer featuresCompleted;
+    private Integer timelineVarianceDays;
+    private String technicalDifficulties;
+    private String resourceLimitations;
+    private String delayReasons;
+    private String finalCompletionStatus;
+    private LocalDateTime submittedAt;
+    private LocalDateTime verifiedAt;
+    private String verifiedByUsername;
+    private String rejectionReason;
+    private String verificationNotes;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -100,6 +117,48 @@ public class MlDatasetRecordDto {
 
     public String getLabelNotes() { return labelNotes; }
     public void setLabelNotes(String labelNotes) { this.labelNotes = labelNotes; }
+
+    public LocalDate getActualCompletionDate() { return actualCompletionDate; }
+    public void setActualCompletionDate(LocalDate actualCompletionDate) { this.actualCompletionDate = actualCompletionDate; }
+
+    public Double getActualEffortHours() { return actualEffortHours; }
+    public void setActualEffortHours(Double actualEffortHours) { this.actualEffortHours = actualEffortHours; }
+
+    public Integer getRequirementsAchieved() { return requirementsAchieved; }
+    public void setRequirementsAchieved(Integer requirementsAchieved) { this.requirementsAchieved = requirementsAchieved; }
+
+    public Integer getFeaturesCompleted() { return featuresCompleted; }
+    public void setFeaturesCompleted(Integer featuresCompleted) { this.featuresCompleted = featuresCompleted; }
+
+    public Integer getTimelineVarianceDays() { return timelineVarianceDays; }
+    public void setTimelineVarianceDays(Integer timelineVarianceDays) { this.timelineVarianceDays = timelineVarianceDays; }
+
+    public String getTechnicalDifficulties() { return technicalDifficulties; }
+    public void setTechnicalDifficulties(String technicalDifficulties) { this.technicalDifficulties = technicalDifficulties; }
+
+    public String getResourceLimitations() { return resourceLimitations; }
+    public void setResourceLimitations(String resourceLimitations) { this.resourceLimitations = resourceLimitations; }
+
+    public String getDelayReasons() { return delayReasons; }
+    public void setDelayReasons(String delayReasons) { this.delayReasons = delayReasons; }
+
+    public String getFinalCompletionStatus() { return finalCompletionStatus; }
+    public void setFinalCompletionStatus(String finalCompletionStatus) { this.finalCompletionStatus = finalCompletionStatus; }
+
+    public LocalDateTime getSubmittedAt() { return submittedAt; }
+    public void setSubmittedAt(LocalDateTime submittedAt) { this.submittedAt = submittedAt; }
+
+    public LocalDateTime getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(LocalDateTime verifiedAt) { this.verifiedAt = verifiedAt; }
+
+    public String getVerifiedByUsername() { return verifiedByUsername; }
+    public void setVerifiedByUsername(String verifiedByUsername) { this.verifiedByUsername = verifiedByUsername; }
+
+    public String getRejectionReason() { return rejectionReason; }
+    public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+
+    public String getVerificationNotes() { return verificationNotes; }
+    public void setVerificationNotes(String verificationNotes) { this.verificationNotes = verificationNotes; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

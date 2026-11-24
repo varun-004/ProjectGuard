@@ -24,9 +24,22 @@ public interface MlDatasetRepository extends JpaRepository<MlDataset, Long> {
 
     Page<MlDataset> findByStudentProfileId(Long studentProfileId, Pageable pageable);
 
+    List<MlDataset> findByStudentProfileIdOrderByCreatedAtDesc(Long studentProfileId);
+
+    List<MlDataset> findByValidationStatus(MlValidationStatus validationStatus);
+
     long countByOutcomeStatus(MlOutcomeStatus outcomeStatus);
 
     long countByValidationStatus(MlValidationStatus validationStatus);
+
+    @Query("SELECT sp.branch.name, COUNT(d) FROM MlDataset d JOIN d.studentProfile sp GROUP BY sp.branch.name")
+    List<Object[]> countByBranch();
+
+    @Query("SELECT d.projectComplexity, COUNT(d) FROM MlDataset d GROUP BY d.projectComplexity")
+    List<Object[]> countByComplexity();
+
+    @Query("SELECT d.outcomeStatus, COUNT(d) FROM MlDataset d GROUP BY d.outcomeStatus")
+    List<Object[]> countByOutcome();
 
     @Query("SELECT d FROM MlDataset d WHERE d.outcomeStatus IN :statuses")
     List<MlDataset> findByOutcomeStatusIn(@Param("statuses") List<MlOutcomeStatus> statuses);

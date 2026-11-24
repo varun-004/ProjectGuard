@@ -173,7 +173,9 @@ public class SecurityConfig {
 
                         // ML Dataset APIs
                         .requestMatchers(
-                                "/api/ml-dataset/register"
+                                "/api/ml-dataset/register",
+                                "/api/ml-dataset/outcome/submit",
+                                "/api/ml-dataset/outcome/my-submissions"
                         ).hasAnyRole("STUDENT", "ADMIN")
 
                         .requestMatchers(
@@ -185,10 +187,11 @@ public class SecurityConfig {
                                 "/api/ml-dataset/**"
                         ).hasRole("ADMIN")
 
-                        // ML Model APIs (Phase 10)
+                        // ML Model APIs (Phase 10 & 12)
                         .requestMatchers(
                                 "/api/ml-model/status",
-                                "/api/ml-model/predict"
+                                "/api/ml-model/predict",
+                                "/api/ml-model/predict/project/**"
                         ).hasAnyRole("STUDENT", "ADMIN")
 
                         .requestMatchers(

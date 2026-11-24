@@ -17,5 +17,8 @@ public interface TaskEffortLogRepository extends JpaRepository<TaskEffortLog, Lo
 
     @Query("SELECT COALESCE(SUM(l.hoursSpent), 0.0) FROM TaskEffortLog l WHERE l.task.id = :taskId")
     Double sumHoursSpentByTaskId(@Param("taskId") Long taskId);
+
+    @Query("SELECT COALESCE(SUM(l.hoursSpent), 0.0) FROM TaskEffortLog l WHERE l.studentProfile.id = :studentProfileId")
+    Double sumHoursSpentByStudentProfileId(@Param("studentProfileId") Long studentProfileId);
 }
 

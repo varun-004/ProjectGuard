@@ -2,12 +2,20 @@ package com.projectguard.service;
 
 import com.projectguard.dto.mldataset.MlDatasetRecordDto;
 import com.projectguard.dto.mlmodel.*;
+import com.projectguard.entity.Project;
+import com.projectguard.entity.StudentProfile;
+import com.projectguard.entity.User;
+import com.projectguard.exception.BadRequestException;
+import com.projectguard.exception.ResourceNotFoundException;
+import com.projectguard.repository.ProjectRepository;
+import com.projectguard.repository.StudentProfileRepository;
+import com.projectguard.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-import java.util.Map;
+import java.time.LocalDateTime;
+import java.util.*;
 
 @Service
 public class MlModelService {
@@ -16,10 +24,20 @@ public class MlModelService {
 
     private final MlServiceClient mlServiceClient;
     private final MlDatasetService mlDatasetService;
+    private final UserRepository userRepository;
+    private final StudentProfileRepository studentProfileRepository;
+    private final ProjectRepository projectRepository;
 
-    public MlModelService(MlServiceClient mlServiceClient, MlDatasetService mlDatasetService) {
+    public MlModelService(MlServiceClient mlServiceClient,
+                          MlDatasetService mlDatasetService,
+                          UserRepository userRepository,
+                          StudentProfileRepository studentProfileRepository,
+                          ProjectRepository projectRepository) {
         this.mlServiceClient = mlServiceClient;
         this.mlDatasetService = mlDatasetService;
+        this.userRepository = userRepository;
+        this.studentProfileRepository = studentProfileRepository;
+        this.projectRepository = projectRepository;
     }
 
     public MlModelStatusDto getModelStatus() {
@@ -129,6 +147,165 @@ public class MlModelService {
 
     public Map<String, Object> activateVersion(String version) {
         return mlServiceClient.activateModelVersion(version);
+    }
+
+    // ─── Phase 12 Production Student Profile Feasibility Prediction ──────────
+
+    public ProfileFeasibilityPredictionResponseDto predictProjectFeasibilityForStudent(String username, Long projectId) {
+        User user = userRepository.findByEmail(username)
+                .or(() -> userRepository.findByUsername(username))
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
+
+        StudentProfile profile = studentProfileRepository.findByUserId(user.getId())
+                .orElseThrow(() -> new BadRequestException("Student profile not found for user: " + user.getUsername()));
+
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found: " + projectId));
+
+        // 1. Extract 10 genuine features from authenticated profile & project
+        Double skillLevel = mlDatasetService.calculateStudentSkillLevel(profile);
+        if (skillLevel == null) skillLevel = 2.0;
+
+        Double skillGap = mlDatasetService.calculateSkillGap(profile, project);
+        if (skillGap == null) skillGap = 5.0;
+
+        String complexityStr = project.getComplexityLevel() != null ? project.getComplexityLevel().toUpperCase() : "MEDIUM";
+        if (!"EASY".equals(complexityStr) && !"MEDIUM".equals(complexityStr) && !"HARD".equals(complexityStr)) {
+            complexityStr = "MEDIUM";
+        }
+
+        Integer teamSize = profile.getTeamSize() != null && profile.getTeamSize() > 0
+                ? profile.getTeamSize()
+                : (project.getMinTeamSize() != null && project.getMinTeamSize() > 0 ? project.getMinTeamSize() : 1);
+
+        Double hours = profile.getAvailableTimeWeeks() != null && profile.getAvailableTimeWeeks() > 0
+                ? profile.getAvailableTimeWeeks().doubleValue()
+                : 15.0;
+
+        Double techFam = mlDatasetService.calculateTechnologyFamiliarity(profile, project);
+        if (techFam == null) techFam = 2.5;
+
+        Integer reqs = mlDatasetService.calculateNumberOfRequirements(project);
+        if (reqs == null || reqs <= 0) reqs = 4;
+
+        Integer feats = mlDatasetService.calculateNumberOfFeatures(project);
+        if (feats == null || feats <= 0) feats = 3;
+
+        Double prevExp = mlDatasetService.extractPreviousExperience(profile);
+        if (prevExp == null || prevExp < 0) prevExp = 0.0;
+
+        Double effort = mlDatasetService.calculateEstimatedEffort(project, hours);
+        if (effort == null || effort <= 0) effort = 120.0;
+
+        // Build feature snapshot map
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("student_skill_level", skillLevel);
+        snapshot.put("skill_gap", skillGap);
+        snapshot.put("project_complexity", complexityStr);
+        snapshot.put("team_size", teamSize);
+        snapshot.put("available_hours_per_week", hours);
+        snapshot.put("technology_familiarity", techFam);
+        snapshot.put("number_of_requirements", reqs);
+        snapshot.put("number_of_features", feats);
+        snapshot.put("previous_experience", prevExp);
+        snapshot.put("estimated_effort", effort);
+
+        ProfileFeasibilityPredictionResponseDto dto = new ProfileFeasibilityPredictionResponseDto();
+        dto.setProjectId(project.getId());
+        dto.setProjectTitle(project.getTitle());
+        dto.setProjectComplexity(complexityStr);
+        dto.setStudentProfileId(profile.getId());
+        dto.setStudentName(user.getUsername());
+        if (profile.getBranch() != null) {
+            dto.setBranchName(profile.getBranch().getName());
+        }
+        dto.setProfileBased(true);
+        dto.setFeatureSnapshot(snapshot);
+        dto.setPredictedAt(LocalDateTime.now());
+
+        // Derive explainability factors and actionable recommendations
+        List<String> positive = new ArrayList<>();
+        List<String> risks = new ArrayList<>();
+        List<String> recs = new ArrayList<>();
+
+        if (skillGap <= 5.0) {
+            positive.add("Low technical skill gap (" + skillGap + " pts) — student has strong foundational coverage for this project's requirements.");
+        } else if (skillGap > 12.0) {
+            risks.add("High technical skill gap (" + skillGap + " pts) — substantial new technologies must be acquired.");
+            recs.add("Allocate 2-3 weeks for hands-on prototyping in the project's core technologies prior to architecture finalization.");
+        }
+
+        if (techFam >= 3.0) {
+            positive.add("High technology familiarity (" + techFam + " / 4.0) — reduced onboarding friction for project stack.");
+        } else if (techFam < 2.0) {
+            risks.add("Low technology familiarity (" + techFam + " / 4.0) — student has limited prior exposure to the required tech stack.");
+            recs.add("Complete introductory modules or starter templates for unfamiliar libraries before beginning development.");
+        }
+
+        if (teamSize > 1) {
+            positive.add("Multi-person team (" + teamSize + " members) allows task distribution across frontend, backend, and documentation.");
+        } else {
+            risks.add("Solo project execution — no peer review or task sharing available.");
+            if ("HARD".equals(complexityStr)) {
+                recs.add("Consider collaborating with a peer or scoping requirements strictly to core essentials for a solo developer.");
+            }
+        }
+
+        if (hours >= 20.0) {
+            positive.add("High weekly availability (" + hours + " hrs/week) provides comfortable buffer for debugging and unforeseen delays.");
+        } else if (hours < 10.0) {
+            risks.add("Constrained weekly availability (" + hours + " hrs/week) increases risk of deadline compression.");
+            recs.add("Lock in structured weekly milestones to maintain consistent development velocity.");
+        }
+
+        if ("HARD".equals(complexityStr)) {
+            risks.add("Advanced project complexity level with multi-module integration requirements.");
+        } else if ("EASY".equals(complexityStr)) {
+            positive.add("Approachable project complexity well-suited for early-stage implementation.");
+        }
+
+        if (recs.isEmpty()) {
+            recs.add("Maintain consistent milestone progress tracking using Phase 11 execution dashboard.");
+        }
+
+        dto.setPositiveFactors(positive);
+        dto.setRiskFactors(risks);
+        dto.setRecommendations(recs);
+        dto.setDisclaimer("This feasibility prediction evaluates match between student baseline competencies and project complexity. It is an advisory assessment, not a guarantee of outcome.");
+
+        // 2. Query ML model service
+        MlPredictionRequestDto reqDto = new MlPredictionRequestDto();
+        reqDto.setStudentSkillLevel(skillLevel);
+        reqDto.setSkillGap(skillGap);
+        reqDto.setProjectComplexity(complexityStr);
+        reqDto.setTeamSize(teamSize);
+        reqDto.setAvailableHoursPerWeek(hours);
+        reqDto.setTechnologyFamiliarity(techFam);
+        reqDto.setNumberOfRequirements(reqs);
+        reqDto.setNumberOfFeatures(feats);
+        reqDto.setPreviousExperience(prevExp);
+        reqDto.setEstimatedEffort(effort);
+
+        MlPredictionResponseDto mlRes = predict(reqDto);
+
+        if ("SUCCESS".equalsIgnoreCase(mlRes.getStatus())) {
+            dto.setStatus("SUCCESS");
+            dto.setPrediction(mlRes.getPrediction());
+            dto.setProbability(mlRes.getProbability());
+            dto.setModelVersion(mlRes.getModelVersion());
+            dto.setAlgorithm(mlRes.getAlgorithm());
+            dto.setMessage("Prediction successfully computed by active " + mlRes.getAlgorithm() + " model (version " + mlRes.getModelVersion() + ").");
+        } else {
+            // Honest NO_MODEL / PENDING state
+            dto.setStatus("MODEL_TRAINING_PENDING");
+            dto.setPrediction(null);
+            dto.setProbability(null);
+            dto.setModelVersion(null);
+            dto.setAlgorithm(null);
+            dto.setMessage("Model training is pending authentic verified dataset collection (Minimum 50 records required). Initial profile features and risk factors are computed below.");
+        }
+
+        return dto;
     }
 }
 

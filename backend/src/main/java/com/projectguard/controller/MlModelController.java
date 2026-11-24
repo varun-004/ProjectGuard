@@ -1,13 +1,11 @@
 package com.projectguard.controller;
 
-import com.projectguard.dto.mlmodel.MlModelStatusDto;
-import com.projectguard.dto.mlmodel.MlPredictionRequestDto;
-import com.projectguard.dto.mlmodel.MlPredictionResponseDto;
-import com.projectguard.dto.mlmodel.MlTrainingStatusDto;
+import com.projectguard.dto.mlmodel.*;
 import com.projectguard.service.MlModelService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -51,6 +49,19 @@ public class MlModelController {
             return ResponseEntity.status(org.springframework.http.HttpStatus.BAD_GATEWAY).body(response);
         }
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Executes authentic student profile-based feasibility prediction for a specific project.
+     * Extracts genuine skill proficiency, Phase 7 skill gaps, requirements, and complexity.
+     * Accessible by authenticated STUDENT and ADMIN roles.
+     */
+    @GetMapping("/predict/project/{projectId}")
+    public ResponseEntity<ProfileFeasibilityPredictionResponseDto> predictProjectFeasibility(
+            @PathVariable Long projectId,
+            Authentication authentication) {
+        String username = authentication != null ? authentication.getName() : null;
+        return ResponseEntity.ok(mlModelService.predictProjectFeasibilityForStudent(username, projectId));
     }
 
     /**

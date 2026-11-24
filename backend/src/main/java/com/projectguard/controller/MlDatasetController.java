@@ -191,6 +191,89 @@ public class MlDatasetController {
                 .body(mlDatasetService.registerStudentProject(authentication.getName(), request));
     }
 
+    // ─── Phase 12 Outcome Collection & Governance Endpoints ──────────────────
+
+    /**
+     * POST /api/ml-dataset/outcome/submit
+     * Authenticated student submits post-execution project outcome for verification.
+     */
+    @PostMapping("/outcome/submit")
+    public ResponseEntity<MlDatasetRecordDto> submitProjectOutcome(
+            @Valid @RequestBody ProjectOutcomeSubmissionRequest request,
+            Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(mlDatasetService.submitProjectOutcome(authentication.getName(), request));
+    }
+
+    /**
+     * GET /api/ml-dataset/outcome/my-submissions
+     * Authenticated student retrieves their submitted outcomes.
+     */
+    @GetMapping("/outcome/my-submissions")
+    public ResponseEntity<java.util.List<MlDatasetRecordDto>> getMyOutcomeSubmissions(
+            Authentication authentication) {
+        return ResponseEntity.ok(mlDatasetService.getMyOutcomeSubmissions(authentication.getName()));
+    }
+
+    /**
+     * GET /api/ml-dataset/outcome/pending-verifications
+     * Admin/Evaluator retrieves the queue of outcomes pending verification.
+     */
+    @GetMapping("/outcome/pending-verifications")
+    public ResponseEntity<Page<MlDatasetRecordDto>> getPendingVerifications(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Authentication authentication) {
+        User user = getUser(authentication);
+        if (user.getRole() != Role.ADMIN) {
+            throw new BadRequestException("Only authorized administrators or evaluators can view the verification queue.");
+        }
+        Pageable pageable = PageRequest.of(page, size, Sort.by("submittedAt").ascending());
+        return ResponseEntity.ok(mlDatasetService.getPendingVerifications(pageable));
+    }
+
+    /**
+     * GET /api/ml-dataset/outcome/{id}/evaluation-assistance
+     * Admin/Evaluator retrieves objective criteria evaluation checklist to assist verification.
+     */
+    @GetMapping("/outcome/{id}/evaluation-assistance")
+    public ResponseEntity<OutcomeEvaluationCriteriaDto> getEvaluationAssistance(
+            @PathVariable Long id,
+            Authentication authentication) {
+        User user = getUser(authentication);
+        if (user.getRole() != Role.ADMIN) {
+            throw new BadRequestException("Only authorized administrators can access outcome evaluation assistance.");
+        }
+        return ResponseEntity.ok(mlDatasetService.getOutcomeEvaluationAssistance(id));
+    }
+
+    /**
+     * PUT /api/ml-dataset/outcome/{id}/verify
+     * Admin/Evaluator validates (FEASIBLE / NOT_FEASIBLE) or rejects a submitted outcome.
+     */
+    @PutMapping("/outcome/{id}/verify")
+    public ResponseEntity<MlDatasetRecordDto> verifyOutcome(
+            @PathVariable Long id,
+            @Valid @RequestBody OutcomeVerificationRequest request,
+            Authentication authentication) {
+        User user = getUser(authentication);
+        return ResponseEntity.ok(mlDatasetService.verifyProjectOutcome(id, request, user));
+    }
+
+    /**
+     * GET /api/ml-dataset/governance/quality
+     * Admin retrieves comprehensive dataset governance, growth, branch/domain distribution, quality issues, and training readiness.
+     */
+    @GetMapping("/governance/quality")
+    public ResponseEntity<DatasetQualityGovernanceDto> getDatasetGovernance(
+            Authentication authentication) {
+        User user = getUser(authentication);
+        if (user.getRole() != Role.ADMIN) {
+            throw new BadRequestException("Only authorized administrators can view dataset quality governance.");
+        }
+        return ResponseEntity.ok(mlDatasetService.getDatasetQualityGovernance());
+    }
+
     private User getUser(Authentication authentication) {
         if (authentication == null || authentication.getName() == null) {
             throw new BadRequestException("Unauthenticated request");

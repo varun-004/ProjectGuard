@@ -21,6 +21,7 @@ import java.io.PrintWriter;
 import java.io.Writer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -34,6 +35,12 @@ public class MlDatasetService {
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
     private final AssessmentResultRepository assessmentResultRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ProjectMilestoneRepository milestoneRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TaskEffortLogRepository effortLogRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private MlServiceClient mlServiceClient;
@@ -266,6 +273,401 @@ public class MlDatasetService {
         return mapToDto(updated);
     }
 
+    // ─── Phase 12 Outcome Submission & Verification Workflow ─────────────────
+
+    @Transactional
+    public MlDatasetRecordDto submitProjectOutcome(String userEmailOrName, ProjectOutcomeSubmissionRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Outcome submission request cannot be null.");
+        }
+        User user = userRepository.findByEmail(userEmailOrName)
+                .or(() -> userRepository.findByUsername(userEmailOrName))
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmailOrName));
+
+        StudentProfile profile = studentProfileRepository.findByUserId(user.getId())
+                .orElseThrow(() -> new BadRequestException("Student profile not found for user: " + user.getUsername()));
+
+        Project project = projectRepository.findById(request.getProjectId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + request.getProjectId()));
+
+        // Snapshot preservation: look up or create original snapshot preserving initial 10 features
+        Optional<MlDataset> existingOpt = mlDatasetRepository.findByStudentProfileIdAndProjectId(profile.getId(), project.getId());
+        MlDataset record = existingOpt.orElseGet(() -> recordDatasetSnapshot(
+                profile,
+                project,
+                profile.getAvailableTimeWeeks() != null ? profile.getAvailableTimeWeeks().doubleValue() : 15.0,
+                profile.getTeamSize(),
+                null,
+                null,
+                null,
+                "STUDENT_OUTCOME_SUBMISSION"
+        ));
+
+        // Prevent overriding already VALIDATED outcomes without admin correction
+        if (record.getValidationStatus() == MlValidationStatus.VALIDATED) {
+            throw new BadRequestException("Outcome for project '" + project.getTitle() + "' has already been verified and validated by an administrator.");
+        }
+
+        // Derive actual effort from Phase 11 effort logs if not provided
+        Double actualEffort = request.getActualEffortHours();
+        if (actualEffort == null && effortLogRepository != null) {
+            Double sumHours = effortLogRepository.sumHoursSpentByStudentProfileId(profile.getId());
+            if (sumHours != null && sumHours > 0.0) {
+                actualEffort = round1(sumHours);
+            }
+        }
+
+        record.setActualCompletionDate(request.getActualCompletionDate() != null ? request.getActualCompletionDate() : LocalDate.now());
+        record.setActualEffortHours(actualEffort);
+        record.setRequirementsAchieved(request.getRequirementsAchieved());
+        record.setFeaturesCompleted(request.getFeaturesCompleted());
+        record.setTimelineVarianceDays(request.getTimelineVarianceDays());
+        record.setTechnicalDifficulties(request.getTechnicalDifficulties());
+        record.setResourceLimitations(request.getResourceLimitations());
+        record.setDelayReasons(request.getDelayReasons());
+        record.setFinalCompletionStatus(request.getFinalCompletionStatus());
+        record.setLabelEvidence(request.getEvidence() != null ? request.getEvidence().trim() : null);
+        record.setLabelNotes(request.getSubmissionNotes());
+        record.setSubmittedAt(LocalDateTime.now());
+        record.setValidationStatus(MlValidationStatus.SUBMITTED_FOR_VERIFICATION);
+        record.setOutcomeStatus(MlOutcomeStatus.PENDING_OUTCOME);
+        record.setRejectionReason(null);
+
+        MlDataset saved = mlDatasetRepository.save(record);
+        log.info("Student '{}' submitted project outcome for datasetId={}, projectId={}",
+                user.getUsername(), saved.getId(), project.getId());
+        return mapToDto(saved);
+    }
+
+    @Transactional
+    public MlDatasetRecordDto verifyProjectOutcome(Long datasetId, OutcomeVerificationRequest request, User verifier) {
+        if (verifier == null || verifier.getRole() != Role.ADMIN) {
+            throw new BadRequestException("Unauthorized: Only administrators or authorized evaluators can verify project outcomes.");
+        }
+        if (request == null) {
+            throw new BadRequestException("Verification request cannot be null.");
+        }
+
+        MlDataset record = mlDatasetRepository.findById(datasetId)
+                .orElseThrow(() -> new ResourceNotFoundException("ML dataset record not found: " + datasetId));
+
+        // Security check: Student cannot verify their own outcome
+        if (record.getStudentProfile() != null && record.getStudentProfile().getUser() != null) {
+            if (verifier.getId().equals(record.getStudentProfile().getUser().getId())) {
+                throw new BadRequestException("Conflict of interest: You cannot verify your own submitted project outcome.");
+            }
+        }
+
+        if (Boolean.TRUE.equals(request.getApproved())) {
+            if (request.getOutcome() == null || request.getOutcome().isBlank()) {
+                throw new BadRequestException("Outcome class (FEASIBLE or NOT_FEASIBLE) is required when approving an outcome.");
+            }
+            String outcome = request.getOutcome().trim().toUpperCase();
+            if (!"FEASIBLE".equals(outcome) && !"NOT_FEASIBLE".equals(outcome)) {
+                throw new BadRequestException("Outcome must be FEASIBLE or NOT_FEASIBLE");
+            }
+            if (request.getLabelEvidence() == null || request.getLabelEvidence().trim().length() < 10) {
+                throw new BadRequestException("Verification evaluation evidence (at least 10 characters) is required.");
+            }
+
+            // Safe correction handling
+            if (record.getValidationStatus() == MlValidationStatus.VALIDATED && !Boolean.TRUE.equals(request.getAllowCorrection())) {
+                throw new BadRequestException("Record already has a verified outcome. Set allowCorrection=true to update it.");
+            }
+
+            record.setActualOutcome(outcome);
+            record.setOutcomeStatus(MlOutcomeStatus.valueOf(outcome));
+            record.setValidationStatus(isRecordComplete(record) ? MlValidationStatus.VALIDATED : MlValidationStatus.INCOMPLETE);
+            record.setLabelEvidence(request.getLabelEvidence().trim());
+            record.setVerificationNotes(request.getVerificationNotes());
+            record.setVerifiedAt(LocalDateTime.now());
+            record.setVerifiedBy(verifier);
+            record.setRejectionReason(null);
+        } else {
+            if (request.getRejectionReason() == null || request.getRejectionReason().trim().length() < 5) {
+                throw new BadRequestException("Rejection reason (at least 5 characters) is required when rejecting an outcome.");
+            }
+            record.setValidationStatus(MlValidationStatus.REJECTED);
+            record.setRejectionReason(request.getRejectionReason().trim());
+            record.setVerificationNotes(request.getVerificationNotes());
+            record.setVerifiedAt(LocalDateTime.now());
+            record.setVerifiedBy(verifier);
+        }
+
+        MlDataset saved = mlDatasetRepository.save(record);
+        log.info("Verifier '{}' updated outcome for datasetId={}, validationStatus={}, outcome={}",
+                verifier.getUsername(), saved.getId(), saved.getValidationStatus(), saved.getActualOutcome());
+        return mapToDto(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public OutcomeEvaluationCriteriaDto getOutcomeEvaluationAssistance(Long datasetId) {
+        MlDataset record = mlDatasetRepository.findById(datasetId)
+                .orElseThrow(() -> new ResourceNotFoundException("ML dataset record not found: " + datasetId));
+
+        OutcomeEvaluationCriteriaDto dto = new OutcomeEvaluationCriteriaDto();
+        dto.setDatasetId(record.getId());
+        if (record.getProject() != null) {
+            dto.setProjectId(record.getProject().getId());
+            dto.setProjectTitle(record.getProject().getTitle());
+        }
+        if (record.getStudentProfile() != null) {
+            dto.setStudentProfileId(record.getStudentProfile().getId());
+            if (record.getStudentProfile().getUser() != null) {
+                dto.setStudentName(record.getStudentProfile().getUser().getUsername());
+            }
+        }
+
+        dto.setInitialRequirements(record.getNumberOfRequirements());
+        dto.setInitialFeatures(record.getNumberOfFeatures());
+        dto.setInitialEstimatedEffort(record.getEstimatedEffort());
+
+        dto.setActualRequirementsAchieved(record.getRequirementsAchieved());
+        dto.setActualFeaturesCompleted(record.getFeaturesCompleted());
+        dto.setActualEffortHours(record.getActualEffortHours());
+        dto.setTimelineVarianceDays(record.getTimelineVarianceDays());
+        dto.setFinalCompletionStatus(record.getFinalCompletionStatus());
+        dto.setEvidence(record.getLabelEvidence());
+
+        // Objective calculations
+        double reqRate = 0.0;
+        if (record.getNumberOfRequirements() != null && record.getNumberOfRequirements() > 0 && record.getRequirementsAchieved() != null) {
+            reqRate = Math.min(100.0, round1((record.getRequirementsAchieved().doubleValue() / record.getNumberOfRequirements().doubleValue()) * 100.0));
+        }
+        dto.setRequirementsCompletionRate(reqRate);
+
+        double featRate = 0.0;
+        if (record.getNumberOfFeatures() != null && record.getNumberOfFeatures() > 0 && record.getFeaturesCompleted() != null) {
+            featRate = Math.min(100.0, round1((record.getFeaturesCompleted().doubleValue() / record.getNumberOfFeatures().doubleValue()) * 100.0));
+        }
+        dto.setFeaturesCompletionRate(featRate);
+
+        double effortRatio = 1.0;
+        if (record.getEstimatedEffort() != null && record.getEstimatedEffort() > 0 && record.getActualEffortHours() != null) {
+            effortRatio = round2(record.getActualEffortHours() / record.getEstimatedEffort());
+        }
+        dto.setEffortVarianceRatio(effortRatio);
+
+        // Checklist items
+        List<Map<String, Object>> checklist = new ArrayList<>();
+        boolean reqPass = reqRate >= 75.0 || ("COMPLETED".equalsIgnoreCase(record.getFinalCompletionStatus()) && reqRate >= 60.0);
+        checklist.add(Map.of("criterion", "Requirements Completion (>= 75% or completed with >= 60%)", "passed", reqPass, "detail", reqRate + "% achieved"));
+
+        boolean timePass = record.getTimelineVarianceDays() == null || record.getTimelineVarianceDays() <= 14;
+        checklist.add(Map.of("criterion", "Timeline Adherence (variance <= 14 days or approved extension)", "passed", timePass, "detail", (record.getTimelineVarianceDays() != null ? record.getTimelineVarianceDays() + " days variance" : "Within scheduled window")));
+
+        boolean effortPass = effortRatio <= 2.0;
+        checklist.add(Map.of("criterion", "Effort Expenditure within reasonable boundary (<= 2.0x estimated)", "passed", effortPass, "detail", effortRatio + "x of estimated effort"));
+
+        boolean evidencePass = record.getLabelEvidence() != null && record.getLabelEvidence().trim().length() >= 10;
+        checklist.add(Map.of("criterion", "Acceptance & Quality Evidence Present", "passed", evidencePass, "detail", evidencePass ? "Evidence supplied" : "Missing meaningful evidence"));
+
+        boolean statusPass = !"ABANDONED".equalsIgnoreCase(record.getFinalCompletionStatus()) && !"FAILED".equalsIgnoreCase(record.getFinalCompletionStatus());
+        checklist.add(Map.of("criterion", "Non-abandoned Delivery Status", "passed", statusPass, "detail", String.valueOf(record.getFinalCompletionStatus())));
+
+        dto.setCriteriaChecklist(checklist);
+
+        // Recommendation
+        if (reqPass && timePass && effortPass && evidencePass && statusPass) {
+            dto.setSuggestedOutcome("FEASIBLE");
+            dto.setPolicyRationale("Project meets objective completion standards: requirements achieved (" + reqRate + "%), acceptable timeline variance, manageable effort expenditure, and valid delivery evidence.");
+        } else {
+            dto.setSuggestedOutcome("NOT_FEASIBLE");
+            List<String> shortcomings = new ArrayList<>();
+            if (!reqPass) shortcomings.add("low requirements completion (" + reqRate + "%)");
+            if (!timePass) shortcomings.add("excessive timeline delay (" + record.getTimelineVarianceDays() + " days)");
+            if (!effortPass) shortcomings.add("extreme effort overrun (" + effortRatio + "x estimated)");
+            if (!evidencePass) shortcomings.add("insufficient validation evidence");
+            if (!statusPass) shortcomings.add("delivery status marked " + record.getFinalCompletionStatus());
+            dto.setPolicyRationale("Objective evaluation indicates potential non-feasibility due to: " + String.join(", ", shortcomings) + ". Verifier should inspect qualitative factors before finalizing determination.");
+        }
+
+        return dto;
+    }
+
+    @Transactional(readOnly = true)
+    public List<MlDatasetRecordDto> getMyOutcomeSubmissions(String userEmailOrName) {
+        User user = userRepository.findByEmail(userEmailOrName)
+                .or(() -> userRepository.findByUsername(userEmailOrName))
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmailOrName));
+
+        StudentProfile profile = studentProfileRepository.findByUserId(user.getId())
+                .orElse(null);
+        if (profile == null) {
+            return Collections.emptyList();
+        }
+
+        return mlDatasetRepository.findByStudentProfileIdOrderByCreatedAtDesc(profile.getId()).stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MlDatasetRecordDto> getPendingVerifications(Pageable pageable) {
+        return mlDatasetRepository.findByValidationStatus(MlValidationStatus.SUBMITTED_FOR_VERIFICATION, pageable)
+                .map(this::mapToDto);
+    }
+
+    @Transactional(readOnly = true)
+    public DatasetQualityGovernanceDto getDatasetQualityGovernance() {
+        List<MlDataset> all = mlDatasetRepository.findAll();
+        DatasetQualityGovernanceDto dto = new DatasetQualityGovernanceDto();
+        dto.setTotalRecords(all.size());
+
+        long pending = 0;
+        long submitted = 0;
+        long validated = 0;
+        long rejected = 0;
+        long incomplete = 0;
+
+        long feasible = 0;
+        long notFeasible = 0;
+        long pendingOutcome = 0;
+
+        Map<String, Long> branchMap = new LinkedHashMap<>();
+        Map<String, Long> domainMap = new LinkedHashMap<>();
+        Map<String, Long> complexityMap = new LinkedHashMap<>();
+        Map<String, Long> outcomeMap = new LinkedHashMap<>();
+        Map<String, Long> monthlyGrowthMap = new LinkedHashMap<>();
+
+        Set<String> studentProjectKeys = new HashSet<>();
+        long duplicates = 0;
+        long missingFeatures = 0;
+        long outOfRange = 0;
+
+        for (MlDataset d : all) {
+            // Validation status
+            if (d.getValidationStatus() == MlValidationStatus.SUBMITTED_FOR_VERIFICATION) {
+                submitted++;
+            } else if (d.getValidationStatus() == MlValidationStatus.VALIDATED) {
+                validated++;
+            } else if (d.getValidationStatus() == MlValidationStatus.REJECTED) {
+                rejected++;
+            } else if (d.getValidationStatus() == MlValidationStatus.INCOMPLETE) {
+                incomplete++;
+            } else {
+                pending++;
+            }
+
+            // Outcome status
+            if (d.getOutcomeStatus() == MlOutcomeStatus.FEASIBLE) {
+                feasible++;
+            } else if (d.getOutcomeStatus() == MlOutcomeStatus.NOT_FEASIBLE) {
+                notFeasible++;
+            } else {
+                pendingOutcome++;
+            }
+
+            // Outcome Map
+            String outcomeKey = d.getOutcomeStatus() != null ? d.getOutcomeStatus().name() : "PENDING_OUTCOME";
+            outcomeMap.put(outcomeKey, outcomeMap.getOrDefault(outcomeKey, 0L) + 1);
+
+            // Complexity Map
+            String compKey = d.getProjectComplexity() != null ? d.getProjectComplexity().name() : "MEDIUM";
+            complexityMap.put(compKey, complexityMap.getOrDefault(compKey, 0L) + 1);
+
+            // Branch Map
+            String branchName = (d.getStudentProfile() != null && d.getStudentProfile().getBranch() != null)
+                    ? d.getStudentProfile().getBranch().getName()
+                    : "Unassigned";
+            branchMap.put(branchName, branchMap.getOrDefault(branchName, 0L) + 1);
+
+            // Domain Map
+            String domainName = (d.getProject() != null && d.getProject().getDomain() != null)
+                    ? d.getProject().getDomain().getName()
+                    : (d.getStudentProfile() != null && d.getStudentProfile().getDomain() != null
+                            ? d.getStudentProfile().getDomain().getName()
+                            : "General Engineering");
+            domainMap.put(domainName, domainMap.getOrDefault(domainName, 0L) + 1);
+
+            // Growth by Month (YYYY-MM)
+            if (d.getCreatedAt() != null) {
+                String monthKey = d.getCreatedAt().getYear() + "-" + String.format("%02d", d.getCreatedAt().getMonthValue());
+                monthlyGrowthMap.put(monthKey, monthlyGrowthMap.getOrDefault(monthKey, 0L) + 1);
+            }
+
+            // Duplicate & quality check
+            String spKey = (d.getStudentProfile() != null ? d.getStudentProfile().getId() : "null") + "_" +
+                    (d.getProject() != null ? d.getProject().getId() : "null");
+            if (!studentProjectKeys.add(spKey)) {
+                duplicates++;
+            }
+
+            List<String> errors = validateRecordFields(d);
+            if (!errors.isEmpty()) {
+                for (String err : errors) {
+                    if (err.contains("missing")) missingFeatures++;
+                    if (err.contains("outside") || err.contains("negative")) outOfRange++;
+                }
+            }
+        }
+
+        dto.setPendingRecords(pending);
+        dto.setSubmittedRecords(submitted);
+        dto.setValidatedRecords(validated);
+        dto.setRejectedRecords(rejected);
+        dto.setIncompleteRecords(incomplete);
+
+        dto.setFeasibleCount(feasible);
+        dto.setNotFeasibleCount(notFeasible);
+        dto.setPendingOutcomeCount(pendingOutcome);
+
+        dto.setBranchDistribution(branchMap);
+        dto.setDomainDistribution(domainMap);
+        dto.setComplexityDistribution(complexityMap);
+        dto.setOutcomeDistribution(outcomeMap);
+
+        List<Map<String, Object>> growthList = new ArrayList<>();
+        monthlyGrowthMap.forEach((period, count) -> growthList.add(Map.of("period", period, "count", count)));
+        dto.setGrowthTimeline(growthList);
+
+        dto.setDuplicateCount(duplicates);
+        dto.setMissingFeaturesCount(missingFeatures);
+        dto.setOutOfRangeCount(outOfRange);
+
+        List<String> issues = new ArrayList<>();
+        if (duplicates > 0) issues.add(duplicates + " duplicate snapshot records detected");
+        if (missingFeatures > 0) issues.add(missingFeatures + " feature fields missing across records");
+        if (outOfRange > 0) issues.add(outOfRange + " values out of expected bounds");
+        dto.setQualityIssues(issues);
+
+        // Training readiness gate evaluation (minimum 50 validated records and both classes)
+        int requiredRecords = 50;
+        int needed = Math.max(0, requiredRecords - (int) validated);
+        boolean bothClasses = feasible > 0 && notFeasible > 0;
+        boolean eligible = validated >= requiredRecords && bothClasses;
+
+        dto.setTrainingEligible(eligible);
+        dto.setRequiredValidatedCount(requiredRecords);
+        dto.setRecordsNeededForTraining(needed);
+        dto.setBothClassesPresent(bothClasses);
+
+        double balanceRatio = (feasible + notFeasible > 0)
+                ? round2((double) Math.min(feasible, notFeasible) / (double) Math.max(feasible, notFeasible > 0 ? notFeasible : 1))
+                : 0.0;
+        dto.setClassImbalanceRatio(balanceRatio);
+
+        List<String> missingReqs = new ArrayList<>();
+        if (validated < requiredRecords) {
+            missingReqs.add("Insufficient authentic verified records: " + validated + " / " + requiredRecords + " (" + needed + " more needed)");
+        }
+        if (feasible == 0) {
+            missingReqs.add("Missing verified FEASIBLE outcome records (0 present)");
+        }
+        if (notFeasible == 0) {
+            missingReqs.add("Missing verified NOT_FEASIBLE outcome records (0 present)");
+        }
+        dto.setMissingReadinessRequirements(missingReqs);
+
+        if (eligible) {
+            dto.setReadinessMessage("✅ Training Ready: Dataset satisfies all readiness gates (" + validated + " validated records with balanced classes).");
+        } else {
+            dto.setReadinessMessage("🔒 Training Blocked: " + String.join("; ", missingReqs) + ".");
+        }
+
+        return dto;
+    }
+
     @Transactional(readOnly = true)
     public MlDatasetStatisticsDto getStatistics() {
         List<MlDataset> all = mlDatasetRepository.findAll();
@@ -387,10 +789,12 @@ public class MlDatasetService {
             if (rec.getOutcomeStatus() == MlOutcomeStatus.PENDING_OUTCOME) {
                 pending++;
                 excluded++;
-                if (isRecordComplete(rec)) {
-                    rec.setValidationStatus(MlValidationStatus.PENDING);
-                } else {
-                    rec.setValidationStatus(MlValidationStatus.INCOMPLETE);
+                if (rec.getValidationStatus() != MlValidationStatus.SUBMITTED_FOR_VERIFICATION) {
+                    if (isRecordComplete(rec)) {
+                        rec.setValidationStatus(MlValidationStatus.PENDING);
+                    } else {
+                        rec.setValidationStatus(MlValidationStatus.INCOMPLETE);
+                    }
                 }
                 details.add(new MlDatasetPrepareSummaryDto.ExcludedRecordDetail(
                         rec.getId(), sid, pid, "Pending outcome: not yet verified by evaluator (excluded from supervised training)"
@@ -959,6 +1363,24 @@ public class MlDatasetService {
         dto.setValidationStatus(entity.getValidationStatus() != null ? entity.getValidationStatus().name() : "PENDING");
         dto.setLabelEvidence(entity.getLabelEvidence());
         dto.setLabelNotes(entity.getLabelNotes());
+
+        dto.setActualCompletionDate(entity.getActualCompletionDate());
+        dto.setActualEffortHours(entity.getActualEffortHours());
+        dto.setRequirementsAchieved(entity.getRequirementsAchieved());
+        dto.setFeaturesCompleted(entity.getFeaturesCompleted());
+        dto.setTimelineVarianceDays(entity.getTimelineVarianceDays());
+        dto.setTechnicalDifficulties(entity.getTechnicalDifficulties());
+        dto.setResourceLimitations(entity.getResourceLimitations());
+        dto.setDelayReasons(entity.getDelayReasons());
+        dto.setFinalCompletionStatus(entity.getFinalCompletionStatus());
+        dto.setSubmittedAt(entity.getSubmittedAt());
+        dto.setVerifiedAt(entity.getVerifiedAt());
+        if (entity.getVerifiedBy() != null) {
+            dto.setVerifiedByUsername(entity.getVerifiedBy().getUsername());
+        }
+        dto.setRejectionReason(entity.getRejectionReason());
+        dto.setVerificationNotes(entity.getVerificationNotes());
+
         dto.setCreatedAt(entity.getCreatedAt());
         dto.setUpdatedAt(entity.getUpdatedAt());
         return dto;

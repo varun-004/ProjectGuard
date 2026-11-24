@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -99,6 +100,50 @@ public class MlDataset {
 
     @Column(name = "label_notes", columnDefinition = "TEXT")
     private String labelNotes;
+
+    // ─── Phase 12 Outcome Collection & Verification Fields ──────────────────
+    @Column(name = "actual_completion_date")
+    private LocalDate actualCompletionDate;
+
+    @Column(name = "actual_effort_hours")
+    private Double actualEffortHours;
+
+    @Column(name = "requirements_achieved")
+    private Integer requirementsAchieved;
+
+    @Column(name = "features_completed")
+    private Integer featuresCompleted;
+
+    @Column(name = "timeline_variance_days")
+    private Integer timelineVarianceDays;
+
+    @Column(name = "technical_difficulties", columnDefinition = "TEXT")
+    private String technicalDifficulties;
+
+    @Column(name = "resource_limitations", columnDefinition = "TEXT")
+    private String resourceLimitations;
+
+    @Column(name = "delay_reasons", columnDefinition = "TEXT")
+    private String delayReasons;
+
+    @Column(name = "final_completion_status", length = 50)
+    private String finalCompletionStatus;
+
+    @Column(name = "submitted_at")
+    private LocalDateTime submittedAt;
+
+    @Column(name = "verified_at")
+    private LocalDateTime verifiedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "verified_by_id")
+    private User verifiedBy;
+
+    @Column(name = "rejection_reason", columnDefinition = "TEXT")
+    private String rejectionReason;
+
+    @Column(name = "verification_notes", columnDefinition = "TEXT")
+    private String verificationNotes;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -277,6 +322,118 @@ public class MlDataset {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public LocalDate getActualCompletionDate() {
+        return actualCompletionDate;
+    }
+
+    public void setActualCompletionDate(LocalDate actualCompletionDate) {
+        this.actualCompletionDate = actualCompletionDate;
+    }
+
+    public Double getActualEffortHours() {
+        return actualEffortHours;
+    }
+
+    public void setActualEffortHours(Double actualEffortHours) {
+        this.actualEffortHours = actualEffortHours;
+    }
+
+    public Integer getRequirementsAchieved() {
+        return requirementsAchieved;
+    }
+
+    public void setRequirementsAchieved(Integer requirementsAchieved) {
+        this.requirementsAchieved = requirementsAchieved;
+    }
+
+    public Integer getFeaturesCompleted() {
+        return featuresCompleted;
+    }
+
+    public void setFeaturesCompleted(Integer featuresCompleted) {
+        this.featuresCompleted = featuresCompleted;
+    }
+
+    public Integer getTimelineVarianceDays() {
+        return timelineVarianceDays;
+    }
+
+    public void setTimelineVarianceDays(Integer timelineVarianceDays) {
+        this.timelineVarianceDays = timelineVarianceDays;
+    }
+
+    public String getTechnicalDifficulties() {
+        return technicalDifficulties;
+    }
+
+    public void setTechnicalDifficulties(String technicalDifficulties) {
+        this.technicalDifficulties = technicalDifficulties;
+    }
+
+    public String getResourceLimitations() {
+        return resourceLimitations;
+    }
+
+    public void setResourceLimitations(String resourceLimitations) {
+        this.resourceLimitations = resourceLimitations;
+    }
+
+    public String getDelayReasons() {
+        return delayReasons;
+    }
+
+    public void setDelayReasons(String delayReasons) {
+        this.delayReasons = delayReasons;
+    }
+
+    public String getFinalCompletionStatus() {
+        return finalCompletionStatus;
+    }
+
+    public void setFinalCompletionStatus(String finalCompletionStatus) {
+        this.finalCompletionStatus = finalCompletionStatus;
+    }
+
+    public LocalDateTime getSubmittedAt() {
+        return submittedAt;
+    }
+
+    public void setSubmittedAt(LocalDateTime submittedAt) {
+        this.submittedAt = submittedAt;
+    }
+
+    public LocalDateTime getVerifiedAt() {
+        return verifiedAt;
+    }
+
+    public void setVerifiedAt(LocalDateTime verifiedAt) {
+        this.verifiedAt = verifiedAt;
+    }
+
+    public User getVerifiedBy() {
+        return verifiedBy;
+    }
+
+    public void setVerifiedBy(User verifiedBy) {
+        this.verifiedBy = verifiedBy;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
+    }
+
+    public String getVerificationNotes() {
+        return verificationNotes;
+    }
+
+    public void setVerificationNotes(String verificationNotes) {
+        this.verificationNotes = verificationNotes;
     }
 }
 
