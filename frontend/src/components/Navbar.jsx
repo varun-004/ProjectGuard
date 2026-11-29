@@ -23,6 +23,7 @@ const Navbar = () => {
         { to: '/assessments', label: 'Assessments', icon: '✦' },
         { to: '/recommendations', label: 'Recommendations', icon: '✨' },
         { to: '/predict',   label: '🎯 Feasibility', icon: '🎯' },
+        { to: '/roadmap',   label: '🗺️ Roadmap', icon: '🗺️' },
         { to: '/risks',     label: '🛡️ Risk Analysis', icon: '🛡️' },
     ];
 
@@ -31,6 +32,7 @@ const Navbar = () => {
         { to: '/admin/risks', label: '🛡️ Risk Center', icon: '🛡️' },
         { to: '/admin/ml-dataset', label: '📊 ML Dataset', icon: '📊' },
         { to: '/admin/ml-model', label: '🤖 ML Models', icon: '🤖' },
+        { to: '/roadmap', label: '🗺️ Roadmap', icon: '🗺️' },
         { to: '/risks', label: '⚡ Project Risks', icon: '⚡' },
         { to: '/predict', label: '🎯 Feasibility', icon: '🎯' },
         { to: '/dashboard', label: 'Dashboard', icon: '⊞' },
@@ -134,7 +136,7 @@ const Navbar = () => {
             </div>
 
             {/* Mobile Menu */}
-            <div className={`md:hidden transition-all duration-200 overflow-hidden ${isMenuOpen ? 'max-h-80 opacity-100' : 'max-h-0 opacity-0'}`}>
+            <div className={`md:hidden transition-all duration-200 overflow-hidden ${isMenuOpen ? 'max-h-[32rem] opacity-100 overflow-y-auto' : 'max-h-0 opacity-0'}`}>
                 <div className="px-4 py-3 space-y-1 bg-white border-t border-gray-100">
                     {user ? (
                         <>

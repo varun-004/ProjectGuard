@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface AssessmentResultRepository extends JpaRepository<AssessmentResult, Long> {
     List<AssessmentResult> findByStudentProfileIdOrderByCreatedAtDesc(Long studentProfileId);
+    List<AssessmentResult> findByStudentProfileId(Long studentProfileId);
 }

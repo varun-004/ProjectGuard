@@ -21,6 +21,8 @@ public interface ProjectTaskRepository extends JpaRepository<ProjectTask, Long> 
 
     List<ProjectTask> findByProjectIdAndStudentProfileId(Long projectId, Long studentProfileId);
 
+    List<ProjectTask> findByStudentProfileId(Long studentProfileId);
+
     List<ProjectTask> findByProjectIdAndStudentProfileIdOrderByDueDateAsc(Long projectId, Long studentProfileId);
 
     Optional<ProjectTask> findByIdAndStudentProfileId(Long id, Long studentProfileId);

@@ -27,6 +27,8 @@ public class TaskResponse {
     private boolean isOverdue;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private String phaseCategory;
+    private String requiredSkills;
 
     public TaskResponse() {}
 
@@ -86,5 +88,11 @@ public class TaskResponse {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getPhaseCategory() { return phaseCategory; }
+    public void setPhaseCategory(String phaseCategory) { this.phaseCategory = phaseCategory; }
+
+    public String getRequiredSkills() { return requiredSkills; }
+    public void setRequiredSkills(String requiredSkills) { this.requiredSkills = requiredSkills; }
 }
 

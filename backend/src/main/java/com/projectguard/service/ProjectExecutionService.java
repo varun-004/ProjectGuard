@@ -605,6 +605,8 @@ public class ProjectExecutionService {
         res.setOverdue(t.getStatus() != TaskStatus.COMPLETED && t.getDueDate() != null && t.getDueDate().isBefore(LocalDate.now()));
         res.setCreatedAt(t.getCreatedAt());
         res.setUpdatedAt(t.getUpdatedAt());
+        res.setPhaseCategory(t.getPhaseCategory());
+        res.setRequiredSkills(t.getRequiredSkills());
         return res;
     }
 

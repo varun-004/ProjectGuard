@@ -79,6 +79,12 @@ public class ProjectTask {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
+    @Column(name = "phase_category", length = 50)
+    private String phaseCategory;
+
+    @Column(name = "required_skills")
+    private String requiredSkills;
+
     @OneToMany(mappedBy = "task", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<TaskEffortLog> effortLogs = new ArrayList<>();
 
@@ -139,6 +145,12 @@ public class ProjectTask {
 
     public LocalDateTime getCompletedAt() { return completedAt; }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+
+    public String getPhaseCategory() { return phaseCategory; }
+    public void setPhaseCategory(String phaseCategory) { this.phaseCategory = phaseCategory; }
+
+    public String getRequiredSkills() { return requiredSkills; }
+    public void setRequiredSkills(String requiredSkills) { this.requiredSkills = requiredSkills; }
 
     public List<TaskEffortLog> getEffortLogs() { return effortLogs; }
     public void setEffortLogs(List<TaskEffortLog> effortLogs) { this.effortLogs = effortLogs; }

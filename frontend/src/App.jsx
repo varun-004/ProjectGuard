@@ -14,6 +14,7 @@ import MlModelManagement from './pages/MlModelManagement';
 import ProjectFeasibilityPredictor from './pages/ProjectFeasibilityPredictor';
 import ProjectRiskDashboard from './pages/ProjectRiskDashboard';
 import AdminRiskOverview from './pages/AdminRiskOverview';
+import ProjectPlanningRoadmap from './pages/ProjectPlanningRoadmap';
 import ProtectedRoute from './components/ProtectedRoute';
 import OAuth2RedirectHandler from './pages/OAuth2RedirectHandler';
 
@@ -45,6 +46,9 @@ function App() {
                 <Route path="/risks" element={<ProjectRiskDashboard />} />
                 <Route path="/risks/:projectId" element={<ProjectRiskDashboard />} />
                 <Route path="/admin/risks" element={<AdminRiskOverview />} />
+                <Route path="/roadmap" element={<ProjectPlanningRoadmap />} />
+                <Route path="/roadmap/:projectId" element={<ProjectPlanningRoadmap />} />
+                <Route path="/projects/:projectId/roadmap" element={<ProjectPlanningRoadmap />} />
               </Route>
               
               {/* Fallback */}
