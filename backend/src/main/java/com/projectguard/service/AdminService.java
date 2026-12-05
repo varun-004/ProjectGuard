@@ -5,6 +5,7 @@ import com.projectguard.entity.enums.MlOutcomeStatus;
 import com.projectguard.entity.enums.MlValidationStatus;
 import com.projectguard.entity.enums.Role;
 import com.projectguard.repository.*;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,14 @@ public class AdminService {
     private final AssessmentAttemptRepository assessmentAttemptRepository;
     private final AssessmentResultRepository assessmentResultRepository;
     private final MlDatasetRepository mlDatasetRepository;
+    // Phase 16–19 repos
+    private final ProjectTeamRepository projectTeamRepository;
+    private final LearningPathRepository learningPathRepository;
+    private final ProjectQualityAuditRepository qualityAuditRepository;
+    private final ProjectDefensePrepRepository defensePrepRepository;
+    private final DeploymentReadinessCheckRepository deploymentReadinessCheckRepository;
+    private final PlatformAuditLogRepository platformAuditLogRepository;
+    private final DatabaseBackupRecordRepository databaseBackupRecordRepository;
 
     public AdminService(
             UserRepository userRepository,
@@ -35,7 +44,14 @@ public class AdminService {
             TechnologyRepository technologyRepository,
             AssessmentAttemptRepository assessmentAttemptRepository,
             AssessmentResultRepository assessmentResultRepository,
-            MlDatasetRepository mlDatasetRepository) {
+            MlDatasetRepository mlDatasetRepository,
+            ProjectTeamRepository projectTeamRepository,
+            LearningPathRepository learningPathRepository,
+            ProjectQualityAuditRepository qualityAuditRepository,
+            ProjectDefensePrepRepository defensePrepRepository,
+            DeploymentReadinessCheckRepository deploymentReadinessCheckRepository,
+            PlatformAuditLogRepository platformAuditLogRepository,
+            DatabaseBackupRecordRepository databaseBackupRecordRepository) {
         this.userRepository = userRepository;
         this.studentProfileRepository = studentProfileRepository;
         this.projectRepository = projectRepository;
@@ -46,6 +62,13 @@ public class AdminService {
         this.assessmentAttemptRepository = assessmentAttemptRepository;
         this.assessmentResultRepository = assessmentResultRepository;
         this.mlDatasetRepository = mlDatasetRepository;
+        this.projectTeamRepository = projectTeamRepository;
+        this.learningPathRepository = learningPathRepository;
+        this.qualityAuditRepository = qualityAuditRepository;
+        this.defensePrepRepository = defensePrepRepository;
+        this.deploymentReadinessCheckRepository = deploymentReadinessCheckRepository;
+        this.platformAuditLogRepository = platformAuditLogRepository;
+        this.databaseBackupRecordRepository = databaseBackupRecordRepository;
     }
 
     /**
@@ -89,6 +112,19 @@ public class AdminService {
             stats.setPendingOutcomeRecords(mlDatasetRepository.countByOutcomeStatus(MlOutcomeStatus.PENDING_OUTCOME));
             stats.setTrainingReadyRecords(mlDatasetRepository.countByValidationStatus(MlValidationStatus.VALIDATED));
         }
+
+        // Phase 16–19 counts
+        stats.setTotalTeams(projectTeamRepository.count());
+        stats.setTotalLearningPaths(learningPathRepository.count());
+        stats.setTotalQualityAudits(qualityAuditRepository.count());
+        stats.setTotalDefensePreps(defensePrepRepository.count());
+        stats.setTotalDeploymentChecks(deploymentReadinessCheckRepository.count());
+        // Count checks with status PASS
+        long passedChecks = deploymentReadinessCheckRepository.findAllByOrderByCategoryAscIdAsc()
+                .stream().filter(c -> "PASS".equals(c.getStatus())).count();
+        stats.setPassedDeploymentChecks(passedChecks);
+        stats.setTotalAuditLogs(platformAuditLogRepository.count());
+        stats.setTotalBackupRecords(databaseBackupRecordRepository.count());
 
         return stats;
     }

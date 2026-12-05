@@ -5,6 +5,7 @@ import com.projectguard.entity.*;
 import com.projectguard.entity.enums.MilestoneStatus;
 import com.projectguard.entity.enums.Role;
 import com.projectguard.entity.enums.TaskStatus;
+import com.projectguard.entity.enums.TeamInviteStatus;
 import com.projectguard.exception.BadRequestException;
 import com.projectguard.exception.ResourceNotFoundException;
 import com.projectguard.repository.*;
@@ -30,6 +31,9 @@ public class ProjectExecutionService {
     private final UserRepository userRepository;
     private final StudentProjectRecommendationRepository recommendationRepository;
     private final ProjectProgressSnapshotRepository snapshotRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TeamMemberRepository teamMemberRepository;
 
     public ProjectExecutionService(ProjectRepository projectRepository,
                                    ProjectMilestoneRepository milestoneRepository,
@@ -521,21 +525,34 @@ public class ProjectExecutionService {
             return project;
         }
 
+        if (teamMemberRepository != null && teamMemberRepository
+                .existsByTeamProjectIdAndUserIdAndInvitationStatus(projectId, user.getId(), TeamInviteStatus.ACTIVE)) {
+            return project;
+        }
+
         throw new AccessDeniedException("You do not have authorization to access project " + projectId);
+    }
+
+    private boolean isActiveTeamMember(ProjectTeam team, User user) {
+        if (team == null || teamMemberRepository == null) return false;
+        return teamMemberRepository.findByTeamIdAndUserId(team.getId(), user.getId())
+                .map(m -> m.getInvitationStatus() == TeamInviteStatus.ACTIVE)
+                .orElse(false);
     }
 
     private void validateMilestoneOwnership(ProjectMilestone milestone, User user) {
         if (user.getRole() == Role.ADMIN) return;
         StudentProfile profile = resolveStudentProfile(user);
-        if (!milestone.getStudentProfile().getId().equals(profile.getId())) {
-            throw new AccessDeniedException("Access denied: You do not own milestone " + milestone.getId());
-        }
+        if (milestone.getStudentProfile().getId().equals(profile.getId())) return;
+        if (isActiveTeamMember(milestone.getTeam(), user)) return;
+        throw new AccessDeniedException("Access denied: You do not own milestone " + milestone.getId());
     }
 
     private void validateMilestoneAccess(ProjectMilestone milestone, User user) {
         if (user.getRole() == Role.ADMIN) return;
         StudentProfile profile = resolveStudentProfile(user);
         if (milestone.getStudentProfile().getId().equals(profile.getId())) return;
+        if (isActiveTeamMember(milestone.getTeam(), user)) return;
         if (Boolean.TRUE.equals(milestone.getProject().getIsCatalog())) return;
         throw new AccessDeniedException("Access denied: You do not have access to milestone " + milestone.getId());
     }
@@ -543,15 +560,17 @@ public class ProjectExecutionService {
     private void validateTaskOwnership(ProjectTask task, User user) {
         if (user.getRole() == Role.ADMIN) return;
         StudentProfile profile = resolveStudentProfile(user);
-        if (!task.getStudentProfile().getId().equals(profile.getId())) {
-            throw new AccessDeniedException("Access denied: You do not own task " + task.getId());
-        }
+        if (task.getStudentProfile().getId().equals(profile.getId())) return;
+        if (task.getAssignedTo() != null && task.getAssignedTo().getId().equals(user.getId())) return;
+        if (isActiveTeamMember(task.getTeam(), user)) return;
+        throw new AccessDeniedException("Access denied: You do not own task " + task.getId());
     }
 
     private void validateTaskAccess(ProjectTask task, User user) {
         if (user.getRole() == Role.ADMIN) return;
         StudentProfile profile = resolveStudentProfile(user);
         if (task.getStudentProfile().getId().equals(profile.getId())) return;
+        if (isActiveTeamMember(task.getTeam(), user)) return;
         if (Boolean.TRUE.equals(task.getProject().getIsCatalog())) return;
         throw new AccessDeniedException("Access denied: You do not have access to task " + task.getId());
     }
@@ -572,6 +591,11 @@ public class ProjectExecutionService {
         res.setCompletionEvidence(m.getCompletionEvidence());
         res.setCreatedAt(m.getCreatedAt());
         res.setUpdatedAt(m.getUpdatedAt());
+        if (m.getTeam() != null) res.setTeamId(m.getTeam().getId());
+        if (m.getAssignedTo() != null) {
+            res.setAssignedToUserId(m.getAssignedTo().getId());
+            res.setAssignedToUsername(m.getAssignedTo().getUsername());
+        }
 
         List<ProjectTask> tasks = taskRepository.findByMilestoneIdOrderByDueDateAsc(m.getId());
         res.setTaskCount(tasks.size());
@@ -607,6 +631,11 @@ public class ProjectExecutionService {
         res.setUpdatedAt(t.getUpdatedAt());
         res.setPhaseCategory(t.getPhaseCategory());
         res.setRequiredSkills(t.getRequiredSkills());
+        if (t.getTeam() != null) res.setTeamId(t.getTeam().getId());
+        if (t.getAssignedTo() != null) {
+            res.setAssignedToUserId(t.getAssignedTo().getId());
+            res.setAssignedToUsername(t.getAssignedTo().getUsername());
+        }
         return res;
     }
 

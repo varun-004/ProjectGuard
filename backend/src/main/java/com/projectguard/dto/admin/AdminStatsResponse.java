@@ -71,4 +71,31 @@ public class AdminStatsResponse {
 
     public long getTrainingReadyRecords() { return trainingReadyRecords; }
     public void setTrainingReadyRecords(long trainingReadyRecords) { this.trainingReadyRecords = trainingReadyRecords; }
+
+    // Phase 16–19 stats
+    private long totalTeams;
+    private long totalLearningPaths;
+    private long totalQualityAudits;
+    private long totalDefensePreps;
+    private long totalDeploymentChecks;
+    private long passedDeploymentChecks;
+    private long totalAuditLogs;
+    private long totalBackupRecords;
+
+    public long getTotalTeams() { return totalTeams; }
+    public void setTotalTeams(long totalTeams) { this.totalTeams = totalTeams; }
+    public long getTotalLearningPaths() { return totalLearningPaths; }
+    public void setTotalLearningPaths(long totalLearningPaths) { this.totalLearningPaths = totalLearningPaths; }
+    public long getTotalQualityAudits() { return totalQualityAudits; }
+    public void setTotalQualityAudits(long totalQualityAudits) { this.totalQualityAudits = totalQualityAudits; }
+    public long getTotalDefensePreps() { return totalDefensePreps; }
+    public void setTotalDefensePreps(long totalDefensePreps) { this.totalDefensePreps = totalDefensePreps; }
+    public long getTotalDeploymentChecks() { return totalDeploymentChecks; }
+    public void setTotalDeploymentChecks(long totalDeploymentChecks) { this.totalDeploymentChecks = totalDeploymentChecks; }
+    public long getPassedDeploymentChecks() { return passedDeploymentChecks; }
+    public void setPassedDeploymentChecks(long passedDeploymentChecks) { this.passedDeploymentChecks = passedDeploymentChecks; }
+    public long getTotalAuditLogs() { return totalAuditLogs; }
+    public void setTotalAuditLogs(long totalAuditLogs) { this.totalAuditLogs = totalAuditLogs; }
+    public long getTotalBackupRecords() { return totalBackupRecords; }
+    public void setTotalBackupRecords(long totalBackupRecords) { this.totalBackupRecords = totalBackupRecords; }
 }

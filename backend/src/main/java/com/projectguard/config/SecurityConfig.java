@@ -1,15 +1,18 @@
 package com.projectguard.config;
 
+import com.projectguard.security.ApiMonitoringFilter;
 import com.projectguard.security.GoogleAuthenticationSuccessHandler;
 import com.projectguard.security.JwtAuthenticationFilter;
 import com.projectguard.service.GoogleOAuth2UserService;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -28,20 +31,31 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ApiMonitoringFilter apiMonitoringFilter;
     private final GoogleOAuth2UserService googleOAuth2UserService;
     private final GoogleAuthenticationSuccessHandler googleSuccessHandler;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
+            ApiMonitoringFilter apiMonitoringFilter,
             GoogleOAuth2UserService googleOAuth2UserService,
             GoogleAuthenticationSuccessHandler googleSuccessHandler) {
 
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.apiMonitoringFilter = apiMonitoringFilter;
         this.googleOAuth2UserService = googleOAuth2UserService;
         this.googleSuccessHandler = googleSuccessHandler;
+    }
+
+    @Bean
+    public FilterRegistrationBean<ApiMonitoringFilter> apiMonitoringFilterRegistration(ApiMonitoringFilter filter) {
+        FilterRegistrationBean<ApiMonitoringFilter> reg = new FilterRegistrationBean<>(filter);
+        reg.setEnabled(false);
+        return reg;
     }
 
     @Bean
@@ -208,6 +222,36 @@ public class SecurityConfig {
                                 "/api/mitigation-actions/**"
                         ).hasAnyRole("STUDENT", "ADMIN")
 
+                        // Phase 16: Team Collaboration
+                        .requestMatchers(
+                                "/api/teams/**"
+                        ).hasAnyRole("STUDENT", "ADMIN")
+
+                        // Phase 17: Intelligent Learning Assistant
+                        .requestMatchers(
+                                "/api/learning-assistant/**"
+                        ).hasAnyRole("STUDENT", "ADMIN")
+
+                        // Phase 18: Quality & Defense (quality-audit + defense-prep under /api/projects/**)
+                        .requestMatchers(
+                                "/api/quality-checks/**",
+                                "/api/viva-questions/**"
+                        ).hasAnyRole("STUDENT", "ADMIN")
+
+                        // Phase 20–24: Admin-only weight configs first, then Student/Admin workspace endpoints
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/quality-evaluation/config",
+                                "/api/readiness-reports/config"
+                        ).hasRole("ADMIN")
+
+                        .requestMatchers(
+                                "/api/changes/**",
+                                "/api/traceability/**",
+                                "/api/quality-evaluation/**",
+                                "/api/readiness-reports/**"
+                        ).hasAnyRole("STUDENT", "ADMIN")
+
                         // Everything else requires authentication
                         .anyRequest().authenticated()
                 )
@@ -238,10 +282,14 @@ public class SecurityConfig {
                                 )
                 )
 
-                // JWT filter
+                // JWT filter & API Monitoring filter (inside security context)
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
+                )
+                .addFilterAfter(
+                        apiMonitoringFilter,
+                        JwtAuthenticationFilter.class
                 );
 
         return http.build();

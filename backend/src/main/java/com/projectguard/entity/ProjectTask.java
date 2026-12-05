@@ -85,6 +85,14 @@ public class ProjectTask {
     @Column(name = "required_skills")
     private String requiredSkills;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id")
+    private ProjectTeam team;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_to_user_id")
+    private User assignedTo;
+
     @OneToMany(mappedBy = "task", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<TaskEffortLog> effortLogs = new ArrayList<>();
 
@@ -151,6 +159,12 @@ public class ProjectTask {
 
     public String getRequiredSkills() { return requiredSkills; }
     public void setRequiredSkills(String requiredSkills) { this.requiredSkills = requiredSkills; }
+
+    public ProjectTeam getTeam() { return team; }
+    public void setTeam(ProjectTeam team) { this.team = team; }
+
+    public User getAssignedTo() { return assignedTo; }
+    public void setAssignedTo(User assignedTo) { this.assignedTo = assignedTo; }
 
     public List<TaskEffortLog> getEffortLogs() { return effortLogs; }
     public void setEffortLogs(List<TaskEffortLog> effortLogs) { this.effortLogs = effortLogs; }

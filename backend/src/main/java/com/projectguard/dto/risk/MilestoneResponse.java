@@ -25,6 +25,9 @@ public class MilestoneResponse {
     private List<TaskResponse> tasks;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Long teamId;
+    private Long assignedToUserId;
+    private String assignedToUsername;
 
     public MilestoneResponse() {}
 
@@ -78,5 +81,14 @@ public class MilestoneResponse {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public Long getTeamId() { return teamId; }
+    public void setTeamId(Long teamId) { this.teamId = teamId; }
+
+    public Long getAssignedToUserId() { return assignedToUserId; }
+    public void setAssignedToUserId(Long assignedToUserId) { this.assignedToUserId = assignedToUserId; }
+
+    public String getAssignedToUsername() { return assignedToUsername; }
+    public void setAssignedToUsername(String assignedToUsername) { this.assignedToUsername = assignedToUsername; }
 }
 

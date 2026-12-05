@@ -62,6 +62,14 @@ public class ProjectMilestone {
     @Column(name = "completion_evidence", columnDefinition = "TEXT")
     private String completionEvidence;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "team_id")
+    private ProjectTeam team;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_to_user_id")
+    private User assignedTo;
+
     @OneToMany(mappedBy = "milestone", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProjectTask> tasks = new ArrayList<>();
 
@@ -110,6 +118,12 @@ public class ProjectMilestone {
 
     public String getCompletionEvidence() { return completionEvidence; }
     public void setCompletionEvidence(String completionEvidence) { this.completionEvidence = completionEvidence; }
+
+    public ProjectTeam getTeam() { return team; }
+    public void setTeam(ProjectTeam team) { this.team = team; }
+
+    public User getAssignedTo() { return assignedTo; }
+    public void setAssignedTo(User assignedTo) { this.assignedTo = assignedTo; }
 
     public List<ProjectTask> getTasks() { return tasks; }
     public void setTasks(List<ProjectTask> tasks) { this.tasks = tasks; }

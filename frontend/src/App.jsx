@@ -15,6 +15,13 @@ import ProjectFeasibilityPredictor from './pages/ProjectFeasibilityPredictor';
 import ProjectRiskDashboard from './pages/ProjectRiskDashboard';
 import AdminRiskOverview from './pages/AdminRiskOverview';
 import ProjectPlanningRoadmap from './pages/ProjectPlanningRoadmap';
+import TeamCollaboration from './pages/TeamCollaboration';
+import LearningAssistant from './pages/LearningAssistant';
+import ProjectQualityDefense from './pages/ProjectQualityDefense';
+import PlatformAdmin from './pages/PlatformAdmin';
+import ChangeImpactAnalysis from './pages/ChangeImpactAnalysis';
+import TraceabilityMatrix from './pages/TraceabilityMatrix';
+import ProjectReadinessReport from './pages/ProjectReadinessReport';
 import ProtectedRoute from './components/ProtectedRoute';
 import OAuth2RedirectHandler from './pages/OAuth2RedirectHandler';
 
@@ -49,6 +56,15 @@ function App() {
                 <Route path="/roadmap" element={<ProjectPlanningRoadmap />} />
                 <Route path="/roadmap/:projectId" element={<ProjectPlanningRoadmap />} />
                 <Route path="/projects/:projectId/roadmap" element={<ProjectPlanningRoadmap />} />
+                {/* Phase 16–19 */}
+                <Route path="/teams" element={<TeamCollaboration />} />
+                <Route path="/learning" element={<LearningAssistant />} />
+                <Route path="/quality" element={<ProjectQualityDefense />} />
+                <Route path="/admin/platform" element={<PlatformAdmin />} />
+                {/* Phase 20–24 */}
+                <Route path="/changes" element={<ChangeImpactAnalysis />} />
+                <Route path="/traceability" element={<TraceabilityMatrix />} />
+                <Route path="/readiness" element={<ProjectReadinessReport />} />
               </Route>
               
               {/* Fallback */}

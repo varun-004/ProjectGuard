@@ -29,6 +29,9 @@ public class TaskResponse {
     private LocalDateTime updatedAt;
     private String phaseCategory;
     private String requiredSkills;
+    private Long teamId;
+    private Long assignedToUserId;
+    private String assignedToUsername;
 
     public TaskResponse() {}
 
@@ -94,5 +97,14 @@ public class TaskResponse {
 
     public String getRequiredSkills() { return requiredSkills; }
     public void setRequiredSkills(String requiredSkills) { this.requiredSkills = requiredSkills; }
+
+    public Long getTeamId() { return teamId; }
+    public void setTeamId(Long teamId) { this.teamId = teamId; }
+
+    public Long getAssignedToUserId() { return assignedToUserId; }
+    public void setAssignedToUserId(Long assignedToUserId) { this.assignedToUserId = assignedToUserId; }
+
+    public String getAssignedToUsername() { return assignedToUsername; }
+    public void setAssignedToUsername(String assignedToUsername) { this.assignedToUsername = assignedToUsername; }
 }
 

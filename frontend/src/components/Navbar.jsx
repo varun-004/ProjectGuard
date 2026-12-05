@@ -24,7 +24,13 @@ const Navbar = () => {
         { to: '/recommendations', label: 'Recommendations', icon: '✨' },
         { to: '/predict',   label: '🎯 Feasibility', icon: '🎯' },
         { to: '/roadmap',   label: '🗺️ Roadmap', icon: '🗺️' },
-        { to: '/risks',     label: '🛡️ Risk Analysis', icon: '🛡️' },
+        { to: '/risks',     label: '🛡️ Risks', icon: '🛡️' },
+        { to: '/teams',     label: '👥 Teams', icon: '👥' },
+        { to: '/learning',  label: '📚 Learning', icon: '📚' },
+        { to: '/changes',   label: '🔄 Changes', icon: '🔄' },
+        { to: '/traceability', label: '🔗 Traceability', icon: '🔗' },
+        { to: '/quality',   label: '🎯 Quality & Defense', icon: '🎯' },
+        { to: '/readiness', label: '📜 Readiness', icon: '📜' },
     ];
 
     const adminLinks = [
@@ -32,18 +38,18 @@ const Navbar = () => {
         { to: '/admin/risks', label: '🛡️ Risk Center', icon: '🛡️' },
         { to: '/admin/ml-dataset', label: '📊 ML Dataset', icon: '📊' },
         { to: '/admin/ml-model', label: '🤖 ML Models', icon: '🤖' },
-        { to: '/roadmap', label: '🗺️ Roadmap', icon: '🗺️' },
-        { to: '/risks', label: '⚡ Project Risks', icon: '⚡' },
-        { to: '/predict', label: '🎯 Feasibility', icon: '🎯' },
+        { to: '/admin/platform', label: '🖥️ Platform', icon: '🖥️' },
+        { to: '/changes', label: '🔄 Changes', icon: '🔄' },
+        { to: '/traceability', label: '🔗 Traceability', icon: '🔗' },
+        { to: '/quality', label: '🎯 Quality Config', icon: '🎯' },
+        { to: '/readiness', label: '📜 Readiness', icon: '📜' },
         { to: '/dashboard', label: 'Dashboard', icon: '⊞' },
-        { to: '/recommendations', label: 'Projects', icon: '📂' },
-        { to: '/assessments', label: 'Assessments', icon: '✦' },
     ];
 
     const navLinks = isAdmin ? adminLinks : studentLinks;
 
     return (
-        <nav className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200/80 shadow-sm">
+        <nav className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200/80 shadow-sm print:hidden">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between h-16">
                     {/* Logo */}
@@ -59,14 +65,14 @@ const Navbar = () => {
                     </div>
 
                     {/* Desktop Menu */}
-                    <div className="hidden md:flex md:items-center md:gap-1">
+                    <div className="hidden md:flex md:items-center md:gap-0.5 overflow-x-auto">
                         {user ? (
                             <>
                                 {navLinks.map(({ to, label }) => (
                                     <Link
                                         key={to}
                                         to={to}
-                                        className={`relative px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200
+                                        className={`relative px-2.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all duration-200
                                             ${isActive(to)
                                                 ? 'text-indigo-700 bg-indigo-50'
                                                 : 'text-gray-600 hover:text-indigo-600 hover:bg-gray-50'

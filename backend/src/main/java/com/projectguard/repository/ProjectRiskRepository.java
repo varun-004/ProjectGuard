@@ -17,6 +17,8 @@ public interface ProjectRiskRepository extends JpaRepository<ProjectRisk, Long> 
 
     List<ProjectRisk> findByProjectIdOrderByDetectedAtDesc(Long projectId);
 
+    List<ProjectRisk> findByProjectIdOrderBySeverityDesc(Long projectId);
+
     List<ProjectRisk> findByProjectIdAndStudentProfileIdOrderByDetectedAtDesc(Long projectId, Long studentProfileId);
 
     List<ProjectRisk> findByProjectIdAndStatus(Long projectId, RiskStatus status);
