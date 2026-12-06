@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
+import { Link } from 'react-router-dom';
 import qualityService from '../services/qualityService';
 import recommendationService from '../services/recommendationService';
 import { AuthContext } from '../context/AuthContext';
@@ -677,6 +678,24 @@ export default function ProjectQualityDefense() {
           )}
         </>
       )}
+
+      {/* Next Step Journey Card */}
+      <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
+          <h3 className="text-base font-bold text-gray-900 mt-0.5">Generate your final readiness report</h3>
+          <p className="text-xs text-gray-600 mt-0.5">
+            Consolidate feasibility, roadmap, risk, traceability, quality, and defense evidence into your final readiness assessment.
+          </p>
+        </div>
+        <Link
+          to="/readiness"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
+        >
+          <span>Next: Final Readiness Report</span>
+          <span>→</span>
+        </Link>
+      </div>
     </div>
   );
 }

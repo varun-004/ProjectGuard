@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
+import { Link } from 'react-router-dom';
 import readinessService from '../services/readinessService';
 import recommendationService from '../services/recommendationService';
 import { AuthContext } from '../context/AuthContext';
@@ -14,6 +15,36 @@ const DIM_STATUS_BADGE = {
   AVAILABLE: 'bg-green-100 text-green-700',
   STALE: 'bg-amber-100 text-amber-800',
   INSUFFICIENT_DATA: 'bg-gray-200 text-gray-700',
+};
+
+const resolveFixLink = (text, projectId) => {
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  if (lower.includes('skill gap') || lower.includes('learning')) {
+    return { to: '/learning', label: 'Open Learning' };
+  }
+  if (lower.includes('assessment') || lower.includes('quiz')) {
+    return { to: '/assessments', label: 'Go to Assessments' };
+  }
+  if (lower.includes('quality') || lower.includes('audit') || lower.includes('defense') || lower.includes('viva')) {
+    return { to: '/quality', label: 'Open Quality & Viva' };
+  }
+  if (lower.includes('tech validation') || lower.includes('technology validation') || lower.includes('stack') || lower.includes('effort')) {
+    return { to: projectId ? `/roadmap/${projectId}` : '/roadmap', label: 'Open Roadmap' };
+  }
+  if (lower.includes('risk') || lower.includes('warning') || lower.includes('mitigation') || lower.includes('overdue') || lower.includes('task') || lower.includes('blocker')) {
+    return { to: projectId ? `/risks/${projectId}` : '/risks', label: 'Open Execution & Risks' };
+  }
+  if (lower.includes('change')) {
+    return { to: '/changes', label: 'Open Changes' };
+  }
+  if (lower.includes('traceability') || lower.includes('link') || lower.includes('requirement') || lower.includes('design') || lower.includes('impl') || lower.includes('test')) {
+    return { to: '/traceability', label: 'Open Traceability' };
+  }
+  if (lower.includes('feasibility') || lower.includes('ml') || lower.includes('outcome') || lower.includes('model')) {
+    return { to: '/predict', label: 'Open Feasibility' };
+  }
+  return null;
 };
 
 export default function ProjectReadinessReport() {
@@ -270,7 +301,19 @@ export default function ProjectReadinessReport() {
                 <div className="font-bold text-slate-800 mb-1.5">Missing / Unavailable Evidence ({report.missingEvidence?.length || 0})</div>
                 <ul className="list-disc list-inside space-y-1 text-slate-700">
                   {(report.missingEvidence || []).length === 0 ? <li className="list-none text-green-700">All dimensions populated.</li>
-                    : report.missingEvidence.map((m, i) => <li key={i}>{m}</li>)}
+                    : report.missingEvidence.map((m, i) => {
+                      const fix = resolveFixLink(m, selectedProjectId);
+                      return (
+                        <li key={i}>
+                          <span>{m}</span>
+                          {fix && (
+                            <Link to={fix.to} className="ml-2 text-indigo-600 hover:underline font-medium">
+                              → {fix.label}
+                            </Link>
+                          )}
+                        </li>
+                      );
+                    })}
                 </ul>
               </div>
               <div className="p-4 border border-emerald-200 bg-emerald-50/30 rounded-xl">
@@ -286,7 +329,19 @@ export default function ProjectReadinessReport() {
                   {(report.weaknesses || []).map((w, i) => <li key={i}>{w}</li>)}
                 </ul>
                 <ul className="list-disc list-inside space-y-1 text-indigo-800">
-                  {(report.recommendedActions || []).map((a, i) => <li key={i}>{a}</li>)}
+                  {(report.recommendedActions || []).map((a, i) => {
+                    const fix = resolveFixLink(a, selectedProjectId);
+                    return (
+                      <li key={i}>
+                        <span>{a}</span>
+                        {fix && (
+                          <Link to={fix.to} className="ml-2 text-indigo-600 hover:underline font-medium">
+                            → {fix.label}
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             </div>
@@ -369,6 +424,24 @@ export default function ProjectReadinessReport() {
           </button>
         </form>
       )}
+
+      {/* Next Step Journey Card */}
+      <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
+          <h3 className="text-base font-bold text-gray-900 mt-0.5">Return to your journey overview</h3>
+          <p className="text-xs text-gray-600 mt-0.5">
+            Review your overall milestone progress and next recommended stage on your dashboard.
+          </p>
+        </div>
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
+        >
+          <span>Back to Dashboard</span>
+          <span>→</span>
+        </Link>
+      </div>
     </div>
   );
 }
