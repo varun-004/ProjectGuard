@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ActiveProjectProvider } from './context/ActiveProjectContext';
 import Navbar from './components/Navbar';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -28,8 +29,9 @@ import OAuth2RedirectHandler from './pages/OAuth2RedirectHandler';
 function App() {
   return (
     <AuthProvider>
-      <Router>
-        <div className="min-h-screen flex flex-col">
+      <ActiveProjectProvider>
+        <Router>
+          <div className="min-h-screen flex flex-col">
           <Navbar />
           <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <Routes>
@@ -73,7 +75,8 @@ function App() {
             </Routes>
           </main>
         </div>
-      </Router>
+        </Router>
+      </ActiveProjectProvider>
     </AuthProvider>
   );
 }

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { Link } from 'react-router-dom';
+import { ActiveProjectContext } from '../context/ActiveProjectContext';
 import recommendationService from '../services/recommendationService';
 import mlDatasetService from '../services/mlDatasetService';
 
@@ -42,6 +43,7 @@ const levelBadgeColor = (level) => {
 const ProjectDetailModal = ({ project, onClose }) => {
     const [regHours, setRegHours] = useState(15);
     const [isRegistering, setIsRegistering] = useState(false);
+    const activeProjectCtx = useContext(ActiveProjectContext);
     const [regMessage, setRegMessage] = useState('');
     const [regError, setRegError] = useState('');
 
@@ -62,6 +64,8 @@ const ProjectDetailModal = ({ project, onClose }) => {
                 projectId: project.projectId,
                 availableHoursPerWeek: Number(regHours)
             });
+            activeProjectCtx?.setActiveProjectId?.(project.projectId);
+            activeProjectCtx?.refreshProjects?.();
             setRegMessage('✓ Project selected and snapshot saved for feasibility tracking.');
         } catch (err) {
             setRegError(err.response?.data?.message || 'Failed to register project.');
@@ -540,6 +544,7 @@ const GenerationHistoryModal = ({ isOpen, onClose, onSelectProjectId }) => {
 // ─── Main Unified Recommendations Component ──────────────────────────────────
 
 const ProjectRecommendations = () => {
+    const activeProjectCtx = useContext(ActiveProjectContext);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -1184,7 +1189,7 @@ const ProjectRecommendations = () => {
                     </p>
                 </div>
                 <Link
-                    to={rawList[0]?.projectId ? `/roadmap/${rawList[0].projectId}` : '/roadmap'}
+                    to={activeProjectCtx?.activeProjectId ? `/roadmap/${activeProjectCtx.activeProjectId}` : (rawList[0]?.projectId ? `/roadmap/${rawList[0].projectId}` : '/roadmap')}
                     className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
                 >
                     <span>Next: Planning &amp; Roadmap</span>

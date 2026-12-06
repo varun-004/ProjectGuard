@@ -25,6 +25,14 @@ export const AuthProvider = ({ children }) => {
             const response = await api.post('/auth/login', { username, password });
             const { token, username: resUsername, role } = response.data;
             
+            try {
+                const prevUsername = localStorage.getItem('username');
+                if (prevUsername && prevUsername !== resUsername) {
+                    localStorage.removeItem('activeProjectId');
+                }
+            } catch {
+                // ignore storage errors
+            }
             localStorage.setItem('token', token);
             localStorage.setItem('username', resUsername);
             localStorage.setItem('role', role);
@@ -47,6 +55,14 @@ export const AuthProvider = ({ children }) => {
     };
 
     const googleLogin = useCallback((token, username, role) => {
+    try {
+        const prevUsername = localStorage.getItem('username');
+        if (prevUsername && prevUsername !== username) {
+            localStorage.removeItem('activeProjectId');
+        }
+    } catch {
+        // ignore storage errors
+    }
     localStorage.setItem('token', token);
     localStorage.setItem('username', username);
     localStorage.setItem('role', role);
@@ -56,6 +72,11 @@ export const AuthProvider = ({ children }) => {
 }, []);
 
     const logout = () => {
+        try {
+            localStorage.removeItem('activeProjectId');
+        } catch {
+            // ignore storage errors
+        }
         localStorage.removeItem('token');
         localStorage.removeItem('username');
         localStorage.removeItem('role');
