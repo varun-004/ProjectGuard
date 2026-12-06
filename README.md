@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # ProjectGuard
 
 **Intelligent Project Planning, Execution Risk Analysis & ML Feasibility Automation**  
