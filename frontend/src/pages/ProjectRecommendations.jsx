@@ -569,6 +569,39 @@ const ProjectRecommendations = () => {
     const [generating, setGenerating] = useState(false);
     const [generationStatus, setGenerationStatus] = useState(null);
 
+    const parseRecommendationError = (err) => {
+        const status = err?.response?.status;
+        const rawMsg = err?.response?.data?.message || err?.response?.data?.error || '';
+        const lower = rawMsg.toLowerCase();
+
+        if (lower.includes('profile')) {
+            return {
+                missing: 'profile',
+                title: 'Student Profile Needed',
+                message: rawMsg || 'Complete your student profile (branch, domain, skills, and availability) before viewing project recommendations.',
+            };
+        }
+        if (lower.includes('assessment') || lower.includes('quiz')) {
+            return {
+                missing: 'assessments',
+                title: 'Skill Assessment Needed',
+                message: rawMsg || 'Complete a skill assessment so we can evaluate your proficiency and recommend matching projects.',
+            };
+        }
+        if (status === 400 || status === 404) {
+            return {
+                missing: 'unknown',
+                title: 'Setup Required Before Recommendations',
+                message: rawMsg || 'Unable to load recommendations right now. Please check that your profile and assessments are saved.',
+            };
+        }
+        return {
+            missing: 'unknown',
+            title: 'Unable to Load Recommendations',
+            message: rawMsg || 'Unable to load recommendations right now. Please try again.',
+        };
+    };
+
     const fetchRecommendations = async (forceRefresh = false) => {
         setLoading(true);
         setError(null);
@@ -578,9 +611,7 @@ const ProjectRecommendations = () => {
             setData(res.data);
         } catch (err) {
             console.error('Error loading recommendations:', err);
-            const msg = err.response?.data?.message || err.response?.data?.error ||
-                'Unable to load recommendations. Please verify your profile and assessment completion.';
-            setError(msg);
+            setError(parseRecommendationError(err));
         } finally {
             setLoading(false);
         }
@@ -951,21 +982,39 @@ const ProjectRecommendations = () => {
             {!loading && error && (
                 <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center space-y-3 shadow-sm">
                     <span className="text-3xl">⚠️</span>
-                    <h3 className="text-base font-bold text-rose-900">Unable to Load Recommendations</h3>
-                    <p className="text-sm text-rose-700 max-w-lg mx-auto">{error}</p>
-                    <div className="flex justify-center gap-3 pt-2">
-                        <Link
-                            to="/profile"
-                            className="px-4 py-2 text-xs font-semibold bg-white border border-rose-200 text-rose-800 rounded-xl hover:bg-rose-100 transition-colors"
-                        >
-                            Review Profile
-                        </Link>
-                        <Link
-                            to="/assessments"
-                            className="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
-                        >
-                            Take Skill Assessments
-                        </Link>
+                    <h3 className="text-base font-bold text-rose-900">{error.title || 'Unable to Load Recommendations'}</h3>
+                    <p className="text-sm text-rose-700 max-w-lg mx-auto">{error.message || error}</p>
+                    <div className="flex flex-wrap justify-center gap-3 pt-2">
+                        {error.missing === 'profile' ? (
+                            <Link
+                                to="/profile"
+                                className="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
+                            >
+                                Complete Your Profile →
+                            </Link>
+                        ) : error.missing === 'assessments' ? (
+                            <Link
+                                to="/assessments"
+                                className="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
+                            >
+                                Take Skill Assessments →
+                            </Link>
+                        ) : (
+                            <>
+                                <Link
+                                    to="/profile"
+                                    className="px-4 py-2 text-xs font-semibold bg-white border border-rose-200 text-rose-800 rounded-xl hover:bg-rose-100 transition-colors"
+                                >
+                                    Review Profile
+                                </Link>
+                                <Link
+                                    to="/assessments"
+                                    className="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
+                                >
+                                    Take Skill Assessments
+                                </Link>
+                            </>
+                        )}
                     </div>
                 </div>
             )}
