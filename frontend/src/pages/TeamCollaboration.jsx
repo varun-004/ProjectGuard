@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import teamService from '../services/teamService';
 import { useActiveProject } from '../context/ActiveProjectContext';
 import ProjectPicker from '../components/ProjectPicker';
@@ -178,20 +179,6 @@ export default function TeamCollaboration() {
     try {
       await teamService.assignTask(selectedTeam.id, taskId, Number(assigneeUserId));
       setSuccess('Task assigned.');
-      await loadDashboard(selectedTeam.id);
-    } catch (e) {
-      setError(e.response?.data?.message || e.message);
-    }
-  };
-
-  const handleTaskStatusChange = async (task, newStatus) => {
-    setError(''); setSuccess('');
-    try {
-      await teamService.updateTaskProgress(selectedTeam.id, task.id, {
-        title: task.title,
-        status: newStatus,
-      });
-      setSuccess('Task progress updated.');
       await loadDashboard(selectedTeam.id);
     } catch (e) {
       setError(e.response?.data?.message || e.message);
@@ -469,13 +456,13 @@ export default function TeamCollaboration() {
                               {task.assignedToUsername && <span className="ml-2 text-xs text-indigo-600">→ @{task.assignedToUsername}</span>}
                             </div>
                             <div className="flex items-center gap-2">
-                              <select value={task.status} onChange={e => handleTaskStatusChange(task, e.target.value)}
-                                className="text-xs border rounded px-2 py-1 bg-white">
-                                <option value="NOT_STARTED">NOT_STARTED</option>
-                                <option value="IN_PROGRESS">IN_PROGRESS</option>
-                                <option value="COMPLETED">COMPLETED</option>
-                                <option value="BLOCKED">BLOCKED</option>
-                              </select>
+                              <span className="text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-medium">{task.status}</span>
+                              <Link
+                                to={activeTeam?.projectId ? `/risks/${activeTeam.projectId}` : '/risks'}
+                                className="text-xs text-indigo-600 hover:underline font-medium whitespace-nowrap"
+                              >
+                                Update status / log effort →
+                              </Link>
                               {isLead && (
                                 <select defaultValue={task.assignedToUserId || ''}
                                   onChange={e => handleAssignTask(task.id, e.target.value)}
