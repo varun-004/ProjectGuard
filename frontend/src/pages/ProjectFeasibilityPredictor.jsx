@@ -289,7 +289,7 @@ const ProjectFeasibilityPredictor = () => {
                 <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-medium w-fit">
                     <span className={`w-2 h-2 rounded-full ${modelStatus?.modelAvailable ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
                     <span className="text-slate-700">
-                        {statusLoading ? 'Checking model...' : modelStatus?.modelAvailable ? `Active: ${modelStatus.activeVersion} (${modelStatus.algorithm})` : 'Model Training Pending (0/50 Verified)'}
+                        {statusLoading ? 'Checking model...' : modelStatus?.modelAvailable ? `Active: ${modelStatus.activeVersion} (${modelStatus.algorithm})` : 'Model training pending (needs 50 verified outcomes)'}
                     </span>
                 </div>
             </div>

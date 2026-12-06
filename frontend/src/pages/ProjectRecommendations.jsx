@@ -678,9 +678,9 @@ const ProjectRecommendations = () => {
                 <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="space-y-2 max-w-2xl">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                            <span>✨ Gemini 3.5 Flash</span>
+                            <span>✨ AI-assisted generation</span>
                             <span>•</span>
-                            <span>Quality Gate Verified</span>
+                            <span>Quality checks applied</span>
                         </div>
                         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
                             Personalized AI Project Recommendations
@@ -726,7 +726,7 @@ const ProjectRecommendations = () => {
                             Fresh AI Project Generation
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                            gemini-3.5-flash
+                            AI-assisted generation
                         </span>
                     </div>
                     <p className="text-xs text-violet-200/70">
@@ -787,7 +787,7 @@ const ProjectRecommendations = () => {
                     <div className="h-5 w-5 border-2 border-violet-400 border-t-transparent rounded-full animate-spin shrink-0" />
                     <div className="space-y-0.5">
                         <p className="text-xs font-bold text-violet-100">
-                            Generating {generateCount} personalized engineering project idea{generateCount > 1 ? 's' : ''} via Gemini 3.5 Flash…
+                            Generating {generateCount} personalized engineering project idea{generateCount > 1 ? 's' : ''} via AI-assisted generation…
                         </p>
                         <p className="text-[11px] text-violet-300/80">
                             Synthesizing real-world problems, checking duplicates against your history, linking technologies, and computing genuine assessment match scores.
