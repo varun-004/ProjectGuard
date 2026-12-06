@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 import projectRiskService from '../services/projectRiskService';
-import recommendationService from '../services/recommendationService';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -68,9 +69,10 @@ const ProjectRiskDashboard = () => {
     const navigate = useNavigate();
     const { user } = useContext(AuthContext);
 
-    // Projects list
-    const [projects, setProjects] = useState([]);
-    const [selectedProjectId, setSelectedProjectId] = useState(urlProjectId ? Number(urlProjectId) : null);
+    // Projects selection via shared context
+    const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
+    const numericUrlId = urlProjectId ? Number(urlProjectId) : null;
+    const selectedProjectId = numericUrlId || activeProjectId;
 
     // Risk Assessment state
     const [assessment, setAssessment] = useState(null);
@@ -94,35 +96,20 @@ const ProjectRiskDashboard = () => {
     const [effortForm, setEffortForm] = useState({ hoursSpent: 2, logDate: new Date().toISOString().split('T')[0], description: '' });
     const [mitigationForm, setMitigationForm] = useState({ actionTitle: '', description: '', priority: 'HIGH', estimatedHours: 6, expectedBenefit: '' });
 
-    // Load available projects
+    // Sync URL param into ActiveProjectContext when present
     useEffect(() => {
-        recommendationService.getRecommendations()
-            .then(res => {
-                const list = res.data?.recommendations || [];
-                setProjects(list);
-                if (!selectedProjectId && list.length > 0) {
-                    const initialPid = urlProjectId ? Number(urlProjectId) : list[0].projectId;
-                    setSelectedProjectId(initialPid);
-                }
-            })
-            .catch(err => {
-                console.error("Failed to load projects", err);
-            });
-    }, []);
-
-    // Sync with URL param if it changes
-    useEffect(() => {
-        if (urlProjectId) {
-            const pid = Number(urlProjectId);
-            if (pid && pid !== selectedProjectId) {
-                setSelectedProjectId(pid);
-            }
+        if (numericUrlId && numericUrlId !== activeProjectId) {
+            setActiveProjectId(numericUrlId);
         }
-    }, [urlProjectId]);
+    }, [numericUrlId, activeProjectId, setActiveProjectId]);
 
     // Load Project Risk Data when selected project changes
     useEffect(() => {
-        if (!selectedProjectId) return;
+        if (!selectedProjectId) {
+            setAssessment(null);
+            setProgress(null);
+            return;
+        }
         loadProjectData(selectedProjectId);
     }, [selectedProjectId]);
 
@@ -289,24 +276,16 @@ const ProjectRiskDashboard = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2">
-                        <label className="text-xs font-semibold text-gray-600">Select Project:</label>
-                        <select
-                            value={selectedProjectId || ''}
-                            onChange={(e) => {
-                                const pid = Number(e.target.value);
-                                setSelectedProjectId(pid);
-                                navigate(`/risks/${pid}`);
-                            }}
-                            className="text-xs bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-xs truncate"
-                        >
-                            {projects.map((p) => (
-                                <option key={p.projectId} value={p.projectId}>
-                                    #{p.projectId} - {p.title}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                    <ProjectPicker
+                        variant="compact"
+                        label="Select Project:"
+                        value={selectedProjectId}
+                        onChange={(pid) => {
+                            setActiveProjectId(pid);
+                            navigate(pid ? `/risks/${pid}` : '/risks');
+                        }}
+                        className="flex items-center gap-2"
+                    />
 
                     <button
                         onClick={handleReassess}
@@ -334,12 +313,14 @@ const ProjectRiskDashboard = () => {
                 </div>
             )}
 
-            {!loading && !assessment && !error && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center shadow-sm space-y-2">
-                    <span className="text-4xl">🔍</span>
-                    <p className="text-sm font-bold text-gray-700">No project selected</p>
-                    <p className="text-xs text-gray-500">Please select an assigned project from the dropdown above to view its risk analysis.</p>
-                </div>
+            {!loading && !loadingProjects && !selectedProjectId && !error && (
+                user?.role === 'STUDENT' ? (
+                    <EmptyProjectState />
+                ) : (
+                    <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center shadow-sm text-sm text-gray-600">
+                        Project risk execution view requires a student project selection.
+                    </div>
+                )
             )}
 
             {!loading && assessment && (

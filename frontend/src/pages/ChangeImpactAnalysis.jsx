@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import changeImpactService from '../services/changeImpactService';
-import recommendationService from '../services/recommendationService';
 import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 
 const IMPACT_BADGE = {
   LOW: 'bg-emerald-100 text-emerald-700',
@@ -19,8 +20,8 @@ const STATUS_BADGE = {
 
 export default function ChangeImpactAnalysis() {
   const { user } = useContext(AuthContext);
-  const [projects, setProjects] = useState([]);
-  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
+  const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
   const [requirements, setRequirements] = useState([]);
   const [changes, setChanges] = useState([]);
   const [history, setHistory] = useState([]);
@@ -45,25 +46,6 @@ export default function ChangeImpactAnalysis() {
 
   const isAdmin = user?.role === 'ROLE_ADMIN';
 
-  const loadProjects = useCallback(async () => {
-    try {
-      const res = await recommendationService.getRecommendations();
-      const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      const filtered = list.filter(r => r.projectId || r.id);
-      setProjects(filtered);
-      setProjectsNotice(filtered.length === 0 ? 'No projects available for this account.' : '');
-    } catch (e) {
-      if (e.response?.status === 400 || e.response?.status === 404) {
-        setProjects([]);
-        setProjectsNotice('No projects available for this account.');
-      } else {
-        setError('Failed to load projects: ' + (e.response?.data?.message || e.message));
-      }
-    }
-  }, []);
-
-  useEffect(() => { loadProjects(); }, [loadProjects]);
-
   const loadProjectData = useCallback(async (pid) => {
     if (!pid) return;
     setLoading(true);
@@ -78,23 +60,26 @@ export default function ChangeImpactAnalysis() {
       const chgList = chgsRes.data || [];
       setChanges(chgList);
       setHistory(histRes.data || []);
-      if (chgList.length > 0 && !selectedChange) {
-        setSelectedChange(chgList[0]);
-      }
+      setSelectedChange(prev => prev || (chgList.length > 0 ? chgList[0] : null));
     } catch (e) {
       setError('Failed to load project change data: ' + (e.response?.data?.message || e.message));
     } finally {
       setLoading(false);
     }
-  }, [selectedChange]);
+  }, []);
 
-  const handleProjectChange = (pid) => {
-    setSelectedProjectId(pid);
+  useEffect(() => {
     setSelectedChange(null);
     setRequirements([]);
     setChanges([]);
     setHistory([]);
-    if (pid) loadProjectData(pid);
+    if (activeProjectId) {
+      loadProjectData(activeProjectId);
+    }
+  }, [activeProjectId, loadProjectData]);
+
+  const handleProjectChange = (pid) => {
+    setActiveProjectId(pid);
   };
 
   const handleSelectRequirement = (reqId) => {
@@ -168,19 +153,12 @@ export default function ChangeImpactAnalysis() {
       {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{success}</div>}
 
       <div className="bg-white rounded-xl shadow-sm border p-4 mb-6">
-        <label className="text-sm font-medium text-gray-700 block mb-2">Select Project</label>
-        <select value={selectedProjectId} onChange={e => handleProjectChange(e.target.value)}
-          className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-          <option value="">Choose a project...</option>
-          {projects.map(p => {
-            const pid = p.projectId || p.id;
-            return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
-          })}
-        </select>
-        {projectsNotice && (
-          <p className="text-xs text-amber-700 mt-2">{projectsNotice}</p>
-        )}
+        <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
       </div>
+
+      {!selectedProjectId && !loadingProjects && user?.role === 'STUDENT' && (
+        <EmptyProjectState />
+      )}
 
       {selectedProjectId && (
         <>

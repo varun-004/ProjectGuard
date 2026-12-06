@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 import techValidationService from '../services/techValidationService';
 import effortEstimationService from '../services/effortEstimationService';
 import roadmapService from '../services/roadmapService';
 import projectRiskService from '../services/projectRiskService';
-import recommendationService from '../services/recommendationService';
 
 // ─── Status & Badge Helpers ───────────────────────────────────────────────────
 
@@ -137,12 +138,12 @@ const ProjectPlanningRoadmap = () => {
     const { user } = useContext(AuthContext);
 
     // Navigation and Project Selection
-    const [projects, setProjects] = useState([]);
-    const [selectedProjectId, setSelectedProjectId] = useState(urlProjectId ? Number(urlProjectId) : null);
+    const { activeProjectId, setActiveProjectId, projects, loading: loadingProjects } = useActiveProject();
+    const numericUrlId = urlProjectId ? Number(urlProjectId) : null;
+    const selectedProjectId = numericUrlId || activeProjectId;
     const [activeTab, setActiveTab] = useState('tech_validation'); // 'tech_validation' | 'effort_estimation' | 'roadmap' | 'pipeline_view'
 
     // Loading & Error States
-    const [loadingProjects, setLoadingProjects] = useState(true);
     const [loadingData, setLoadingData] = useState(false);
     const [actionLoading, setActionLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -181,29 +182,12 @@ const ProjectPlanningRoadmap = () => {
         blockerReason: ''
     });
 
-    // ─── Fetch Projects on Mount ───────────────────────────────────────────────
+    // ─── Sync URL projectId into ActiveProjectContext without re-fetching recommendations ──
     useEffect(() => {
-        const fetchProjects = async () => {
-            setLoadingProjects(true);
-            try {
-                const res = await recommendationService.getRecommendations();
-                const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-                setProjects(list);
-                if (list.length > 0) {
-                    if (!selectedProjectId) {
-                        const firstId = list[0].projectId || list[0].id;
-                        setSelectedProjectId(Number(firstId));
-                    }
-                }
-            } catch (err) {
-                console.error('Error fetching student projects:', err);
-            } finally {
-                setLoadingProjects(false);
-            }
-        };
-
-        fetchProjects();
-    }, [selectedProjectId]);
+        if (numericUrlId && numericUrlId !== activeProjectId) {
+            setActiveProjectId(numericUrlId);
+        }
+    }, [numericUrlId, activeProjectId, setActiveProjectId]);
 
     // ─── Load Data for Selected Project ────────────────────────────────────────
     const loadProjectData = useCallback(async (projId) => {
@@ -259,13 +243,16 @@ const ProjectPlanningRoadmap = () => {
     useEffect(() => {
         if (selectedProjectId) {
             loadProjectData(selectedProjectId);
+        } else {
+            setTechValidation(null);
+            setEffortEstimation(null);
+            setRoadmap(null);
         }
     }, [selectedProjectId, loadProjectData]);
 
-    const handleProjectChange = (e) => {
-        const id = Number(e.target.value);
-        setSelectedProjectId(id);
-        navigate(`/roadmap/${id}`);
+    const handleProjectChange = (pid) => {
+        setActiveProjectId(pid);
+        navigate(pid ? `/roadmap/${pid}` : '/roadmap');
     };
 
     // ─── Phase 13: Validate Tech Stack ─────────────────────────────────────────
@@ -474,32 +461,12 @@ const ProjectPlanningRoadmap = () => {
 
                     {/* Project Selector */}
                     <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/15 min-w-[280px]">
-                        <label className="block text-xs font-medium text-indigo-200 mb-2">
-                            Select Active Project:
-                        </label>
-                        {loadingProjects ? (
-                            <div className="text-xs text-indigo-200 animate-pulse">Loading projects...</div>
-                        ) : projects.length > 0 ? (
-                            <select
-                                value={selectedProjectId || ''}
-                                onChange={handleProjectChange}
-                                className="w-full bg-white/90 text-gray-900 text-sm font-semibold rounded-lg px-3 py-2 border-0 shadow focus:ring-2 focus:ring-indigo-400"
-                            >
-                                {projects.map(p => {
-                                    const id = p.projectId || p.id;
-                                    const title = p.title || p.projectTitle || `Project #${id}`;
-                                    return (
-                                        <option key={id} value={id}>
-                                            {title}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                        ) : (
-                            <div className="text-xs text-indigo-300">
-                                No projects found. Complete your profile and recommendations first!
-                            </div>
-                        )}
+                        <ProjectPicker
+                            variant="dark"
+                            label="Select Active Project:"
+                            value={selectedProjectId}
+                            onChange={handleProjectChange}
+                        />
 
                         {currentProject && (
                             <div className="mt-2 flex items-center justify-between text-xs text-indigo-200">
@@ -559,6 +526,16 @@ const ProjectPlanningRoadmap = () => {
                 </div>
             )}
 
+            {!selectedProjectId && !loadingProjects ? (
+                user?.role === 'STUDENT' ? (
+                    <EmptyProjectState />
+                ) : (
+                    <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center text-sm text-gray-600">
+                        Switch to a student account to manage project roadmaps.
+                    </div>
+                )
+            ) : (
+            <>
             {/* ─── Navigation Tabs ─── */}
             <div className="flex border-b border-gray-200 overflow-x-auto gap-2 text-sm font-semibold">
                 <button
@@ -1516,6 +1493,8 @@ const ProjectPlanningRoadmap = () => {
                         </ul>
                     </div>
                 </div>
+            )}
+            </>
             )}
 
             {/* ─── MODAL: LOG EFFORT (PHASE 11 INTEGRATION) ─── */}

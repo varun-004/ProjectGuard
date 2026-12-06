@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { Link } from 'react-router-dom';
 import qualityService from '../services/qualityService';
-import recommendationService from '../services/recommendationService';
 import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 
 const CHECK_STATUS_COLORS = {
   PASSED: 'bg-green-100 text-green-700',
@@ -21,9 +22,9 @@ const EVIDENCE_BADGE = {
 export default function ProjectQualityDefense() {
   const { user } = useContext(AuthContext);
   const isAdmin = user?.role === 'ROLE_ADMIN';
+  const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
+  const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
 
-  const [projects, setProjects] = useState([]);
-  const [selectedProjectId, setSelectedProjectId] = useState('');
   const [audit, setAudit] = useState(null);
   const [defensePrep, setDefensePrep] = useState(null);
   const [qualityHistory, setQualityHistory] = useState([]);
@@ -33,7 +34,6 @@ export default function ProjectQualityDefense() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [projectsNotice, setProjectsNotice] = useState('');
   const [runningAudit, setRunningAudit] = useState(false);
   const [evaluatingQuality, setEvaluatingQuality] = useState(false);
   const [generatingDefense, setGeneratingDefense] = useState(false);
@@ -44,23 +44,6 @@ export default function ProjectQualityDefense() {
   const [practiceAnswers, setPracticeAnswers] = useState({});
   const [latestFeedback, setLatestFeedback] = useState({});
 
-  const loadProjects = useCallback(async () => {
-    try {
-      const res = await recommendationService.getRecommendations();
-      const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      const filtered = list.filter(r => r.projectId || r.id);
-      setProjects(filtered);
-      setProjectsNotice(filtered.length === 0 ? 'No projects available for this account.' : '');
-    } catch (e) {
-      if (e.response?.status === 400 || e.response?.status === 404) {
-        setProjects([]);
-        setProjectsNotice('No projects available for this account.');
-      } else {
-        setError('Failed to load projects: ' + (e.response?.data?.message || e.message));
-      }
-    }
-  }, []);
-
   const loadQualityConfig = useCallback(async () => {
     try {
       const res = await qualityService.getQualityConfig();
@@ -69,9 +52,8 @@ export default function ProjectQualityDefense() {
   }, []);
 
   useEffect(() => {
-    loadProjects();
     loadQualityConfig();
-  }, [loadProjects, loadQualityConfig]);
+  }, [loadQualityConfig]);
 
   const loadQualityAudit = useCallback(async (pid) => {
     if (!pid) return;
@@ -109,18 +91,21 @@ export default function ProjectQualityDefense() {
     }
   }, []);
 
-  const handleProjectChange = (pid) => {
-    setSelectedProjectId(pid);
+  useEffect(() => {
     setAudit(null);
     setDefensePrep(null);
     setQualityHistory([]);
     setError('');
     setSuccess('');
-    if (pid) {
-      loadQualityAudit(pid);
-      loadQualityEvalHistory(pid);
-      loadDefensePrep(pid);
+    if (activeProjectId) {
+      loadQualityAudit(activeProjectId);
+      loadQualityEvalHistory(activeProjectId);
+      loadDefensePrep(activeProjectId);
     }
+  }, [activeProjectId, loadQualityAudit, loadQualityEvalHistory, loadDefensePrep]);
+
+  const handleProjectChange = (pid) => {
+    setActiveProjectId(pid);
   };
 
   const handleRunAudit = async () => {
@@ -263,19 +248,12 @@ export default function ProjectQualityDefense() {
       {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{success}</div>}
 
       <div className="bg-white rounded-xl shadow-sm border p-4 mb-6">
-        <label className="text-sm font-medium text-gray-700 block mb-2">Select Project</label>
-        <select value={selectedProjectId} onChange={e => handleProjectChange(e.target.value)}
-          className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-          <option value="">Choose a project...</option>
-          {projects.map(p => {
-            const pid = p.projectId || p.id;
-            return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
-          })}
-        </select>
-        {projectsNotice && (
-          <p className="text-xs text-amber-700 mt-2">{projectsNotice}</p>
-        )}
+        <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
       </div>
+
+      {!selectedProjectId && !loading && !loadingProjects && user?.role === 'STUDENT' && (
+        <EmptyProjectState />
+      )}
 
       {selectedProjectId && (
         <>

@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
 import traceabilityService from '../services/traceabilityService';
-import recommendationService from '../services/recommendationService';
+import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 
 const STATUS_BADGE = {
   FULLY_TRACED_VERIFIED: 'bg-green-100 text-green-700',
@@ -11,39 +13,20 @@ const STATUS_BADGE = {
 };
 
 export default function TraceabilityMatrix() {
-  const [projects, setProjects] = useState([]);
-  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const { user } = useContext(AuthContext);
+  const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
+  const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
   const [summary, setSummary] = useState(null);
   const [activeTab, setActiveTab] = useState('matrix');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [projectsNotice, setProjectsNotice] = useState('');
 
   const [reqForm, setReqForm] = useState({ title: '', requirementText: '', priority: 'HIGH', complexityLevel: 'MEDIUM' });
   const [desForm, setDesForm] = useState({ title: '', componentType: 'ARCHITECTURE', referencePath: '' });
   const [impForm, setImpForm] = useState({ title: '', artifactType: 'CONTROLLER', fileOrClassRef: '' });
   const [tstForm, setTstForm] = useState({ title: '', testType: 'INTEGRATION', testReference: '', executionStatus: 'PASSED' });
   const [linkForm, setLinkForm] = useState({ sourceType: 'REQUIREMENT', sourceId: '', targetType: 'DESIGN', targetId: '', isVerified: true });
-
-  const loadProjects = useCallback(async () => {
-    try {
-      const res = await recommendationService.getRecommendations();
-      const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      const filtered = list.filter(r => r.projectId || r.id);
-      setProjects(filtered);
-      setProjectsNotice(filtered.length === 0 ? 'No projects available for this account.' : '');
-    } catch (e) {
-      if (e.response?.status === 400 || e.response?.status === 404) {
-        setProjects([]);
-        setProjectsNotice('No projects available for this account.');
-      } else {
-        setError('Failed to load projects: ' + (e.response?.data?.message || e.message));
-      }
-    }
-  }, []);
-
-  useEffect(() => { loadProjects(); }, [loadProjects]);
 
   const loadSummary = useCallback(async (pid) => {
     if (!pid) return;
@@ -58,10 +41,15 @@ export default function TraceabilityMatrix() {
     }
   }, []);
 
-  const handleProjectChange = (pid) => {
-    setSelectedProjectId(pid);
+  useEffect(() => {
     setSummary(null);
-    if (pid) loadSummary(pid);
+    if (activeProjectId) {
+      loadSummary(activeProjectId);
+    }
+  }, [activeProjectId, loadSummary]);
+
+  const handleProjectChange = (pid) => {
+    setActiveProjectId(pid);
   };
 
   const handleCreate = async (fn, resetFn, label) => {
@@ -110,19 +98,12 @@ export default function TraceabilityMatrix() {
       {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{success}</div>}
 
       <div className="bg-white rounded-xl shadow-sm border p-4 mb-6">
-        <label className="text-sm font-medium text-gray-700 block mb-2">Select Project</label>
-        <select value={selectedProjectId} onChange={e => handleProjectChange(e.target.value)}
-          className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-          <option value="">Choose a project...</option>
-          {projects.map(p => {
-            const pid = p.projectId || p.id;
-            return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
-          })}
-        </select>
-        {projectsNotice && (
-          <p className="text-xs text-amber-700 mt-2">{projectsNotice}</p>
-        )}
+        <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
       </div>
+
+      {!selectedProjectId && !loadingProjects && user?.role === 'STUDENT' && (
+        <EmptyProjectState />
+      )}
 
       {loading && <p className="text-sm text-gray-400">Loading traceability data...</p>}
 

@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
+import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 import mlModelService from '../services/mlModelService';
 import studentService from '../services/studentService';
-import recommendationService from '../services/recommendationService';
 import mlDatasetService from '../services/mlDatasetService';
 
 const ProjectFeasibilityPredictor = () => {
@@ -28,9 +30,9 @@ const ProjectFeasibilityPredictor = () => {
     const [error, setError] = useState(null);
     const [message, setMessage] = useState(null);
 
-    // ── Profile-based Authentic Feasibility State ──
-    const [recommendedProjects, setRecommendedProjects] = useState([]);
-    const [selectedProjectId, setSelectedProjectId] = useState('');
+    const { user } = useContext(AuthContext);
+    const { activeProjectId, setActiveProjectId, projects: recommendedProjects } = useActiveProject();
+    const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
     const [profilePrediction, setProfilePrediction] = useState(null);
     const [profileLoading, setProfileLoading] = useState(false);
     const [profileError, setProfileError] = useState(null);
@@ -81,19 +83,6 @@ const ProjectFeasibilityPredictor = () => {
                 }
             } catch {
                 // ignore
-            }
-
-            try {
-                const recRes = await recommendationService.getRecommendations();
-                const list = recRes.data?.recommendations || (Array.isArray(recRes.data) ? recRes.data : []);
-                setRecommendedProjects(list);
-                if (list.length > 0) {
-                    const firstId = list[0].projectId || list[0].id;
-                    setSelectedProjectId(String(firstId));
-                    setSubmissionData(prev => ({ ...prev, projectId: String(firstId) }));
-                }
-            } catch {
-                // recommendations might be empty if student has not completed profile
             } finally {
                 setStatusLoading(false);
             }
@@ -101,6 +90,12 @@ const ProjectFeasibilityPredictor = () => {
 
         initData();
     }, []);
+
+    useEffect(() => {
+        if (activeProjectId) {
+            setSubmissionData(prev => prev.projectId ? prev : { ...prev, projectId: String(activeProjectId) });
+        }
+    }, [activeProjectId]);
 
     // ── Fetch Profile-based Feasibility ──
     const fetchProfileFeasibility = useCallback(async (projectId) => {
@@ -121,6 +116,8 @@ const ProjectFeasibilityPredictor = () => {
     useEffect(() => {
         if (selectedProjectId && activeTab === 'profile') {
             fetchProfileFeasibility(selectedProjectId);
+        } else if (!selectedProjectId) {
+            setProfilePrediction(null);
         }
     }, [selectedProjectId, activeTab, fetchProfileFeasibility]);
 
@@ -346,39 +343,12 @@ const ProjectFeasibilityPredictor = () => {
                     {/* Project Selector Bar */}
                     <div className="p-4 bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                         <div className="w-full sm:w-auto flex-1">
-                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Select Project to Evaluate</label>
-                            {recommendedProjects.length > 0 ? (
-                                <select
-                                    value={selectedProjectId}
-                                    onChange={(e) => setSelectedProjectId(e.target.value)}
-                                    className="w-full sm:max-w-md text-sm rounded-xl border border-gray-300 p-2 font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    {recommendedProjects.map((p) => {
-                                        const pid = p.projectId || p.id;
-                                        return (
-                                            <option key={pid} value={pid}>
-                                                {p.title || p.projectTitle} ({p.complexityLevel || p.complexity || 'MEDIUM'})
-                                            </option>
-                                        );
-                                    })}
-                                </select>
-                            ) : (
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="number"
-                                        placeholder="Enter Project ID"
-                                        value={selectedProjectId}
-                                        onChange={(e) => setSelectedProjectId(e.target.value)}
-                                        className="text-sm rounded-xl border border-gray-300 p-2 w-44 font-medium"
-                                    />
-                                    <button
-                                        onClick={() => fetchProfileFeasibility(selectedProjectId)}
-                                        className="px-3 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold"
-                                    >
-                                        Evaluate
-                                    </button>
-                                </div>
-                            )}
+                            <ProjectPicker
+                                label="Select Project to Evaluate"
+                                value={activeProjectId}
+                                onChange={(pid) => setActiveProjectId(pid)}
+                                className="sm:max-w-md"
+                            />
                         </div>
 
                         {profilePrediction && (
@@ -388,6 +358,10 @@ const ProjectFeasibilityPredictor = () => {
                             </div>
                         )}
                     </div>
+
+                    {!selectedProjectId && !profileLoading && user?.role === 'STUDENT' && (
+                        <EmptyProjectState />
+                    )}
 
                     {profileLoading && (
                         <div className="p-12 text-center bg-white rounded-2xl border border-gray-100 text-slate-500 text-sm">
@@ -624,33 +598,27 @@ const ProjectFeasibilityPredictor = () => {
                     <form onSubmit={handleOutcomeSubmit} className="space-y-5">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Project *</label>
                                 {recommendedProjects.length > 0 ? (
-                                    <select
+                                    <ProjectPicker
+                                        label="Project *"
+                                        allowEmpty
+                                        emptyLabel="Select Completed Project"
+                                        updateContext={false}
                                         value={submissionData.projectId}
-                                        onChange={(e) => setSubmissionData(prev => ({ ...prev, projectId: e.target.value }))}
-                                        className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:ring-2 focus:ring-indigo-500 font-medium"
-                                        required
-                                    >
-                                        <option value="">Select Completed Project</option>
-                                        {recommendedProjects.map((p) => {
-                                            const pid = p.projectId || p.id;
-                                            return (
-                                                <option key={pid} value={pid}>
-                                                    {p.title || p.projectTitle} (ID: {pid})
-                                                </option>
-                                            );
-                                        })}
-                                    </select>
-                                ) : (
-                                    <input
-                                        type="number"
-                                        placeholder="Project ID"
-                                        value={submissionData.projectId}
-                                        onChange={(e) => setSubmissionData(prev => ({ ...prev, projectId: e.target.value }))}
-                                        className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
-                                        required
+                                        onChange={(pid) => setSubmissionData(prev => ({ ...prev, projectId: pid ? String(pid) : '' }))}
                                     />
+                                ) : (
+                                    <>
+                                        <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Project *</label>
+                                        <input
+                                            type="number"
+                                            placeholder="Project ID"
+                                            value={submissionData.projectId}
+                                            onChange={(e) => setSubmissionData(prev => ({ ...prev, projectId: e.target.value }))}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </>
                                 )}
                             </div>
 

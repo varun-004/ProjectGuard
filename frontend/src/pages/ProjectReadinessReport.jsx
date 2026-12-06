@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { Link } from 'react-router-dom';
 import readinessService from '../services/readinessService';
-import recommendationService from '../services/recommendationService';
 import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 
 const VERDICT_STYLES = {
   PROJECT_READY: 'bg-emerald-100 text-emerald-800 border-emerald-300',
@@ -50,9 +51,9 @@ const resolveFixLink = (text, projectId) => {
 export default function ProjectReadinessReport() {
   const { user } = useContext(AuthContext);
   const isAdmin = user?.role === 'ROLE_ADMIN';
+  const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
+  const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
 
-  const [projects, setProjects] = useState([]);
-  const [selectedProjectId, setSelectedProjectId] = useState('');
   const [report, setReport] = useState(null);
   const [comparison, setComparison] = useState(null);
   const [history, setHistory] = useState([]);
@@ -62,24 +63,6 @@ export default function ProjectReadinessReport() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [projectsNotice, setProjectsNotice] = useState('');
-
-  const loadProjects = useCallback(async () => {
-    try {
-      const res = await recommendationService.getRecommendations();
-      const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      const filtered = list.filter(r => r.projectId || r.id);
-      setProjects(filtered);
-      setProjectsNotice(filtered.length === 0 ? 'No projects available for this account.' : '');
-    } catch (e) {
-      if (e.response?.status === 400 || e.response?.status === 404) {
-        setProjects([]);
-        setProjectsNotice('No projects available for this account.');
-      } else {
-        setError('Failed to load projects: ' + (e.response?.data?.message || e.message));
-      }
-    }
-  }, []);
 
   const loadConfig = useCallback(async () => {
     try {
@@ -89,9 +72,8 @@ export default function ProjectReadinessReport() {
   }, []);
 
   useEffect(() => {
-    loadProjects();
     loadConfig();
-  }, [loadProjects, loadConfig]);
+  }, [loadConfig]);
 
   const loadHistoryAndCompare = useCallback(async (pid) => {
     if (!pid) return;
@@ -119,14 +101,19 @@ export default function ProjectReadinessReport() {
     }
   }, []);
 
-  const handleProjectChange = (pid) => {
-    setSelectedProjectId(pid);
+  useEffect(() => {
     setReport(null);
     setComparison(null);
     setHistory([]);
     setError('');
     setSuccess('');
-    if (pid) loadHistoryAndCompare(pid);
+    if (activeProjectId) {
+      loadHistoryAndCompare(activeProjectId);
+    }
+  }, [activeProjectId, loadHistoryAndCompare]);
+
+  const handleProjectChange = (pid) => {
+    setActiveProjectId(pid);
   };
 
   const handleGenerate = async () => {
@@ -203,18 +190,7 @@ export default function ProjectReadinessReport() {
 
       <div className="bg-white rounded-xl shadow-sm border p-4 mb-6 flex flex-wrap gap-3 items-end print:hidden">
         <div className="flex-1 min-w-64">
-          <label className="text-sm font-medium text-gray-700 block mb-1">Select Project</label>
-          <select value={selectedProjectId} onChange={e => handleProjectChange(e.target.value)}
-            className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-            <option value="">Choose a project...</option>
-            {projects.map(p => {
-              const pid = p.projectId || p.id;
-              return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
-            })}
-          </select>
-          {projectsNotice && (
-            <p className="text-xs text-amber-700 mt-2">{projectsNotice}</p>
-          )}
+          <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
         </div>
         {selectedProjectId && (
           <button onClick={handleGenerate} disabled={generating}
@@ -223,6 +199,10 @@ export default function ProjectReadinessReport() {
           </button>
         )}
       </div>
+
+      {!selectedProjectId && !loading && !loadingProjects && user?.role === 'STUDENT' && (
+        <EmptyProjectState />
+      )}
 
       {loading && <p className="text-sm text-gray-400">Loading reports...</p>}
 

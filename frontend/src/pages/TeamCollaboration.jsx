@@ -1,26 +1,27 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import teamService from '../services/teamService';
-import recommendationService from '../services/recommendationService';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker from '../components/ProjectPicker';
 
 const ROLE_OPTIONS = ['LEAD', 'DEVELOPER', 'REVIEWER', 'TESTER'];
 const DISCUSSION_CATEGORIES = ['GENERAL', 'TECHNICAL', 'BLOCKER', 'DECISION', 'REVIEW'];
 
 export default function TeamCollaboration() {
+  const { projects, activeProjectId } = useActiveProject();
   const [teams, setTeams] = useState([]);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [dashboard, setDashboard] = useState(null);
-  const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   // Forms
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [createForm, setCreateForm] = useState({ name: '', description: '', projectId: '' });
+  const [createForm, setCreateForm] = useState({ name: '', description: '', projectId: activeProjectId ? String(activeProjectId) : '' });
   const [inviteForm, setInviteForm] = useState({ identifier: '', role: 'DEVELOPER' });
   const [joinCode, setJoinCode] = useState('');
   const [discussionForm, setDiscussionForm] = useState({ title: '', content: '', category: 'GENERAL' });
-  const [assignProjectId, setAssignProjectId] = useState('');
+  const [assignProjectId, setAssignProjectId] = useState(activeProjectId ? String(activeProjectId) : '');
 
   const loadTeams = useCallback(async () => {
     setLoading(true);
@@ -34,18 +35,9 @@ export default function TeamCollaboration() {
     }
   }, []);
 
-  const loadProjects = useCallback(async () => {
-    try {
-      const res = await recommendationService.getRecommendations();
-      const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      setProjects(list.filter(r => r.projectId || r.id));
-    } catch (_) {}
-  }, []);
-
   useEffect(() => {
     loadTeams();
-    loadProjects();
-  }, [loadTeams, loadProjects]);
+  }, [loadTeams]);
 
   const loadDashboard = async (teamId) => {
     setError('');
@@ -257,14 +249,14 @@ export default function TeamCollaboration() {
                 <textarea value={createForm.description} onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))}
                   placeholder="Description (optional)" rows={2}
                   className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-400" />
-                <select value={createForm.projectId} onChange={e => setCreateForm(f => ({ ...f, projectId: e.target.value }))}
-                  className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-                  <option value="">Link project later (optional)</option>
-                  {projects.map(p => {
-                    const pid = p.projectId || p.id;
-                    return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
-                  })}
-                </select>
+                <ProjectPicker
+                  label={null}
+                  allowEmpty
+                  emptyLabel="Link project later (optional)"
+                  updateContext={false}
+                  value={createForm.projectId}
+                  onChange={(pid) => setCreateForm(f => ({ ...f, projectId: pid ? String(pid) : '' }))}
+                />
                 <div className="flex gap-2">
                   <button type="submit" className="flex-1 bg-blue-600 text-white py-1.5 rounded-lg text-sm hover:bg-blue-700">Create</button>
                   <button type="button" onClick={() => setShowCreateForm(false)} className="flex-1 bg-gray-200 py-1.5 rounded-lg text-sm hover:bg-gray-300">Cancel</button>
@@ -423,14 +415,15 @@ export default function TeamCollaboration() {
                 <div className="bg-white rounded-xl shadow-sm border p-4">
                   <h3 className="font-semibold text-gray-800 mb-3">Assign / Switch Team Project</h3>
                   <div className="flex gap-2">
-                    <select value={assignProjectId} onChange={e => setAssignProjectId(e.target.value)}
-                      className="flex-1 px-3 py-2 border rounded-lg text-sm bg-white">
-                      <option value="">Select a project...</option>
-                      {projects.map(p => {
-                        const pid = p.projectId || p.id;
-                        return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
-                      })}
-                    </select>
+                    <ProjectPicker
+                      label={null}
+                      allowEmpty
+                      emptyLabel="Select a project..."
+                      updateContext={false}
+                      value={assignProjectId}
+                      onChange={(pid) => setAssignProjectId(pid ? String(pid) : '')}
+                      className="flex-1"
+                    />
                     <button onClick={handleAssignProject} className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700">Assign</button>
                   </div>
                 </div>
