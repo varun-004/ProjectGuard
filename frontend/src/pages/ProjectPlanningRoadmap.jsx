@@ -139,7 +139,7 @@ const ProjectPlanningRoadmap = () => {
     // Navigation and Project Selection
     const [projects, setProjects] = useState([]);
     const [selectedProjectId, setSelectedProjectId] = useState(urlProjectId ? Number(urlProjectId) : null);
-    const [activeTab, setActiveTab] = useState('roadmap'); // 'tech_validation' | 'effort_estimation' | 'roadmap' | 'pipeline_view'
+    const [activeTab, setActiveTab] = useState('tech_validation'); // 'tech_validation' | 'effort_estimation' | 'roadmap' | 'pipeline_view'
 
     // Loading & Error States
     const [loadingProjects, setLoadingProjects] = useState(true);
@@ -562,23 +562,6 @@ const ProjectPlanningRoadmap = () => {
             {/* ─── Navigation Tabs ─── */}
             <div className="flex border-b border-gray-200 overflow-x-auto gap-2 text-sm font-semibold">
                 <button
-                    onClick={() => setActiveTab('roadmap')}
-                    className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
-                        activeTab === 'roadmap'
-                            ? 'border-indigo-600 text-indigo-600'
-                            : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
-                >
-                    <span>🗺️</span>
-                    <span>Roadmap</span>
-                    {roadmap && (
-                        <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                            {completedTasksTotal}/{totalTasksTotal}
-                        </span>
-                    )}
-                </button>
-
-                <button
                     onClick={() => setActiveTab('tech_validation')}
                     className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
                         activeTab === 'tech_validation'
@@ -587,7 +570,7 @@ const ProjectPlanningRoadmap = () => {
                     }`}
                 >
                     <span>🛠️</span>
-                    <span>Tech Stack Check</span>
+                    <span>Tech Check</span>
                     {techValidation && (
                         <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">
                             {techValidation.overallScore}%
@@ -604,7 +587,7 @@ const ProjectPlanningRoadmap = () => {
                     }`}
                 >
                     <span>⏱️</span>
-                    <span>Effort Estimate</span>
+                    <span>Effort</span>
                     {effortEstimation && (
                         <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                             {effortEstimation.totalEstimatedHours}h
@@ -613,16 +596,35 @@ const ProjectPlanningRoadmap = () => {
                 </button>
 
                 <button
-                    onClick={() => setActiveTab('pipeline_view')}
+                    onClick={() => setActiveTab('roadmap')}
                     className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
-                        activeTab === 'pipeline_view'
+                        activeTab === 'roadmap'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
                 >
-                    <span>⚡</span>
-                    <span>Integrated Architecture</span>
+                    <span>🗺️</span>
+                    <span>Roadmap</span>
+                    {roadmap && (
+                        <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                            {completedTasksTotal}/{totalTasksTotal}
+                        </span>
+                    )}
                 </button>
+
+                {(user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN') && (
+                    <button
+                        onClick={() => setActiveTab('pipeline_view')}
+                        className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+                            activeTab === 'pipeline_view'
+                                ? 'border-indigo-600 text-indigo-600'
+                                : 'border-transparent text-gray-500 hover:text-gray-700'
+                        }`}
+                    >
+                        <span>⚡</span>
+                        <span>Integrated Architecture</span>
+                    </button>
+                )}
             </div>
 
             {/* ─── TAB 1: TECH STACK VALIDATION (PHASE 13) ─── */}
