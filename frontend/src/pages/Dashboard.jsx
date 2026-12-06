@@ -1,8 +1,14 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
 import studentService from '../services/studentService';
 import assessmentService from '../services/assessmentService';
+import roadmapService from '../services/roadmapService';
+import projectRiskService from '../services/projectRiskService';
+import traceabilityService from '../services/traceabilityService';
+import qualityService from '../services/qualityService';
+import readinessService from '../services/readinessService';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -83,12 +89,27 @@ const getProfileCompletion = (profile) => {
 
 const Dashboard = () => {
     const { user } = useContext(AuthContext);
+    const activeProjectCtx = useActiveProject();
+    const activeProjectId = activeProjectCtx?.activeProjectId ?? null;
+    const activeProjects = activeProjectCtx?.projects ?? [];
+    const activeProjectLoading = activeProjectCtx?.loading ?? false;
 
     const [profile,       setProfile]       = useState(null);
     const [recentResults, setRecentResults] = useState([]);
+    const [assessmentTotal, setAssessmentTotal] = useState(null);
     const [profileLoading, setProfileLoading] = useState(true);
     const [assessLoading,  setAssessLoading]  = useState(true);
     const [hasProfile,    setHasProfile]    = useState(null); // null = unknown
+
+    const [journeyLoading, setJourneyLoading] = useState(false);
+    const [journeyData, setJourneyData] = useState({
+        plan: 'unknown',
+        build: 'unknown',
+        control: 'unknown',
+        verify: 'unknown',
+        defend: 'unknown',
+        latestReadiness: null,
+    });
 
     useEffect(() => {
         // Load profile
@@ -104,15 +125,139 @@ const Dashboard = () => {
             })
             .finally(() => setProfileLoading(false));
 
-        // Load last 3 assessment results
+        // Load last 3 assessment results + real totalElements count
         assessmentService.getMyResults(0, 3)
             .then(res => {
                 const data = res.data || {};
-                setRecentResults(Array.isArray(data.content) ? data.content : []);
+                const list = Array.isArray(data.content) ? data.content : [];
+                setRecentResults(list);
+                setAssessmentTotal(typeof data.totalElements === 'number' ? data.totalElements : list.length);
             })
-            .catch(() => setRecentResults([]))
+            .catch(() => {
+                setRecentResults([]);
+                setAssessmentTotal(null);
+            })
             .finally(() => setAssessLoading(false));
     }, []);
+
+    useEffect(() => {
+        if (!user || user.role !== 'STUDENT' || !activeProjectId) {
+            setJourneyData({
+                plan: activeProjectId ? 'unknown' : 'pending',
+                build: activeProjectId ? 'unknown' : 'pending',
+                control: activeProjectId ? 'unknown' : 'pending',
+                verify: activeProjectId ? 'unknown' : 'pending',
+                defend: activeProjectId ? 'unknown' : 'pending',
+                latestReadiness: null,
+            });
+            setJourneyLoading(false);
+            return;
+        }
+
+        let cancelled = false;
+        setJourneyLoading(true);
+
+        Promise.allSettled([
+            roadmapService.getRoadmap(activeProjectId),
+            projectRiskService.getProjectProgress(activeProjectId),
+            traceabilityService.getSummary(activeProjectId),
+            qualityService.getQualityAudit(activeProjectId),
+            qualityService.getQualityHistory(activeProjectId),
+            qualityService.getDefensePrep(activeProjectId),
+            readinessService.getHistory(activeProjectId),
+        ]).then(([roadRes, progRes, traceRes, auditRes, evalHistRes, defRes, readyRes]) => {
+            if (cancelled) return;
+
+            let planStatus = 'unknown';
+            if (roadRes.status === 'fulfilled') {
+                const rm = roadRes.value;
+                const mCount = rm?.totalMilestones ?? rm?.milestones?.length ?? 0;
+                planStatus = mCount > 0 ? 'done' : 'pending';
+            } else if (roadRes.reason?.response?.status === 404) {
+                planStatus = 'pending';
+            }
+
+            let buildStatus = 'unknown';
+            if (progRes.status === 'fulfilled') {
+                const pg = progRes.value?.data;
+                if (pg) {
+                    if (pg.totalTasks > 0 && (pg.completionPercentage >= 100 || pg.completedTasks === pg.totalTasks)) {
+                        buildStatus = 'done';
+                    } else if (pg.totalTasks > 0 || pg.actualEffortHours > 0 || pg.completedTasks > 0) {
+                        buildStatus = 'in_progress';
+                    } else {
+                        buildStatus = 'pending';
+                    }
+                }
+            } else if (progRes.reason?.response?.status === 404) {
+                buildStatus = 'pending';
+            }
+
+            let controlStatus = 'unknown';
+            if (traceRes.status === 'fulfilled') {
+                const tr = traceRes.value?.data;
+                if (tr) {
+                    const reqCount = tr.totalRequirementsCount ?? 0;
+                    const tracedCount = tr.fullyTracedRequirementsCount ?? 0;
+                    if (reqCount > 0 && tracedCount === reqCount) {
+                        controlStatus = 'done';
+                    } else if (reqCount > 0) {
+                        controlStatus = 'in_progress';
+                    } else {
+                        controlStatus = 'pending';
+                    }
+                }
+            } else if (traceRes.reason?.response?.status === 404) {
+                controlStatus = 'pending';
+            }
+
+            let verifyStatus = 'unknown';
+            const auditOk = auditRes.status === 'fulfilled' && auditRes.value?.data;
+            const evalOk = evalHistRes.status === 'fulfilled' && Array.isArray(evalHistRes.value?.data) && evalHistRes.value.data.length > 0;
+            if (auditOk || evalOk) {
+                const auditScore = auditRes.value?.data?.overallReadinessScore;
+                const evalScore = evalOk ? evalHistRes.value.data[0]?.overallQualityScore : null;
+                if ((auditScore != null && auditScore >= 80) || (evalScore != null && evalScore >= 80)) {
+                    verifyStatus = 'done';
+                } else {
+                    verifyStatus = 'in_progress';
+                }
+            } else if (auditRes.reason?.response?.status === 404) {
+                verifyStatus = 'pending';
+            }
+
+            const readinessHist = readyRes.status === 'fulfilled' && Array.isArray(readyRes.value?.data) ? readyRes.value.data : null;
+            const latestReadiness = readinessHist && readinessHist.length > 0 ? readinessHist[0] : null;
+            const hasDefense = defRes.status === 'fulfilled' && Boolean(defRes.value?.data);
+            let defendStatus = 'unknown';
+            if (readyRes.status === 'fulfilled') {
+                if (latestReadiness?.finalVerdict === 'PROJECT_READY') {
+                    defendStatus = 'done';
+                } else if (latestReadiness || hasDefense) {
+                    defendStatus = 'in_progress';
+                } else {
+                    defendStatus = 'pending';
+                }
+            } else if (readyRes.reason?.response?.status === 404) {
+                defendStatus = hasDefense ? 'in_progress' : 'pending';
+            }
+
+            setJourneyData({
+                plan: planStatus,
+                build: buildStatus,
+                control: controlStatus,
+                verify: verifyStatus,
+                defend: defendStatus,
+                latestReadiness,
+            });
+        }).finally(() => {
+            if (!cancelled) setJourneyLoading(false);
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.role, activeProjectId]);
 
     const completion = getProfileCompletion(profile);
 
@@ -179,7 +324,7 @@ const Dashboard = () => {
                     <StatCard
                         icon="📝"
                         label="Assessments"
-                        value={recentResults.length > 0 ? recentResults.length + '+' : '0'}
+                        value={assessLoading ? '—' : (assessmentTotal ?? recentResults.length)}
                         sub="taken so far"
                         color="violet"
                     />
@@ -358,60 +503,169 @@ const Dashboard = () => {
                 </div>
             </div>
 
-            {/* ─── Quick Actions ────────────────────────────────────────────── */}
-            <SectionCard title="Quick Actions" icon="⚡">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {[
-                        {
-                            to: '/profile',
-                            icon: '✏️',
-                            title: hasProfile === false ? 'Create Profile' : 'Edit Profile',
-                            desc: 'Update your skills, branch, and domain preferences.',
-                            color: 'indigo',
-                        },
-                        {
-                            to: '/assessments',
-                            icon: '🎯',
-                            title: 'Take Assessment',
-                            desc: 'Evaluate your proficiency across technology stacks.',
-                            color: 'violet',
-                        },
-                        {
-                            to: '/recommendations',
-                            icon: '✨',
-                            title: 'Project Recommendations',
-                            desc: 'Discover vetted real-world capstones ranked by your skill fit.',
-                            color: 'indigo',
-                        },
-                        {
-                            to: '/assessments',
-                            icon: '📊',
-                            title: 'View History',
-                            desc: 'Review past quiz results and skill-level scores.',
-                            color: 'emerald',
-                        },
-                    ].map(({ to, icon, title, desc, color }) => {
-                        const border = { indigo: 'hover:border-indigo-200', violet: 'hover:border-violet-200', emerald: 'hover:border-emerald-200' };
-                        const bg = { indigo: 'hover:bg-indigo-50/50', violet: 'hover:bg-violet-50/50', emerald: 'hover:bg-emerald-50/50' };
-                        const iconBg = { indigo: 'bg-indigo-100 text-indigo-600', violet: 'bg-violet-100 text-violet-600', emerald: 'bg-emerald-100 text-emerald-600' };
-                        return (
+            {/* ─── Your Project Journey (7 Stages) ───────────────────────────── */}
+            {(() => {
+                const setupStatus = (profileLoading || assessLoading)
+                    ? 'unknown'
+                    : (hasProfile === true && (assessmentTotal ?? 0) > 0)
+                        ? 'done'
+                        : (hasProfile === false || assessmentTotal === 0)
+                            ? 'pending'
+                            : 'unknown';
+
+                const chooseStatus = activeProjectLoading
+                    ? 'unknown'
+                    : activeProjectId
+                        ? 'done'
+                        : 'pending';
+
+                const stages = [
+                    {
+                        key: 'setup',
+                        title: 'Set up',
+                        to: hasProfile === false ? '/profile' : '/assessments',
+                        status: setupStatus,
+                        desc: 'Profile & assessments',
+                    },
+                    {
+                        key: 'choose',
+                        title: 'Choose',
+                        to: '/recommendations',
+                        status: chooseStatus,
+                        desc: 'Pick a recommended project',
+                    },
+                    {
+                        key: 'plan',
+                        title: 'Plan',
+                        to: activeProjectId ? `/roadmap/${activeProjectId}` : '/roadmap',
+                        status: journeyLoading ? 'unknown' : journeyData.plan,
+                        desc: 'Tech check, effort & roadmap',
+                    },
+                    {
+                        key: 'build',
+                        title: 'Build',
+                        to: activeProjectId ? `/risks/${activeProjectId}` : '/risks',
+                        status: journeyLoading ? 'unknown' : journeyData.build,
+                        desc: 'Tasks, effort & risks',
+                    },
+                    {
+                        key: 'control',
+                        title: 'Control',
+                        to: '/traceability',
+                        status: journeyLoading ? 'unknown' : journeyData.control,
+                        desc: 'Changes & traceability',
+                    },
+                    {
+                        key: 'verify',
+                        title: 'Verify',
+                        to: '/quality',
+                        status: journeyLoading ? 'unknown' : journeyData.verify,
+                        desc: 'Quality checks & score',
+                    },
+                    {
+                        key: 'defend',
+                        title: 'Defend',
+                        to: '/readiness',
+                        status: journeyLoading ? 'unknown' : journeyData.defend,
+                        desc: 'Viva & final readiness',
+                    },
+                ];
+
+                const currentStage = stages.find((s) => s.status !== 'done') || stages[stages.length - 1];
+                const activeProjObj = activeProjects.find((p) => Number(p.projectId || p.id) === Number(activeProjectId));
+                const latestR = journeyData.latestReadiness;
+                const missingDimsCount = latestR
+                    ? (Array.isArray(latestR.missingEvidence)
+                        ? latestR.missingEvidence.length
+                        : (latestR.totalDimensionsCount != null && latestR.evaluatedDimensionsCount != null
+                            ? Math.max(0, latestR.totalDimensionsCount - latestR.evaluatedDimensionsCount)
+                            : 0))
+                    : null;
+
+                const statusBadge = (st) => {
+                    if (st === 'done') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+                    if (st === 'in_progress') return 'bg-indigo-100 text-indigo-700 border-indigo-200';
+                    if (st === 'pending') return 'bg-slate-100 text-slate-600 border-slate-200';
+                    return 'bg-amber-50 text-amber-700 border-amber-200';
+                };
+
+                const statusLabel = (st) => {
+                    if (st === 'done') return 'Done';
+                    if (st === 'in_progress') return 'In progress';
+                    if (st === 'pending') return 'Pending';
+                    return 'Unknown';
+                };
+
+                return (
+                    <SectionCard
+                        title="Your Project Journey"
+                        icon="🧭"
+                        action={
                             <Link
-                                key={title}
-                                to={to}
-                                className={`flex items-start gap-4 p-5 rounded-xl border border-gray-100 ${border[color]} ${bg[color]} transition-all group`}
+                                to={currentStage.to}
+                                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
                             >
-                                <div className={`h-10 w-10 rounded-xl ${iconBg[color]} flex items-center justify-center shrink-0 text-xl`}>
-                                    {icon}
-                                </div>
-                                <div>
-                                    <p className="font-semibold text-gray-800 group-hover:text-gray-900">{title}</p>
-                                    <p className="text-sm text-gray-500 mt-0.5 leading-snug">{desc}</p>
-                                </div>
+                                <span>Continue: {currentStage.title}</span>
+                                <span>→</span>
                             </Link>
-                        );
-                    })}
-                </div>
-            </SectionCard>
+                        }
+                    >
+                        <div className="space-y-4">
+                            {activeProjObj && (
+                                <p className="text-xs text-gray-600">
+                                    Active project: <span className="font-semibold text-gray-900">{activeProjObj.title || activeProjObj.projectTitle}</span>
+                                </p>
+                            )}
+
+                            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                                {stages.map((stage, idx) => {
+                                    const isCurrent = stage.key === currentStage.key;
+                                    return (
+                                        <Link
+                                            key={stage.key}
+                                            to={stage.to}
+                                            className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
+                                                isCurrent
+                                                    ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-300 shadow-sm'
+                                                    : 'border-gray-200 bg-white hover:border-indigo-200 hover:bg-gray-50'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-1">
+                                                <span className="text-[11px] font-bold text-gray-400">0{idx + 1}</span>
+                                                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${statusBadge(stage.status)}`}>
+                                                    {statusLabel(stage.status)}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <p className={`text-sm font-bold ${isCurrent ? 'text-indigo-800' : 'text-gray-900'}`}>
+                                                    {stage.title}
+                                                </p>
+                                                <p className="text-[11px] text-gray-500 leading-tight mt-0.5">{stage.desc}</p>
+                                            </div>
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span className="text-gray-600">
+                                    {latestR ? (
+                                        <>
+                                            Readiness verdict: <strong className="text-gray-900">{latestR.finalVerdict}</strong>
+                                            {missingDimsCount != null && ` · ${missingDimsCount} missing dimension${missingDimsCount === 1 ? '' : 's'}`}
+                                        </>
+                                    ) : (
+                                        'No readiness report yet'
+                                    )}
+                                </span>
+                                <Link to="/readiness" className="text-indigo-600 hover:text-indigo-800 font-semibold">
+                                    View Readiness Report →
+                                </Link>
+                            </div>
+                        </div>
+                    </SectionCard>
+                );
+            })()}
         </div>
     );
 };
