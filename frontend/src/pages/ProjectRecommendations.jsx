@@ -321,9 +321,16 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                 </p>
                                 <ul className="space-y-1.5 text-amber-950">
                                     {project.identifiedGaps.map((gap, i) => (
-                                        <li key={i} className="flex items-start gap-2">
-                                            <span className="text-amber-600 font-bold shrink-0">•</span>
-                                            <span>{gap}</span>
+                                        <li key={i} className="flex items-start justify-between gap-2">
+                                            <Link
+                                                to="/learning"
+                                                onClick={onClose}
+                                                className="flex items-start gap-2 text-amber-950 hover:text-indigo-700 hover:underline font-medium transition-colors"
+                                            >
+                                                <span className="text-amber-600 font-bold shrink-0">•</span>
+                                                <span>{gap}</span>
+                                                <span className="text-indigo-600 text-[11px] font-semibold shrink-0 ml-1">Learn →</span>
+                                            </Link>
                                         </li>
                                     ))}
                                 </ul>
@@ -1076,6 +1083,19 @@ const ProjectRecommendations = () => {
                                     <h2 className="text-lg sm:text-xl font-bold text-gray-900 hover:text-indigo-600 transition-colors">
                                         {item.title}
                                     </h2>
+
+                                    {item.recommendationReasons && item.recommendationReasons.length > 0 && (
+                                        <div className="mt-2">
+                                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">Why Recommended:</span>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {item.recommendationReasons.slice(0, 3).map((reason, i) => (
+                                                    <span key={i} className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                                        <span>✓</span> {reason}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Problem Summary */}
@@ -1111,34 +1131,26 @@ const ProjectRecommendations = () => {
                                     </div>
                                 )}
 
-                                {/* Recommendation Reasons & Disclosed Gaps */}
-                                <div className="space-y-2 pt-1">
-                                    {item.recommendationReasons && item.recommendationReasons.length > 0 && (
-                                        <div>
-                                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">Why Matched:</span>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {item.recommendationReasons.slice(0, 2).map((reason, i) => (
-                                                    <span key={i} className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                                        <span>✓</span> {reason}
-                                                    </span>
-                                                ))}
-                                            </div>
+                                {/* Disclosed Skill Gaps (Clickable Links to Learning) */}
+                                {item.identifiedGaps && item.identifiedGaps.length > 0 && (
+                                    <div className="space-y-1 pt-1">
+                                        <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider block mb-1">Skill Gaps to Close:</span>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {item.identifiedGaps.map((gap, i) => (
+                                                <Link
+                                                    key={i}
+                                                    to="/learning"
+                                                    className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors"
+                                                    title="Open Learning Assistant to close this skill gap"
+                                                >
+                                                    <span>⚠️</span>
+                                                    <span>{gap}</span>
+                                                    <span className="text-amber-700 font-semibold">→</span>
+                                                </Link>
+                                            ))}
                                         </div>
-                                    )}
-
-                                    {item.identifiedGaps && item.identifiedGaps.length > 0 && (
-                                        <div>
-                                            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider block mb-1">Identified Gaps:</span>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {item.identifiedGaps.slice(0, 2).map((gap, i) => (
-                                                    <span key={i} className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-                                                        <span>⚠️</span> {gap}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
+                                    </div>
+                                )}
 
                                 {/* Required Technologies & Skills Badges and Action Button */}
                                 <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-gray-100">
