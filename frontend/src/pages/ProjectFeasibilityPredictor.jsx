@@ -277,7 +277,7 @@ const ProjectFeasibilityPredictor = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6">
                 <div>
                     <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-indigo-100 text-indigo-800">Phase 12</span>
+                        <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-indigo-100 text-indigo-800">Feasibility</span>
                         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Project Feasibility Intelligence</h1>
                     </div>
                     <p className="text-slate-600 text-sm mt-1">
@@ -392,7 +392,7 @@ const ProjectFeasibilityPredictor = () => {
                     {profileLoading && (
                         <div className="p-12 text-center bg-white rounded-2xl border border-gray-100 text-slate-500 text-sm">
                             <div className="inline-block animate-spin text-2xl mb-2">⏳</div>
-                            <p>Analyzing student competencies, Phase 7 skill gaps, and project complexity...</p>
+                            <p>Analyzing student competencies, skill gaps, and project complexity...</p>
                         </div>
                     )}
 
@@ -602,7 +602,7 @@ const ProjectFeasibilityPredictor = () => {
             {activeTab === 'submit_outcome' && (
                 <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-100 shadow-sm space-y-6">
                     <div>
-                        <span className="text-xs font-bold uppercase text-indigo-600">Phase 12 Real-World Data Collection</span>
+                        <span className="text-xs font-bold uppercase text-indigo-600">Feasibility Real-World Data Collection</span>
                         <h2 className="text-xl font-bold text-slate-900 mt-0.5">Submit Project Execution Outcome</h2>
                         <p className="text-xs text-slate-500 mt-1">
                             Record your actual post-execution project results. Submitted records are verified by evaluators to train the production ML model.

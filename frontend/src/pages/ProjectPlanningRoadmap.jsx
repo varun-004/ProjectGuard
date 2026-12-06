@@ -460,7 +460,7 @@ const ProjectPlanningRoadmap = () => {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div>
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold uppercase tracking-wider mb-3">
-                            <span>Phases 13, 14 & 15</span>
+                            <span>Tech Stack Check · Effort Estimate · Roadmap</span>
                             <span>•</span>
                             <span>Full Engineering Pipeline</span>
                         </div>
@@ -520,14 +520,14 @@ const ProjectPlanningRoadmap = () => {
                         className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center gap-1.5"
                     >
                         <span>🛡️</span>
-                        <span>Phase 11 Risk Center</span>
+                        <span>Risk Center</span>
                     </Link>
                     <Link
                         to="/predict"
                         className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center gap-1.5"
                     >
                         <span>🎯</span>
-                        <span>Phase 10 Feasibility Predictor</span>
+                        <span>Feasibility Predictor</span>
                     </Link>
                     <Link
                         to="/assessments"
@@ -570,7 +570,7 @@ const ProjectPlanningRoadmap = () => {
                     }`}
                 >
                     <span>🗺️</span>
-                    <span>Roadmap & Milestones (Phase 15)</span>
+                    <span>Roadmap</span>
                     {roadmap && (
                         <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
                             {completedTasksTotal}/{totalTasksTotal}
@@ -587,7 +587,7 @@ const ProjectPlanningRoadmap = () => {
                     }`}
                 >
                     <span>🛠️</span>
-                    <span>Tech Stack Validation (Phase 13)</span>
+                    <span>Tech Stack Check</span>
                     {techValidation && (
                         <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">
                             {techValidation.overallScore}%
@@ -604,7 +604,7 @@ const ProjectPlanningRoadmap = () => {
                     }`}
                 >
                     <span>⏱️</span>
-                    <span>Effort & Time Estimation (Phase 14)</span>
+                    <span>Effort Estimate</span>
                     {effortEstimation && (
                         <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                             {effortEstimation.totalEstimatedHours}h
@@ -633,7 +633,7 @@ const ProjectPlanningRoadmap = () => {
                         <div>
                             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                 <span>🛠️</span>
-                                <span>Phase 13 — Architectural Technology Stack Validation</span>
+                                <span>Tech Stack Check — Architectural Validation</span>
                             </h2>
                             <p className="text-xs text-gray-500 mt-1">
                                 Validates project technologies against student skill profiles, assessment benchmarks, architecture layers, and known conflicts.
@@ -886,10 +886,10 @@ const ProjectPlanningRoadmap = () => {
                         <div>
                             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                 <span>⏱️</span>
-                                <span>Phase 14 — Transparent Effort & Duration Estimation Engine</span>
+                                <span>Effort Estimate — Duration & Workload Engine</span>
                             </h2>
                             <p className="text-xs text-gray-500 mt-1">
-                                Algorithmic estimation based on requirements count, architectural complexity, learning curve buffers from Phase 13, and Brooks' law team capacity factor.
+                                Algorithmic estimation based on requirements count, architectural complexity, learning curve buffers from Tech Stack Check, and Brooks' law team capacity factor.
                             </p>
                         </div>
 
@@ -1017,7 +1017,7 @@ const ProjectPlanningRoadmap = () => {
                                         <span className="text-sm font-semibold text-gray-500">factors</span>
                                     </div>
                                     <div className="text-xs text-gray-500 mt-2">
-                                        Requires risk mitigation in Phase 11
+                                        Requires risk mitigation in Risk Center
                                     </div>
                                 </div>
                             </div>
@@ -1157,10 +1157,10 @@ const ProjectPlanningRoadmap = () => {
                         <div>
                             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                 <span>🗺️</span>
-                                <span>Phase 15 — Personalized Engineering Roadmap & Execution</span>
+                                <span>Roadmap — Personalized Schedule & Execution</span>
                             </h2>
                             <p className="text-xs text-gray-500 mt-1">
-                                Granular engineering milestones and actionable tasks mapped directly into Phase 11 execution entities. Log effort and update statuses in real-time.
+                                Granular engineering milestones and actionable tasks mapped directly into Execution tracking. Log effort and update statuses in real-time.
                             </p>
                         </div>
 
@@ -1329,7 +1329,7 @@ const ProjectPlanningRoadmap = () => {
                                                 <div className="border-t border-gray-100 bg-gray-50/40 p-5 space-y-3">
                                                     <div className="flex justify-between items-center text-xs font-semibold text-gray-500 uppercase tracking-wider pb-1">
                                                         <span>Granular Engineering Tasks ({tasks.length})</span>
-                                                        <span>Phase 11 Execution Entity</span>
+                                                        <span>Execution Task</span>
                                                     </div>
 
                                                     {tasks.length > 0 ? (
@@ -1425,7 +1425,7 @@ const ProjectPlanningRoadmap = () => {
                                 No Engineering Roadmap Generated Yet
                             </h3>
                             <p className="text-sm text-gray-500 max-w-md mx-auto">
-                                Generate your personalized engineering roadmap to break down your project into 6 standard milestones and granular tasks, integrated with Phase 11 execution and risk scoring.
+                                Generate your personalized engineering roadmap to break down your project into 6 standard milestones and granular tasks, integrated with Execution and Risk Center scoring.
                             </p>
                             <button
                                 onClick={handleGenerateRoadmap}
@@ -1523,7 +1523,7 @@ const ProjectPlanningRoadmap = () => {
                         <div className="flex items-start justify-between">
                             <div>
                                 <span className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">
-                                    Phase 11 Task Execution
+                                    Execution
                                 </span>
                                 <h3 className="text-base font-bold text-gray-900">
                                     Log Effort: {selectedTaskForEffort.title}
@@ -1609,7 +1609,7 @@ const ProjectPlanningRoadmap = () => {
                         <div className="flex items-start justify-between">
                             <div>
                                 <span className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">
-                                    Phase 11 Task Execution
+                                    Execution
                                 </span>
                                 <h3 className="text-base font-bold text-gray-900">
                                     Update Status: {selectedTaskForStatus.title}

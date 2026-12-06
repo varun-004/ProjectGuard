@@ -148,7 +148,7 @@ export default function LearningAssistant() {
               </button>
             </form>
             <p className="text-xs text-gray-400 mt-2">
-              Uses transparent rule-based analysis of your real skills, assessments, Phase 13 validation, and roadmap unless an external AI provider is explicitly configured.
+              Uses transparent rule-based analysis of your real skills, assessments, Tech Stack Check, and roadmap unless an external AI provider is explicitly configured.
             </p>
           </div>
 

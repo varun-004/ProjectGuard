@@ -128,7 +128,7 @@ export default function ProjectQualityDefense() {
     try {
       const res = await qualityService.runQualityAudit(selectedProjectId);
       setAudit(res.data);
-      setSuccess('Phase 18 Quality audit evaluated from project database records!');
+      setSuccess('Quality Checks audit evaluated from project database records!');
     } catch (e) {
       setError(e.response?.data?.message || e.message);
     } finally {
@@ -143,7 +143,7 @@ export default function ProjectQualityDefense() {
       await qualityService.evaluateQuality(selectedProjectId);
       await loadQualityEvalHistory(selectedProjectId);
       await loadQualityAudit(selectedProjectId);
-      setSuccess('Phase 22 Quality evaluation computed and stored!');
+      setSuccess('Quality Score evaluation computed and stored!');
     } catch (e) {
       setError(e.response?.data?.message || e.message);
     } finally {
@@ -254,7 +254,7 @@ export default function ProjectQualityDefense() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">🎯 Quality Evaluation & Technical Defense</h1>
         <p className="text-gray-500 text-sm mt-1">
-          Integrated Phase 18 Quality Audit, Phase 22 Weighted Quality Evaluation, and Phase 23 Technical Viva Defense Coach.
+          Integrated Quality Checks, weighted Quality Score evaluation, and Viva Prep coach.
         </p>
       </div>
 
@@ -280,9 +280,9 @@ export default function ProjectQualityDefense() {
         <>
           <div className="flex border-b mb-6 overflow-x-auto">
             {[
-              { key: 'quality', label: '✅ Phase 18 Quality Audit' },
-              { key: 'evaluation', label: '📊 Phase 22 Quality Evaluation' },
-              { key: 'defense', label: '🎓 Phase 23 Technical Defense & Viva' },
+              { key: 'quality', label: '✅ Quality Checks' },
+              { key: 'evaluation', label: '📊 Quality Score' },
+              { key: 'defense', label: '🎓 Viva Prep & Defense' },
             ].map(tab => (
               <button key={tab.key} onClick={() => setActiveTab(tab.key)}
                 className={`px-5 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${activeTab === tab.key
@@ -381,9 +381,9 @@ export default function ProjectQualityDefense() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-800">Phase 22 — Comprehensive Quality Evaluation</h2>
+                  <h2 className="text-lg font-semibold text-gray-800">Quality Score — Comprehensive Evaluation</h2>
                   <p className="text-xs text-gray-500">
-                    Combines Phase 18 checks and Phase 21 traceability with configurable weights. Unavailable static-code checks stay NOT_AVAILABLE.
+                    Combines Quality Checks and traceability matrix with configurable weights. Unavailable static-code checks stay NOT_AVAILABLE.
                   </p>
                 </div>
                 <button onClick={handleEvaluateQuality} disabled={evaluatingQuality}

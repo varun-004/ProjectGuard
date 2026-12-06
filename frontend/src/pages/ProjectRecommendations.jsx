@@ -689,7 +689,7 @@ const ProjectRecommendations = () => {
                             {data ? (
                                 <>
                                     Engineered for <span className="text-white font-medium">{data.studentName}</span> ({data.branchName || 'Engineering'}) in{' '}
-                                    <span className="text-white font-medium">{data.domainName || 'Selected Domain'}</span>. Ranked using your Phase 5 assessed competencies.
+                                    <span className="text-white font-medium">{data.domainName || 'Selected Domain'}</span>. Ranked using your assessed skills and competencies.
                                 </>
                             ) : (
                                 'Evaluating industry-vetted project proposals aligned with your assessed competencies and constraints.'
@@ -712,7 +712,7 @@ const ProjectRecommendations = () => {
                 <div className="mt-6 pt-4 border-t border-indigo-900/50 flex items-start gap-3 text-xs text-indigo-300/80">
                     <span className="text-base text-indigo-400">💡</span>
                     <p className="leading-relaxed">
-                        <strong className="text-indigo-200">Recommendation Transparency:</strong> The match percentage reflects candidate-project fit based on your branch, academic level, and Phase 5 assessment scores. Projects are independently evaluated against industry quality gates requiring verified real-world problems and measurable outcomes.
+                        <strong className="text-indigo-200">Recommendation Transparency:</strong> The match percentage reflects candidate-project fit based on your branch, academic level, and your assessed skills. Projects are independently evaluated against industry quality gates requiring verified real-world problems and measurable outcomes.
                     </p>
                 </div>
             </div>
