@@ -89,8 +89,12 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                     💡 AI Generated
                                 </span>
                             )}
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                                Quality Score: {project.qualityScore ? Math.round(project.qualityScore) : 85}/100
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                project.qualityScore != null
+                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                                    : 'bg-gray-700/60 text-gray-300 border-gray-500/40'
+                            }`}>
+                                Quality Score: {project.qualityScore != null ? `${Math.round(project.qualityScore)}/100` : 'Not evaluated'}
                             </span>
                             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-white/90">
                                 {project.domainName || 'General Engineering'}
@@ -120,8 +124,12 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                 <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">
                                     Suitability: {Math.round(project.suitabilityScore || project.matchScore)}%
                                 </span>
-                                <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                    Feasibility: {Math.round(project.feasibilityScore || 85)}%
+                                <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border ${
+                                    project.feasibilityScore != null
+                                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                        : 'bg-gray-100 text-gray-600 border-gray-200'
+                                }`}>
+                                    Feasibility: {project.feasibilityScore != null ? `${Math.round(project.feasibilityScore)}%` : 'Not evaluated'}
                                 </span>
                                 <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-900 text-white shadow-sm">
                                     Overall: {Math.round(project.matchScore)}% Match
@@ -1004,12 +1012,18 @@ const ProjectRecommendations = () => {
                                         <span>Suitability:</span>
                                         <span className="font-extrabold">{Math.round(item.suitabilityScore || item.matchScore)}%</span>
                                     </div>
-                                    <div className="flex items-center justify-between text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-1 rounded-lg">
+                                    <div className={`flex items-center justify-between text-[11px] font-semibold border px-2 py-1 rounded-lg ${
+                                        item.feasibilityScore != null
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                            : 'bg-gray-100 text-gray-600 border-gray-200'
+                                    }`}>
                                         <span>Feasibility:</span>
-                                        <span className="font-extrabold">{Math.round(item.feasibilityScore || 85)}%</span>
+                                        <span className="font-extrabold">
+                                            {item.feasibilityScore != null ? `${Math.round(item.feasibilityScore)}%` : 'Not evaluated'}
+                                        </span>
                                     </div>
                                     <span className="inline-block w-full text-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-gray-100 text-gray-600">
-                                        Quality: {item.qualityScore ? Math.round(item.qualityScore) : 85}/100
+                                        Quality: {item.qualityScore != null ? `${Math.round(item.qualityScore)}/100` : 'Not evaluated'}
                                     </span>
                                 </div>
                             </div>
