@@ -18,6 +18,7 @@ export default function TraceabilityMatrix() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [projectsNotice, setProjectsNotice] = useState('');
 
   const [reqForm, setReqForm] = useState({ title: '', requirementText: '', priority: 'HIGH', complexityLevel: 'MEDIUM' });
   const [desForm, setDesForm] = useState({ title: '', componentType: 'ARCHITECTURE', referencePath: '' });
@@ -29,8 +30,17 @@ export default function TraceabilityMatrix() {
     try {
       const res = await recommendationService.getRecommendations();
       const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      setProjects(list.filter(r => r.projectId || r.id));
-    } catch (_) {}
+      const filtered = list.filter(r => r.projectId || r.id);
+      setProjects(filtered);
+      setProjectsNotice(filtered.length === 0 ? 'No projects available for this account.' : '');
+    } catch (e) {
+      if (e.response?.status === 400 || e.response?.status === 404) {
+        setProjects([]);
+        setProjectsNotice('No projects available for this account.');
+      } else {
+        setError('Failed to load projects: ' + (e.response?.data?.message || e.message));
+      }
+    }
   }, []);
 
   useEffect(() => { loadProjects(); }, [loadProjects]);
@@ -109,6 +119,9 @@ export default function TraceabilityMatrix() {
             return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
           })}
         </select>
+        {projectsNotice && (
+          <p className="text-xs text-amber-700 mt-2">{projectsNotice}</p>
+        )}
       </div>
 
       {loading && <p className="text-sm text-gray-400">Loading traceability data...</p>}

@@ -31,13 +31,23 @@ export default function ProjectReadinessReport() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [projectsNotice, setProjectsNotice] = useState('');
 
   const loadProjects = useCallback(async () => {
     try {
       const res = await recommendationService.getRecommendations();
       const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      setProjects(list.filter(r => r.projectId || r.id));
-    } catch (_) {}
+      const filtered = list.filter(r => r.projectId || r.id);
+      setProjects(filtered);
+      setProjectsNotice(filtered.length === 0 ? 'No projects available for this account.' : '');
+    } catch (e) {
+      if (e.response?.status === 400 || e.response?.status === 404) {
+        setProjects([]);
+        setProjectsNotice('No projects available for this account.');
+      } else {
+        setError('Failed to load projects: ' + (e.response?.data?.message || e.message));
+      }
+    }
   }, []);
 
   const loadConfig = useCallback(async () => {
@@ -171,6 +181,9 @@ export default function ProjectReadinessReport() {
               return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
             })}
           </select>
+          {projectsNotice && (
+            <p className="text-xs text-amber-700 mt-2">{projectsNotice}</p>
+          )}
         </div>
         {selectedProjectId && (
           <button onClick={handleGenerate} disabled={generating}

@@ -39,10 +39,6 @@ const Navbar = () => {
         { to: '/admin/ml-dataset', label: '📊 ML Dataset', icon: '📊' },
         { to: '/admin/ml-model', label: '🤖 ML Models', icon: '🤖' },
         { to: '/admin/platform', label: '🖥️ Platform', icon: '🖥️' },
-        { to: '/changes', label: '🔄 Changes', icon: '🔄' },
-        { to: '/traceability', label: '🔗 Traceability', icon: '🔗' },
-        { to: '/quality', label: '🎯 Quality Config', icon: '🎯' },
-        { to: '/readiness', label: '📜 Readiness', icon: '📜' },
         { to: '/dashboard', label: 'Dashboard', icon: '⊞' },
     ];
 
