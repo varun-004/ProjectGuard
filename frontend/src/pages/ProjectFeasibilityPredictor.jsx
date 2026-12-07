@@ -379,7 +379,7 @@ const ProjectFeasibilityPredictor = () => {
                         <div className="space-y-6">
                             {/* Feasibility Result Banner */}
                             <div className={`p-6 rounded-2xl border ${
-                                profilePrediction.status === 'MODEL_TRAINING_PENDING'
+                                profilePrediction.status === 'MODEL_TRAINING_PENDING' || profilePrediction.status === 'INSUFFICIENT_PROFILE_DATA'
                                     ? 'bg-amber-50/80 border-amber-200'
                                     : profilePrediction.prediction === 'FEASIBLE'
                                         ? 'bg-emerald-50/80 border-emerald-200'
@@ -392,6 +392,10 @@ const ProjectFeasibilityPredictor = () => {
                                             {profilePrediction.status === 'MODEL_TRAINING_PENDING' ? (
                                                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">
                                                     Training Pending
+                                                </span>
+                                            ) : profilePrediction.status === 'INSUFFICIENT_PROFILE_DATA' ? (
+                                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">
+                                                    Incomplete Inputs
                                                 </span>
                                             ) : (
                                                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
@@ -434,19 +438,25 @@ const ProjectFeasibilityPredictor = () => {
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Skill Level</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.student_skill_level} / 4.0
+                                                {profilePrediction.featureSnapshot.student_skill_level != null
+                                                    ? `${profilePrediction.featureSnapshot.student_skill_level} / 4.0`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Skill Gap</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.skill_gap} pts
+                                                {profilePrediction.featureSnapshot.skill_gap != null
+                                                    ? `${profilePrediction.featureSnapshot.skill_gap} pts`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Tech Familiarity</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.technology_familiarity} / 4.0
+                                                {profilePrediction.featureSnapshot.technology_familiarity != null
+                                                    ? `${profilePrediction.featureSnapshot.technology_familiarity} / 4.0`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
@@ -460,37 +470,47 @@ const ProjectFeasibilityPredictor = () => {
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Team Size</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.team_size} member(s)
+                                                {profilePrediction.featureSnapshot.team_size != null
+                                                    ? `${profilePrediction.featureSnapshot.team_size} member(s)`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Requirements</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.number_of_requirements}
+                                                {profilePrediction.featureSnapshot.number_of_requirements != null
+                                                    ? profilePrediction.featureSnapshot.number_of_requirements
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Features</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.number_of_features}
+                                                {profilePrediction.featureSnapshot.number_of_features != null
+                                                    ? profilePrediction.featureSnapshot.number_of_features
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Estimated Effort</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.estimated_effort} hrs
+                                                {profilePrediction.featureSnapshot.estimated_effort != null
+                                                    ? `${profilePrediction.featureSnapshot.estimated_effort} hrs`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Experience</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.previous_experience} yrs
+                                                {profilePrediction.featureSnapshot.previous_experience != null
+                                                    ? `${profilePrediction.featureSnapshot.previous_experience} yrs`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Complexity</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.project_complexity}
+                                                {profilePrediction.featureSnapshot.project_complexity || 'Not recorded'}
                                             </div>
                                         </div>
                                     </div>

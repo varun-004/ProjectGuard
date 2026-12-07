@@ -5,6 +5,7 @@ import com.projectguard.dto.mlmodel.*;
 import com.projectguard.entity.Project;
 import com.projectguard.entity.StudentProfile;
 import com.projectguard.entity.User;
+import com.projectguard.entity.enums.ProjectComplexity;
 import com.projectguard.exception.BadRequestException;
 import com.projectguard.exception.ResourceNotFoundException;
 import com.projectguard.repository.ProjectRepository;
@@ -164,40 +165,45 @@ public class MlModelService {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found: " + projectId));
 
-        // 1. Extract 10 genuine features from authenticated profile & project
+        // 1. Extract 10 genuine features from authenticated profile & project without inventing defaults
         Double skillLevel = mlDatasetService.calculateStudentSkillLevel(profile);
-        if (skillLevel == null) skillLevel = 2.0;
-
         Double skillGap = mlDatasetService.calculateSkillGap(profile, project);
-        if (skillGap == null) skillGap = 5.0;
 
-        String complexityStr = project.getComplexityLevel() != null ? project.getComplexityLevel().toUpperCase() : "MEDIUM";
-        if (!"EASY".equals(complexityStr) && !"MEDIUM".equals(complexityStr) && !"HARD".equals(complexityStr)) {
-            complexityStr = "MEDIUM";
-        }
+        ProjectComplexity complexity = ProjectComplexity.fromStringOrNull(project.getComplexityLevel());
+        String complexityStr = complexity != null ? complexity.name() : null;
 
         Integer teamSize = profile.getTeamSize() != null && profile.getTeamSize() > 0
                 ? profile.getTeamSize()
-                : (project.getMinTeamSize() != null && project.getMinTeamSize() > 0 ? project.getMinTeamSize() : 1);
+                : null;
 
         Double hours = mlDatasetService.findCommittedHoursPerWeek(profile.getId(), project.getId());
-
         Double techFam = mlDatasetService.calculateTechnologyFamiliarity(profile, project);
-        if (techFam == null) techFam = 2.5;
 
         Integer reqs = mlDatasetService.calculateNumberOfRequirements(project);
-        if (reqs == null || reqs <= 0) reqs = 4;
+        if (reqs != null && reqs < 0) reqs = null;
 
         Integer feats = mlDatasetService.calculateNumberOfFeatures(project);
-        if (feats == null || feats <= 0) feats = 3;
+        if (feats != null && feats < 0) feats = null;
 
         Double prevExp = mlDatasetService.extractPreviousExperience(profile);
-        if (prevExp == null || prevExp < 0) prevExp = 0.0;
+        if (prevExp != null && prevExp < 0.0) prevExp = null;
 
         Double effort = mlDatasetService.calculateEstimatedEffort(project, hours);
-        if (effort == null || effort <= 0) effort = 120.0;
+        if (effort != null && effort < 1.0) effort = null;
 
-        // Build feature snapshot map
+        List<String> missingFeatures = new ArrayList<>();
+        if (skillLevel == null) missingFeatures.add("student_skill_level");
+        if (skillGap == null) missingFeatures.add("skill_gap");
+        if (complexityStr == null) missingFeatures.add("project_complexity");
+        if (teamSize == null) missingFeatures.add("team_size");
+        if (hours == null || hours < 1.0 || hours > 80.0) missingFeatures.add("available_hours_per_week");
+        if (techFam == null) missingFeatures.add("technology_familiarity");
+        if (reqs == null) missingFeatures.add("number_of_requirements");
+        if (feats == null) missingFeatures.add("number_of_features");
+        if (prevExp == null) missingFeatures.add("previous_experience");
+        if (effort == null) missingFeatures.add("estimated_effort");
+
+        // Build honest feature snapshot map (missing values stay null)
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("student_skill_level", skillLevel);
         snapshot.put("skill_gap", skillGap);
@@ -221,34 +227,50 @@ public class MlModelService {
         }
         dto.setProfileBased(true);
         dto.setFeatureSnapshot(snapshot);
+        dto.setMissingFeatures(missingFeatures);
         dto.setPredictedAt(LocalDateTime.now());
 
-        // Derive explainability factors and actionable recommendations
+        // Derive explainability factors and actionable recommendations strictly from observed inputs
         List<String> positive = new ArrayList<>();
         List<String> risks = new ArrayList<>();
         List<String> recs = new ArrayList<>();
 
-        if (skillGap <= 5.0) {
-            positive.add("Low technical skill gap (" + skillGap + " pts) — student has strong foundational coverage for this project's requirements.");
-        } else if (skillGap > 12.0) {
-            risks.add("High technical skill gap (" + skillGap + " pts) — substantial new technologies must be acquired.");
-            recs.add("Allocate 2-3 weeks for hands-on prototyping in the project's core technologies prior to architecture finalization.");
-        }
-
-        if (techFam >= 3.0) {
-            positive.add("High technology familiarity (" + techFam + " / 4.0) — reduced onboarding friction for project stack.");
-        } else if (techFam < 2.0) {
-            risks.add("Low technology familiarity (" + techFam + " / 4.0) — student has limited prior exposure to the required tech stack.");
-            recs.add("Complete introductory modules or starter templates for unfamiliar libraries before beginning development.");
-        }
-
-        if (teamSize > 1) {
-            positive.add("Multi-person team (" + teamSize + " members) allows task distribution across frontend, backend, and documentation.");
-        } else {
-            risks.add("Solo project execution — no peer review or task sharing available.");
-            if ("HARD".equals(complexityStr)) {
-                recs.add("Consider collaborating with a peer or scoping requirements strictly to core essentials for a solo developer.");
+        if (skillGap != null) {
+            if (skillGap <= 5.0) {
+                positive.add("Low technical skill gap (" + skillGap + " pts) — student has strong foundational coverage for this project's requirements.");
+            } else if (skillGap > 12.0) {
+                risks.add("High technical skill gap (" + skillGap + " pts) — substantial new technologies must be acquired.");
+                recs.add("Allocate 2-3 weeks for hands-on prototyping in the project's core technologies prior to architecture finalization.");
             }
+        } else {
+            risks.add("Technical skill gap could not be computed (missing required skills or skill assessments).");
+            recs.add("Complete your skill assessments so skill gap can be measured accurately.");
+        }
+
+        if (techFam != null) {
+            if (techFam >= 3.0) {
+                positive.add("High technology familiarity (" + techFam + " / 4.0) — reduced onboarding friction for project stack.");
+            } else if (techFam < 2.0) {
+                risks.add("Low technology familiarity (" + techFam + " / 4.0) — student has limited prior exposure to the required tech stack.");
+                recs.add("Complete introductory modules or starter templates for unfamiliar libraries before beginning development.");
+            }
+        } else {
+            risks.add("Technology familiarity is not yet measured for this project's stack.");
+            recs.add("Complete technology-related skill assessments or configure project technologies.");
+        }
+
+        if (teamSize != null) {
+            if (teamSize > 1) {
+                positive.add("Multi-person team (" + teamSize + " members) allows task distribution across frontend, backend, and documentation.");
+            } else {
+                risks.add("Solo project execution — no peer review or task sharing available.");
+                if ("HARD".equals(complexityStr)) {
+                    recs.add("Consider collaborating with a peer or scoping requirements strictly to core essentials for a solo developer.");
+                }
+            }
+        } else {
+            risks.add("Team size is not recorded on your student profile.");
+            recs.add("Specify your planned team size in Student Profile.");
         }
 
         if (hours != null) {
@@ -267,6 +289,16 @@ public class MlModelService {
             risks.add("Advanced project complexity level with multi-module integration requirements.");
         } else if ("EASY".equals(complexityStr)) {
             positive.add("Approachable project complexity well-suited for early-stage implementation.");
+        } else if (complexityStr == null) {
+            risks.add("Project complexity level is missing or unrecognized.");
+        }
+
+        if (skillLevel == null) {
+            risks.add("Overall assessed student skill level is unavailable until skill assessments are completed.");
+        }
+        if (prevExp == null) {
+            risks.add("Prior technical experience in profile skills is not recorded.");
+            recs.add("Record years of experience for your profile skills.");
         }
 
         if (recs.isEmpty()) {
@@ -278,7 +310,30 @@ public class MlModelService {
         dto.setRecommendations(recs);
         dto.setDisclaimer("This feasibility prediction evaluates match between student baseline competencies and project complexity. It is an advisory assessment, not a guarantee of outcome.");
 
-        // 2. Query ML model service
+        if (!missingFeatures.isEmpty()) {
+            Map<String, Object> statusMap = mlServiceClient.getModelStatus();
+            boolean modelAvailable = statusMap != null && Boolean.TRUE.equals(statusMap.get("model_available"));
+            if (modelAvailable) {
+                dto.setStatus("INSUFFICIENT_PROFILE_DATA");
+                dto.setPrediction(null);
+                dto.setProbability(null);
+                dto.setModelVersion((String) statusMap.get("active_version"));
+                dto.setAlgorithm((String) statusMap.get("algorithm"));
+                dto.setMessage("Cannot run ML prediction because required inputs are missing: "
+                        + String.join(", ", missingFeatures) + ".");
+            } else {
+                dto.setStatus("MODEL_TRAINING_PENDING");
+                dto.setPrediction(null);
+                dto.setProbability(null);
+                dto.setModelVersion(null);
+                dto.setAlgorithm(null);
+                dto.setMessage("Model training is pending authentic verified dataset collection (Minimum 50 records required). Missing inputs: "
+                        + String.join(", ", missingFeatures) + ".");
+            }
+            return dto;
+        }
+
+        // 2. Query ML model service (only when all 10 required features are authentically populated)
         MlPredictionRequestDto reqDto = new MlPredictionRequestDto();
         reqDto.setStudentSkillLevel(skillLevel);
         reqDto.setSkillGap(skillGap);

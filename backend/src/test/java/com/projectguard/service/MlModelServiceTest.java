@@ -163,17 +163,76 @@ class MlModelServiceTest {
         when(mlDatasetService.calculateEstimatedEffort(project, 25.0)).thenReturn(300.0);
         when(mlServiceClient.predict(any(MlPredictionRequestDto.class))).thenReturn(Map.of("status", "NO_MODEL"));
 
-        // Case 1: Committed weekly hours registered in dataset -> uses 25.0, not 10
+        // Case 1: Complete inputs with committed weekly hours -> uses 25.0, not 10
         when(mlDatasetService.findCommittedHoursPerWeek(2L, 3L)).thenReturn(25.0);
         ProfileFeasibilityPredictionResponseDto withHours =
                 mlModelService.predictProjectFeasibilityForStudent("student@test.com", 3L);
         assertEquals(25.0, withHours.getFeatureSnapshot().get("available_hours_per_week"));
+        assertTrue(withHours.getMissingFeatures().isEmpty());
 
-        // Case 2: No committed weekly hours registered -> stays null, never copies availableTimeWeeks=10
+        // Case 2: Missing committed weekly hours -> stays null, never copies availableTimeWeeks=10 or 15.0; never calls predict
         when(mlDatasetService.findCommittedHoursPerWeek(2L, 3L)).thenReturn(null);
+        when(mlServiceClient.getModelStatus()).thenReturn(Map.of("model_available", false));
         ProfileFeasibilityPredictionResponseDto withoutHours =
                 mlModelService.predictProjectFeasibilityForStudent("student@test.com", 3L);
         assertNull(withoutHours.getFeatureSnapshot().get("available_hours_per_week"));
+        assertEquals("MODEL_TRAINING_PENDING", withoutHours.getStatus());
+        assertTrue(withoutHours.getMissingFeatures().contains("available_hours_per_week"));
+        verify(mlServiceClient, times(1)).predict(any(MlPredictionRequestDto.class));
+    }
+
+    @Test
+    void testPredictProjectFeasibilityForStudent_RemovesSilentDefaultsAndReturnsInsufficientDataWhenModelActive() {
+        User user = new User();
+        user.setId(11L);
+        user.setEmail("sparse@test.com");
+        user.setName("Sparse Student");
+
+        StudentProfile profile = new StudentProfile();
+        profile.setId(22L);
+        profile.setUser(user);
+        profile.setTeamSize(null); // Missing!
+
+        Project project = new Project();
+        project.setId(33L);
+        project.setTitle("Unconfigured Project");
+        project.setComplexityLevel(null); // Missing!
+
+        when(userRepository.findByEmail("sparse@test.com")).thenReturn(Optional.of(user));
+        when(studentProfileRepository.findByUserId(11L)).thenReturn(Optional.of(profile));
+        when(projectRepository.findById(33L)).thenReturn(Optional.of(project));
+        when(mlDatasetService.calculateStudentSkillLevel(profile)).thenReturn(null);
+        when(mlDatasetService.calculateSkillGap(profile, project)).thenReturn(null);
+        when(mlDatasetService.findCommittedHoursPerWeek(22L, 33L)).thenReturn(null);
+        when(mlDatasetService.calculateTechnologyFamiliarity(profile, project)).thenReturn(null);
+        when(mlDatasetService.calculateNumberOfRequirements(project)).thenReturn(null);
+        when(mlDatasetService.calculateNumberOfFeatures(project)).thenReturn(null);
+        when(mlDatasetService.extractPreviousExperience(profile)).thenReturn(null);
+        when(mlDatasetService.calculateEstimatedEffort(project, null)).thenReturn(null);
+        when(mlServiceClient.getModelStatus()).thenReturn(Map.of(
+                "model_available", true,
+                "active_version", "v1",
+                "algorithm", "RandomForest"
+        ));
+
+        ProfileFeasibilityPredictionResponseDto dto =
+                mlModelService.predictProjectFeasibilityForStudent("sparse@test.com", 33L);
+
+        assertEquals("INSUFFICIENT_PROFILE_DATA", dto.getStatus());
+        assertNull(dto.getPrediction());
+        assertNull(dto.getProbability());
+        assertNull(dto.getFeatureSnapshot().get("student_skill_level"));
+        assertNull(dto.getFeatureSnapshot().get("skill_gap"));
+        assertNull(dto.getFeatureSnapshot().get("project_complexity"));
+        assertNull(dto.getFeatureSnapshot().get("team_size"));
+        assertNull(dto.getFeatureSnapshot().get("available_hours_per_week"));
+        assertNull(dto.getFeatureSnapshot().get("technology_familiarity"));
+        assertNull(dto.getFeatureSnapshot().get("number_of_requirements"));
+        assertNull(dto.getFeatureSnapshot().get("number_of_features"));
+        assertNull(dto.getFeatureSnapshot().get("previous_experience"));
+        assertNull(dto.getFeatureSnapshot().get("estimated_effort"));
+        assertEquals(10, dto.getMissingFeatures().size());
+        verify(mlServiceClient, never()).predict(any());
     }
 }
 

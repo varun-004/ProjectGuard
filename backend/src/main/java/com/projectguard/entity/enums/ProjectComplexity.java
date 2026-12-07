@@ -16,5 +16,18 @@ public enum ProjectComplexity {
             default -> MEDIUM;
         };
     }
+
+    public static ProjectComplexity fromStringOrNull(String val) {
+        if (val == null || val.isBlank()) {
+            return null;
+        }
+        String upper = val.trim().toUpperCase();
+        return switch (upper) {
+            case "EASY", "BEGINNER", "LOW" -> EASY;
+            case "MEDIUM", "INTERMEDIATE", "MODERATE" -> MEDIUM;
+            case "HARD", "ADVANCED", "HIGH" -> HARD;
+            default -> null;
+        };
+    }
 }
 

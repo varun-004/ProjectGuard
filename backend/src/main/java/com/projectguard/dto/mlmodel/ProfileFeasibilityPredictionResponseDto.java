@@ -28,6 +28,7 @@ public class ProfileFeasibilityPredictionResponseDto {
     private List<String> positiveFactors;
     private List<String> riskFactors;
     private List<String> recommendations;
+    private List<String> missingFeatures;
     private String disclaimer;
     private String message;
 
@@ -83,6 +84,9 @@ public class ProfileFeasibilityPredictionResponseDto {
 
     public List<String> getRecommendations() { return recommendations; }
     public void setRecommendations(List<String> recommendations) { this.recommendations = recommendations; }
+
+    public List<String> getMissingFeatures() { return missingFeatures; }
+    public void setMissingFeatures(List<String> missingFeatures) { this.missingFeatures = missingFeatures; }
 
     public String getDisclaimer() { return disclaimer; }
     public void setDisclaimer(String disclaimer) { this.disclaimer = disclaimer; }
