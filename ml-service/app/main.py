@@ -379,12 +379,15 @@ def train_model(request: ModelTrainRequest = ModelTrainRequest()):
     3. If ready, trains Random Forest & Gradient Boosting, evaluates both,
        selects the best model by F1-weighted score, saves to registry, and activates it.
     """
-    # Source records: from request or from local exported CSV
+    # Source records: when caller explicitly passes records (including []), never fall back to disk CSV
     df = None
-    if request.records and len(request.records) > 0:
-        raw_df = pd.DataFrame([r.model_dump() for r in request.records])
-        valid_df, _, _ = validate_dataframe(raw_df)
-        df = valid_df
+    if request.records is not None:
+        if len(request.records) > 0:
+            raw_df = pd.DataFrame([r.model_dump() for r in request.records])
+            valid_df, _, _ = validate_dataframe(raw_df)
+            df = valid_df
+        else:
+            df = pd.DataFrame()
     else:
         csv_path = os.path.join(manager.data_dir, "projectguard_ml_dataset.csv")
         if os.path.exists(csv_path):
@@ -396,9 +399,11 @@ def train_model(request: ModelTrainRequest = ModelTrainRequest()):
         readiness = check_dataset_readiness(pd.DataFrame())
         return {
             "status": "TRAINING_BLOCKED",
-            "message": "No dataset records available for training.",
+            "message": readiness.get("message", "No dataset records available for training."),
             "available_records": 0,
-            "required_records": 50,
+            "required_records": readiness.get("required_records", 50),
+            "records_needed": readiness.get("records_needed", 50),
+            "class_distribution": readiness.get("class_distribution", {}),
             "readiness": readiness,
             "metrics": None
         }

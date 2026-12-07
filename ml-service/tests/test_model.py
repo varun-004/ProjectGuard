@@ -226,11 +226,12 @@ def test_fastapi_endpoints(sample_synthetic_60_df, tmp_path, monkeypatch):
     data = res.json()
     assert "model_available" in data
 
-    # Train with empty records -> blocked
+    # Train with empty records -> blocked (and must NOT read disk CSV)
     res = client.post("/model/train", json={"records": []})
     assert res.status_code == 200
     blocked_data = res.json()
     assert blocked_data["status"] == "TRAINING_BLOCKED"
+    assert blocked_data["available_records"] == 0
     assert blocked_data["required_records"] == 50
 
     # Train with 60 records -> complete
@@ -295,5 +296,30 @@ def test_fastapi_train_accepts_camel_case_java_dto_records(sample_synthetic_60_d
     body = res.json()
     assert body["status"] == "TRAINING_COMPLETE"
     assert body["train_size"] + body["test_size"] == 60
+
+
+def test_empty_records_list_never_falls_back_to_csv(sample_synthetic_60_df, tmp_path, monkeypatch):
+    """Explicitly passing records=[] (empty DB dataset) must never train from stale disk CSV."""
+    from app.dataset_manager import DatasetManager
+    import app.main as main_mod
+
+    temp_data_dir = str(tmp_path / "data")
+    temp_mgr = DatasetManager(data_dir=temp_data_dir)
+    temp_mgr.export_dataset_csv(sample_synthetic_60_df, "projectguard_ml_dataset.csv")
+
+    test_reg = ModelRegistry(models_dir=str(tmp_path / "models"))
+    test_pred = ModelPredictor(registry=test_reg)
+    monkeypatch.setattr(main_mod, "manager", temp_mgr)
+    monkeypatch.setattr(main_mod, "registry", test_reg)
+    monkeypatch.setattr(main_mod, "predictor", test_pred)
+
+    client = TestClient(app)
+    res = client.post("/model/train", json={"records": []})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "TRAINING_BLOCKED"
+    assert body["available_records"] == 0
+    assert test_reg.get_active_version() is None
+
 
 
