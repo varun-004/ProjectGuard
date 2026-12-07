@@ -99,7 +99,7 @@ public class EffortEstimationService {
 
         double weeklyHours = (request != null && request.getWeeklyHoursOverride() != null && request.getWeeklyHoursOverride() > 0)
                 ? request.getWeeklyHoursOverride()
-                : (profile.getAvailableTimeWeeks() != null ? 20.0 : 20.0);
+                : 20.0;
 
         double teamCapacityFactor = Math.pow(teamSize, 0.85); // Brooks' Law collaboration overhead
         double effectiveWeeklyHours = Math.max(10.0, teamCapacityFactor * weeklyHours * 0.75); // 75% focus efficiency

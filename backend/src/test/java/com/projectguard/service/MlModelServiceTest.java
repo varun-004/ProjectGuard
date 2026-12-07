@@ -5,6 +5,14 @@ import com.projectguard.dto.mlmodel.MlModelStatusDto;
 import com.projectguard.dto.mlmodel.MlPredictionRequestDto;
 import com.projectguard.dto.mlmodel.MlPredictionResponseDto;
 import com.projectguard.dto.mlmodel.MlTrainingStatusDto;
+import com.projectguard.dto.mlmodel.ProfileFeasibilityPredictionResponseDto;
+import com.projectguard.entity.EngineeringBranch;
+import com.projectguard.entity.Project;
+import com.projectguard.entity.StudentProfile;
+import com.projectguard.entity.User;
+import com.projectguard.repository.ProjectRepository;
+import com.projectguard.repository.StudentProfileRepository;
+import com.projectguard.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -28,6 +37,15 @@ class MlModelServiceTest {
 
     @Mock
     private MlDatasetService mlDatasetService;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private StudentProfileRepository studentProfileRepository;
+
+    @Mock
+    private ProjectRepository projectRepository;
 
     @InjectMocks
     private MlModelService mlModelService;
@@ -108,6 +126,54 @@ class MlModelServiceTest {
         assertEquals(0.78, response.getProbability());
         assertEquals("v1", response.getModelVersion());
         assertEquals(List.of("Solo project"), response.getRiskFactors());
+    }
+
+    @Test
+    void testPredictProjectFeasibilityForStudent_NeverUsesAvailableTimeWeeksAsWeeklyHours() {
+        User user = new User();
+        user.setId(1L);
+        user.setEmail("student@test.com");
+        user.setName("Student Test");
+
+        EngineeringBranch branch = new EngineeringBranch();
+        branch.setName("CSE");
+
+        StudentProfile profile = new StudentProfile();
+        profile.setId(2L);
+        profile.setUser(user);
+        profile.setBranch(branch);
+        profile.setAvailableTimeWeeks(10); // Weeks duration, NOT weekly hours
+        profile.setTeamSize(2);
+
+        Project project = new Project();
+        project.setId(3L);
+        project.setTitle("Test Project");
+        project.setComplexityLevel("MEDIUM");
+        project.setEstimatedWeeks(12);
+
+        when(userRepository.findByEmail("student@test.com")).thenReturn(Optional.of(user));
+        when(studentProfileRepository.findByUserId(1L)).thenReturn(Optional.of(profile));
+        when(projectRepository.findById(3L)).thenReturn(Optional.of(project));
+        when(mlDatasetService.calculateStudentSkillLevel(profile)).thenReturn(3.0);
+        when(mlDatasetService.calculateSkillGap(profile, project)).thenReturn(4.0);
+        when(mlDatasetService.calculateTechnologyFamiliarity(profile, project)).thenReturn(3.2);
+        when(mlDatasetService.calculateNumberOfRequirements(project)).thenReturn(5);
+        when(mlDatasetService.calculateNumberOfFeatures(project)).thenReturn(4);
+        when(mlDatasetService.extractPreviousExperience(profile)).thenReturn(1.0);
+        when(mlDatasetService.calculateEstimatedEffort(project, 25.0)).thenReturn(300.0);
+        when(mlServiceClient.predict(any(MlPredictionRequestDto.class))).thenReturn(Map.of("status", "NO_MODEL"));
+
+        // Case 1: Committed weekly hours registered in dataset -> uses 25.0, not 10
+        when(mlDatasetService.findCommittedHoursPerWeek(2L, 3L)).thenReturn(25.0);
+        ProfileFeasibilityPredictionResponseDto withHours =
+                mlModelService.predictProjectFeasibilityForStudent("student@test.com", 3L);
+        assertEquals(25.0, withHours.getFeatureSnapshot().get("available_hours_per_week"));
+
+        // Case 2: No committed weekly hours registered -> stays null, never copies availableTimeWeeks=10
+        when(mlDatasetService.findCommittedHoursPerWeek(2L, 3L)).thenReturn(null);
+        ProfileFeasibilityPredictionResponseDto withoutHours =
+                mlModelService.predictProjectFeasibilityForStudent("student@test.com", 3L);
+        assertNull(withoutHours.getFeatureSnapshot().get("available_hours_per_week"));
     }
 }
 

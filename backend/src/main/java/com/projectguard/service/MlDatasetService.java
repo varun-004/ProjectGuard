@@ -295,7 +295,7 @@ public class MlDatasetService {
         MlDataset record = existingOpt.orElseGet(() -> recordDatasetSnapshot(
                 profile,
                 project,
-                profile.getAvailableTimeWeeks() != null ? profile.getAvailableTimeWeeks().doubleValue() : 15.0,
+                null,
                 profile.getTeamSize(),
                 null,
                 null,
@@ -1239,6 +1239,21 @@ public class MlDatasetService {
      * Derived from project estimated weeks and observed available hours per week.
      * Does NOT assume 12 weeks or 15 hours/week if unobserved.
      */
+    /**
+     * Returns the student's committed weekly hours for the given project if registered,
+     * never substituting profile.availableTimeWeeks (timeline duration in weeks).
+     */
+    @Transactional(readOnly = true)
+    public Double findCommittedHoursPerWeek(Long studentProfileId, Long projectId) {
+        if (studentProfileId == null || projectId == null) {
+            return null;
+        }
+        return mlDatasetRepository.findByStudentProfileIdAndProjectId(studentProfileId, projectId)
+                .map(MlDataset::getAvailableHoursPerWeek)
+                .filter(h -> h != null && h > 0.0)
+                .orElse(null);
+    }
+
     public Double calculateEstimatedEffort(Project project, Double availableHoursPerWeek) {
         if (project == null || availableHoursPerWeek == null || availableHoursPerWeek <= 0.0) {
             return null;

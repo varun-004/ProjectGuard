@@ -90,9 +90,10 @@ public class ProjectRiskAnalysisService {
         Integer numReqs = mlDatasetService.calculateNumberOfRequirements(project);
         Integer numFeatures = mlDatasetService.calculateNumberOfFeatures(project);
 
-        double hoursPerWeek = (profile.getAvailableTimeWeeks() != null && profile.getAvailableTimeWeeks() > 0)
-                ? (double) profile.getAvailableTimeWeeks()
-                : 15.0; // Committed hours per week
+        Double committedHours = profile != null
+                ? mlDatasetService.findCommittedHoursPerWeek(profile.getId(), projectId)
+                : null;
+        double hoursPerWeek = committedHours != null ? committedHours : 0.0; // Committed hours/week only (never profile duration weeks)
         int teamSize = (profile.getTeamSize() != null && profile.getTeamSize() > 0)
                 ? profile.getTeamSize()
                 : (project.getMinTeamSize() != null ? project.getMinTeamSize() : 1);

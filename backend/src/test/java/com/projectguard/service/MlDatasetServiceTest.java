@@ -40,6 +40,9 @@ class MlDatasetServiceTest {
     @Mock
     private AssessmentResultRepository assessmentResultRepository;
 
+    @Mock
+    private TaskEffortLogRepository effortLogRepository;
+
     @InjectMocks
     private MlDatasetService mlDatasetService;
 
@@ -518,6 +521,32 @@ class MlDatasetServiceTest {
         assertNull(snapshot.getNumberOfFeatures(), "Must not assume 3 features");
         assertNull(snapshot.getEstimatedEffort(), "Must not assume 12 weeks or effort");
         assertEquals(MlValidationStatus.INCOMPLETE, snapshot.getValidationStatus(), "Incomplete record must be flagged INCOMPLETE");
+    }
+
+    @Test
+    void testSubmitProjectOutcome_WithoutPriorSnapshot_NeverCopiesAvailableTimeWeeksAsWeeklyHours() {
+        studentProfile.setAvailableTimeWeeks(10); // Weeks duration, NOT weekly hours
+        studentProfile.setTeamSize(2);
+
+        when(userRepository.findByEmail("student@testguard.com")).thenReturn(Optional.of(studentUser));
+        when(studentProfileRepository.findByUserId(1L)).thenReturn(Optional.of(studentProfile));
+        when(projectRepository.findById(500L)).thenReturn(Optional.of(project));
+        when(mlDatasetRepository.findByStudentProfileIdAndProjectId(5L, 500L)).thenReturn(Optional.empty());
+        when(mlDatasetRepository.save(any(MlDataset.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ProjectOutcomeSubmissionRequest req = new ProjectOutcomeSubmissionRequest();
+        req.setProjectId(500L);
+        req.setFinalCompletionStatus("COMPLETED");
+        req.setRequirementsAchieved(1);
+        req.setFeaturesCompleted(0);
+        req.setEvidence("Completed integration testing and submitted full capstone deliverables.");
+
+        MlDatasetRecordDto result = mlDatasetService.submitProjectOutcome("student@testguard.com", req);
+
+        assertNull(result.getAvailableHoursPerWeek(),
+                "Weekly hours must remain null rather than copying availableTimeWeeks (10) or inventing 15.0");
+        assertNull(result.getEstimatedEffort(),
+                "Estimated effort must remain null when weekly hours are absent");
     }
 }
 

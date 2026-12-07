@@ -178,9 +178,7 @@ public class MlModelService {
                 ? profile.getTeamSize()
                 : (project.getMinTeamSize() != null && project.getMinTeamSize() > 0 ? project.getMinTeamSize() : 1);
 
-        Double hours = profile.getAvailableTimeWeeks() != null && profile.getAvailableTimeWeeks() > 0
-                ? profile.getAvailableTimeWeeks().doubleValue()
-                : 15.0;
+        Double hours = mlDatasetService.findCommittedHoursPerWeek(profile.getId(), project.getId());
 
         Double techFam = mlDatasetService.calculateTechnologyFamiliarity(profile, project);
         if (techFam == null) techFam = 2.5;
@@ -251,11 +249,16 @@ public class MlModelService {
             }
         }
 
-        if (hours >= 20.0) {
-            positive.add("High weekly availability (" + hours + " hrs/week) provides comfortable buffer for debugging and unforeseen delays.");
-        } else if (hours < 10.0) {
-            risks.add("Constrained weekly availability (" + hours + " hrs/week) increases risk of deadline compression.");
-            recs.add("Lock in structured weekly milestones to maintain consistent development velocity.");
+        if (hours != null) {
+            if (hours >= 20.0) {
+                positive.add("High weekly availability (" + hours + " hrs/week) provides comfortable buffer for debugging and unforeseen delays.");
+            } else if (hours < 10.0) {
+                risks.add("Constrained weekly availability (" + hours + " hrs/week) increases risk of deadline compression.");
+                recs.add("Lock in structured weekly milestones to maintain consistent development velocity.");
+            }
+        } else {
+            risks.add("Committed weekly hours for this project have not been recorded yet (profile duration is in weeks, not hrs/week).");
+            recs.add("Select or register the project with your realistic weekly hours per week to track capacity.");
         }
 
         if ("HARD".equals(complexityStr)) {

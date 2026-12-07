@@ -77,7 +77,6 @@ const ProjectFeasibilityPredictor = () => {
                     const p = profileRes.data;
                     setFormData(prev => ({
                         ...prev,
-                        available_hours_per_week: p.availableTimeWeeks ? Number(p.availableTimeWeeks) : prev.available_hours_per_week,
                         team_size: p.teamSize || prev.team_size
                     }));
                 }
@@ -453,7 +452,9 @@ const ProjectFeasibilityPredictor = () => {
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Available Time</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.available_hours_per_week} hrs/wk
+                                                {profilePrediction.featureSnapshot.available_hours_per_week != null
+                                                    ? `${profilePrediction.featureSnapshot.available_hours_per_week} hrs/wk`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
