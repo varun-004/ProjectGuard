@@ -201,9 +201,18 @@ const ProjectRiskDashboard = () => {
         }
     };
 
-    const handleUpdateTaskStatus = async (taskId, newStatus) => {
+    const handleUpdateTaskStatus = async (task, newStatus) => {
         try {
-            await projectRiskService.updateTask(taskId, { status: newStatus });
+            await projectRiskService.updateTask(task.id, {
+                title: task.title,
+                description: task.description,
+                priority: task.priority,
+                estimatedHours: task.estimatedHours,
+                dueDate: task.dueDate,
+                status: newStatus,
+                isBlocked: task.isBlocked,
+                blockerReason: task.blockerReason,
+            });
             await loadProjectData(selectedProjectId);
         } catch (err) {
             alert(err.response?.data?.message || 'Failed to update task.');
@@ -217,6 +226,12 @@ const ProjectRiskDashboard = () => {
 
         try {
             await projectRiskService.updateTask(task.id, {
+                title: task.title,
+                description: task.description,
+                priority: task.priority,
+                estimatedHours: task.estimatedHours,
+                dueDate: task.dueDate,
+                status: task.status,
                 isBlocked: newBlocked,
                 blockerReason: reason
             });
@@ -778,7 +793,7 @@ const ProjectRiskDashboard = () => {
                                                                 <td className="py-2.5">
                                                                     <select
                                                                         value={t.status}
-                                                                        onChange={(e) => handleUpdateTaskStatus(t.id, e.target.value)}
+                                                                        onChange={(e) => handleUpdateTaskStatus(t, e.target.value)}
                                                                         className={`text-3xs font-bold px-2 py-1 rounded border ${statusBadge(t.status)}`}
                                                                     >
                                                                         <option value="NOT_STARTED">NOT_STARTED</option>
