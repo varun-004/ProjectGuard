@@ -330,3 +330,49 @@ def test_pipeline_run_integration(sample_valid_records):
         assert len(train_read) + len(test_read) == 12
 
 
+def test_fastapi_accepts_camel_case_java_dto_records(sample_valid_records, tmp_path, monkeypatch):
+    """Verify FastAPI dataset endpoints accept camelCase MlDatasetRecordDto JSON from Java."""
+    from fastapi.testclient import TestClient
+    import app.main as main_mod
+
+    temp_manager = DatasetManager(data_dir=str(tmp_path))
+    monkeypatch.setattr(main_mod, "manager", temp_manager)
+    client = TestClient(app=main_mod.app)
+
+    camel_records = []
+    for row in sample_valid_records.to_dict(orient="records"):
+        camel_records.append({
+            "studentProfileId": row["student_profile_id"],
+            "projectId": row["project_id"],
+            "studentSkillLevel": row["student_skill_level"],
+            "skillGap": row["skill_gap"],
+            "projectComplexity": row["project_complexity"],
+            "teamSize": row["team_size"],
+            "availableHoursPerWeek": row["available_hours_per_week"],
+            "technologyFamiliarity": row["technology_familiarity"],
+            "numberOfRequirements": row["number_of_requirements"],
+            "numberOfFeatures": row["number_of_features"],
+            "previousExperience": row["previous_experience"],
+            "estimatedEffort": row["estimated_effort"],
+            "actualOutcome": row["actual_outcome"],
+        })
+
+    val_res = client.post("/dataset/validate", json={"records": camel_records})
+    assert val_res.status_code == 200
+    val_body = val_res.json()
+    assert val_body["total_records"] == 12
+    assert val_body["valid_records"] == 12
+    assert val_body["invalid_records"] == 0
+
+    pipe_res = client.post(
+        "/dataset/pipeline/run",
+        json={"records": camel_records, "testSize": 0.25, "randomState": 42, "groupByStudent": True},
+    )
+    assert pipe_res.status_code == 200
+    pipe_body = pipe_res.json()
+    assert pipe_body["status"] == "SUCCESS"
+    assert pipe_body["training_ready"] is True
+    assert pipe_body["validation_summary"]["valid_records"] == 12
+
+
+

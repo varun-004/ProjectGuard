@@ -262,3 +262,38 @@ def test_fastapi_endpoints(sample_synthetic_60_df, tmp_path, monkeypatch):
     assert pdata["prediction"] in ["FEASIBLE", "NOT_FEASIBLE"]
     assert pdata["probability"] is not None
 
+
+def test_fastapi_train_accepts_camel_case_java_dto_records(sample_synthetic_60_df, tmp_path, monkeypatch):
+    """Verify /model/train parses camelCase MlDatasetRecordDto payloads without dropping fields to None."""
+    test_reg = ModelRegistry(models_dir=str(tmp_path / "models"))
+    test_pred = ModelPredictor(registry=test_reg)
+    import app.main as main_mod
+    monkeypatch.setattr(main_mod, "registry", test_reg)
+    monkeypatch.setattr(main_mod, "predictor", test_pred)
+
+    camel_records = []
+    for idx, row in enumerate(sample_synthetic_60_df.to_dict(orient="records")):
+        camel_records.append({
+            "studentProfileId": (idx % 12) + 1,
+            "projectId": 500 + idx,
+            "studentSkillLevel": row["student_skill_level"],
+            "skillGap": row["skill_gap"],
+            "projectComplexity": row["project_complexity"],
+            "teamSize": row["team_size"],
+            "availableHoursPerWeek": row["available_hours_per_week"],
+            "technologyFamiliarity": row["technology_familiarity"],
+            "numberOfRequirements": row["number_of_requirements"],
+            "numberOfFeatures": row["number_of_features"],
+            "previousExperience": row["previous_experience"],
+            "estimatedEffort": row["estimated_effort"],
+            "actualOutcome": row["actual_outcome"],
+        })
+
+    client = TestClient(app)
+    res = client.post("/model/train", json={"records": camel_records, "testSize": 0.20})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "TRAINING_COMPLETE"
+    assert body["train_size"] + body["test_size"] == 60
+
+

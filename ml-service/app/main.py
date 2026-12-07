@@ -33,26 +33,76 @@ predictor = ModelPredictor(registry=registry)
 
 
 class RecordInput(BaseModel):
-    student_skill_level: Optional[float] = None
-    skill_gap: Optional[float] = None
-    project_complexity: Optional[str] = None
-    team_size: Optional[int] = None
-    available_hours_per_week: Optional[float] = None
-    technology_familiarity: Optional[float] = None
-    number_of_requirements: Optional[int] = None
-    number_of_features: Optional[int] = None
-    previous_experience: Optional[float] = None
-    estimated_effort: Optional[float] = None
-    actual_outcome: Optional[str] = None
-    student_profile_id: Optional[int] = None
-    project_id: Optional[int] = None
+    student_skill_level: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("student_skill_level", "studentSkillLevel"),
+    )
+    skill_gap: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("skill_gap", "skillGap"),
+    )
+    project_complexity: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("project_complexity", "projectComplexity"),
+    )
+    team_size: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("team_size", "teamSize"),
+    )
+    available_hours_per_week: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("available_hours_per_week", "availableHoursPerWeek"),
+    )
+    technology_familiarity: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("technology_familiarity", "technologyFamiliarity"),
+    )
+    number_of_requirements: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("number_of_requirements", "numberOfRequirements"),
+    )
+    number_of_features: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("number_of_features", "numberOfFeatures"),
+    )
+    previous_experience: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("previous_experience", "previousExperience"),
+    )
+    estimated_effort: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("estimated_effort", "estimatedEffort"),
+    )
+    actual_outcome: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("actual_outcome", "actualOutcome"),
+    )
+    student_profile_id: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("student_profile_id", "studentProfileId"),
+    )
+    project_id: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("project_id", "projectId"),
+    )
 
 
 class DatasetBatchRequest(BaseModel):
     records: List[RecordInput]
-    test_size: float = Field(default=0.20, ge=0.05, le=0.50)
-    random_state: int = Field(default=42)
-    group_by_student: bool = Field(default=False)
+    test_size: float = Field(
+        default=0.20,
+        ge=0.05,
+        le=0.50,
+        validation_alias=AliasChoices("test_size", "testSize"),
+    )
+    random_state: int = Field(
+        default=42,
+        validation_alias=AliasChoices("random_state", "randomState"),
+    )
+    group_by_student: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("group_by_student", "groupByStudent"),
+    )
 
 
 @app.get("/health")
@@ -225,9 +275,20 @@ class PredictionRequest(BaseModel):
 
 class ModelTrainRequest(BaseModel):
     records: Optional[List[RecordInput]] = None
-    test_size: float = Field(default=0.20, ge=0.05, le=0.50)
-    rf_params: Optional[Dict[str, Any]] = None
-    gb_params: Optional[Dict[str, Any]] = None
+    test_size: float = Field(
+        default=0.20,
+        ge=0.05,
+        le=0.50,
+        validation_alias=AliasChoices("test_size", "testSize"),
+    )
+    rf_params: Optional[Dict[str, Any]] = Field(
+        default=None,
+        validation_alias=AliasChoices("rf_params", "rfParams"),
+    )
+    gb_params: Optional[Dict[str, Any]] = Field(
+        default=None,
+        validation_alias=AliasChoices("gb_params", "gbParams"),
+    )
 
 
 @app.get("/model/status")
