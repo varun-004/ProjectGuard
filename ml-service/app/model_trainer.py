@@ -10,11 +10,14 @@ Target: FEASIBLE (1) / NOT_FEASIBLE (0)
 Training gate: Minimum 50 authentic verified records with both classes present.
 This is a development threshold, not a statistical guarantee.
 """
+import hashlib
+import json
 from typing import Dict, Any, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
 from app.dataset_preprocessor import get_feature_matrix
+from app.dataset_validator import ALL_COLUMNS
 
 # ── Training gate constants ────────────────────────────────────────────────────
 MIN_TRAINING_RECORDS: int = 50
@@ -88,24 +91,147 @@ def check_dataset_readiness(df: pd.DataFrame) -> Dict[str, Any]:
 
 # ── Model training ─────────────────────────────────────────────────────────────
 
+def compute_dataset_fingerprint(df: pd.DataFrame) -> str:
+    """
+    Computes a deterministic, row-order-invariant SHA-256 fingerprint over
+    the canonical training features, outcome labels, and non-null identifier columns.
+    """
+    feature_and_target_cols = [c for c in ALL_COLUMNS if c in df.columns]
+    id_cols = [c for c in ["student_profile_id", "project_id"] if c in df.columns]
+    if not feature_and_target_cols:
+        feature_and_target_cols = sorted(df.columns.tolist())
+
+    canonical_rows: List[str] = []
+    for _, row in df[id_cols + feature_and_target_cols].iterrows():
+        item: Dict[str, Any] = {}
+        for col in id_cols:
+            val = row[col]
+            if pd.notna(val):
+                item[col] = int(val) if isinstance(val, (int, np.integer)) else str(val).strip().upper()
+        for col in feature_and_target_cols:
+            val = row[col]
+            if pd.isna(val):
+                item[col] = None
+            elif isinstance(val, (float, np.floating)):
+                item[col] = round(float(val), 4)
+            elif isinstance(val, (int, np.integer)):
+                item[col] = int(val)
+            else:
+                item[col] = str(val).strip().upper()
+        canonical_rows.append(json.dumps(item, sort_keys=True, separators=(",", ":")))
+
+    canonical_rows.sort()
+    payload = "\n".join(canonical_rows)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def check_model_quality_gate(
+    metrics: Dict[str, Any],
+    y_test: pd.Series,
+) -> Tuple[bool, List[str]]:
+    """
+    Enforces a minimum evaluation quality floor before allowing automatic activation:
+      - Non-zero recall on both outcome classes (prevents majority-class collapse)
+      - Macro F1 >= 0.55
+      - Accuracy strictly above the majority-class baseline on y_test
+    """
+    reasons: List[str] = []
+    if len(y_test) == 0:
+        return False, ["Empty test set."]
+
+    counts = pd.Series(y_test).value_counts()
+    majority_baseline = float(counts.max()) / float(len(y_test))
+    accuracy = float(metrics.get("accuracy", 0.0))
+    f1_macro = float(metrics.get("f1_macro", 0.0))
+    feasible_recall = float(metrics.get("feasible_recall", 0.0))
+    not_feasible_recall = float(metrics.get("not_feasible_recall", 0.0))
+
+    if len(counts) == 2 and (feasible_recall <= 0.0 or not_feasible_recall <= 0.0):
+        reasons.append(
+            f"Degenerate class recall (FEASIBLE={feasible_recall:.3f}, NOT_FEASIBLE={not_feasible_recall:.3f}); model collapsed toward one class."
+        )
+    if f1_macro < 0.55:
+        reasons.append(f"Macro F1 ({f1_macro:.3f}) is below minimum quality threshold (0.550).")
+    if majority_baseline < 1.0 and accuracy <= majority_baseline:
+        reasons.append(
+            f"Test accuracy ({accuracy:.3f}) failed to beat majority-class baseline ({majority_baseline:.3f})."
+        )
+
+    return len(reasons) == 0, reasons
+
+
+def _compute_train_cv_summary(
+    model_name: str,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    groups_train: Optional[pd.Series] = None,
+    params: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Computes cross-validation F1-macro and accuracy on X_train without touching X_test."""
+    from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold  # type: ignore
+    from sklearn.metrics import accuracy_score, f1_score  # type: ignore
+
+    counts = y_train.value_counts()
+    min_cls = int(counts.min()) if not counts.empty else 0
+    if len(counts) < 2 or min_cls < 2:
+        return {"cv_folds": 0, "cv_f1_macro_mean": None, "cv_accuracy_mean": None}
+
+    n_splits = min(5, min_cls)
+    splits = None
+    if groups_train is not None and groups_train.notna().any():
+        safe_groups = groups_train.astype(str)
+        n_groups = int(safe_groups.nunique())
+        g_splits = min(n_splits, n_groups)
+        if g_splits >= 2:
+            splitter = StratifiedGroupKFold(n_splits=g_splits, shuffle=True, random_state=RANDOM_STATE)
+            splits = [
+                (tr, va) for tr, va in splitter.split(X_train, y_train, safe_groups)
+                if len(np.unique(y_train.iloc[tr])) == 2 and len(np.unique(y_train.iloc[va])) == 2
+            ]
+    if not splits:
+        splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=RANDOM_STATE)
+        splits = list(splitter.split(X_train, y_train))
+
+    f1_scores: List[float] = []
+    acc_scores: List[float] = []
+    for tr_idx, va_idx in splits:
+        X_tr, y_tr = X_train.iloc[tr_idx], y_train.iloc[tr_idx]
+        X_va, y_va = X_train.iloc[va_idx], y_train.iloc[va_idx]
+        if model_name == "RandomForest":
+            est = train_random_forest(X_tr, y_tr, params)
+        else:
+            est = train_gradient_boosting(X_tr, y_tr, params)
+        preds = est.predict(X_va)
+        f1_scores.append(float(f1_score(y_va, preds, labels=[0, 1], average="macro", zero_division=0)))
+        acc_scores.append(float(accuracy_score(y_va, preds)))
+
+    if not f1_scores:
+        return {"cv_folds": 0, "cv_f1_macro_mean": None, "cv_accuracy_mean": None}
+
+    return {
+        "cv_folds": len(f1_scores),
+        "cv_f1_macro_mean": round(float(np.mean(f1_scores)), 4),
+        "cv_accuracy_mean": round(float(np.mean(acc_scores)), 4),
+    }
+
+
 def train_random_forest(
     X_train: pd.DataFrame,
     y_train: pd.Series,
     params: Optional[Dict[str, Any]] = None,
 ) -> Any:
     """
-    Trains a Random Forest Classifier.
-
-    Default hyperparameters chosen for a small dataset with class imbalance.
+    Trains a regularized Random Forest Classifier suitable for small sample sizes.
     class_weight='balanced' compensates for unequal class frequencies.
     """
     from sklearn.ensemble import RandomForestClassifier  # type: ignore
 
     defaults: Dict[str, Any] = {
         "n_estimators": 100,
-        "max_depth": None,
-        "min_samples_split": 2,
-        "min_samples_leaf": 1,
+        "max_depth": 5,
+        "min_samples_split": 5,
+        "min_samples_leaf": 3,
+        "max_features": "sqrt",
         "class_weight": "balanced",
         "random_state": RANDOM_STATE,
         "n_jobs": 1,
@@ -124,18 +250,19 @@ def train_gradient_boosting(
     params: Optional[Dict[str, Any]] = None,
 ) -> Any:
     """
-    Trains a Gradient Boosting Classifier.
+    Trains a regularized Gradient Boosting Classifier.
 
-    Uses subsample < 1 for stochastic boosting and balanced sample weights
-    so minority-class outcomes are not neglected under class imbalance.
+    Uses shallow trees, conservative shrinkage, subsample < 1, and balanced sample weights
+    to limit small-sample overfitting and minority-class neglect.
     """
     from sklearn.ensemble import GradientBoostingClassifier  # type: ignore
     from sklearn.utils.class_weight import compute_sample_weight  # type: ignore
 
     defaults: Dict[str, Any] = {
-        "n_estimators": 100,
-        "learning_rate": 0.1,
-        "max_depth": 3,
+        "n_estimators": 60,
+        "learning_rate": 0.05,
+        "max_depth": 2,
+        "min_samples_leaf": 3,
         "subsample": 0.8,
         "random_state": RANDOM_STATE,
     }
@@ -337,6 +464,7 @@ def run_training_pipeline(
             "best_model": None,
         }
 
+    groups_train: Optional[pd.Series] = None
     if "student_profile_id" in df_valid.columns and df_valid["student_profile_id"].notna().any():
         train_idx, test_idx, split_strategy = stratified_group_train_test_indices(
             y,
@@ -357,11 +485,14 @@ def run_training_pipeline(
             }
         X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
         y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+        groups_train = df_valid.iloc[train_idx]["student_profile_id"]
     else:
         split_strategy = "stratified_row_split_no_group_id"
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=test_size, random_state=RANDOM_STATE, stratify=y
         )
+
+    dataset_fingerprint = compute_dataset_fingerprint(df_valid)
 
     rf_model = train_random_forest(X_train, y_train, rf_params)
     gb_model = train_gradient_boosting(X_train, y_train, gb_params)
@@ -372,14 +503,25 @@ def run_training_pipeline(
     }
 
     comparison = compare_models(models, X_test, y_test)
+    comparison["RandomForest"].update(
+        _compute_train_cv_summary("RandomForest", X_train, y_train, groups_train, rf_params)
+    )
+    comparison["GradientBoosting"].update(
+        _compute_train_cv_summary("GradientBoosting", X_train, y_train, groups_train, gb_params)
+    )
+
     best_name = select_best_model(comparison)
+    quality_passed, quality_reasons = check_model_quality_gate(comparison[best_name], y_test)
 
     return {
-        "status": "TRAINING_COMPLETE",
+        "status": "TRAINING_COMPLETE" if quality_passed else "TRAINING_QUALITY_REJECTED",
         "readiness": readiness,
         "models": models,          # fitted sklearn estimators (not serialized here)
         "comparison": comparison,
         "best_model": best_name,
+        "quality_gate_passed": quality_passed,
+        "quality_gate_reasons": quality_reasons,
+        "dataset_fingerprint": dataset_fingerprint,
         "splitting_strategy": split_strategy,
         "train_size": len(X_train),
         "test_size": len(X_test),

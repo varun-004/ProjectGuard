@@ -429,15 +429,37 @@ def train_model(request: ModelTrainRequest = ModelTrainRequest()):
             "metrics": None
         }
 
-    # Save the best model
+    # Save the best model (only when evaluation quality gate passes)
     best_name = result["best_model"]
     best_clf = result["models"][best_name]
     best_metrics = result["comparison"][best_name]
+
+    if result["status"] == "TRAINING_QUALITY_REJECTED" or not result.get("quality_gate_passed", True):
+        reasons = result.get("quality_gate_reasons", [])
+        return {
+            "status": "TRAINING_QUALITY_REJECTED",
+            "message": "Model training rejected by quality gate (NOT activated): " + "; ".join(reasons),
+            "active_version": registry.get_active_version(),
+            "best_model": best_name,
+            "quality_gate_passed": False,
+            "quality_gate_reasons": reasons,
+            "dataset_fingerprint": result.get("dataset_fingerprint"),
+            "splitting_strategy": result.get("splitting_strategy"),
+            "available_records": len(df),
+            "required_records": 50,
+            "records_needed": 0,
+            "metrics": best_metrics,
+            "comparison": result["comparison"],
+            "train_size": result["train_size"],
+            "test_size": result["test_size"],
+        }
 
     metadata = {
         "algorithm": best_name,
         "metrics": best_metrics,
         "comparison": result["comparison"],
+        "dataset_fingerprint": result.get("dataset_fingerprint"),
+        "quality_gate_passed": True,
         "splitting_strategy": result.get("splitting_strategy"),
         "train_size": result["train_size"],
         "test_size": result["test_size"],
@@ -453,6 +475,8 @@ def train_model(request: ModelTrainRequest = ModelTrainRequest()):
         "message": f"Successfully trained and activated model version '{version}' ({best_name}).",
         "active_version": version,
         "best_model": best_name,
+        "quality_gate_passed": True,
+        "dataset_fingerprint": result.get("dataset_fingerprint"),
         "splitting_strategy": result.get("splitting_strategy"),
         "metrics": best_metrics,
         "comparison": result["comparison"],

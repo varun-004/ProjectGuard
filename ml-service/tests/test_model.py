@@ -401,4 +401,80 @@ def test_predict_proba_single_class_estimator_and_select_best_model_prefers_macr
     assert tied == "ModelB"
 
 
+def test_dataset_fingerprint_is_deterministic_and_persisted_in_registry(sample_synthetic_60_df, tmp_path, monkeypatch):
+    """Dataset fingerprint must be order-invariant, sensitive to label changes, and returned via /model/status."""
+    from app.model_trainer import compute_dataset_fingerprint
+    import app.main as main_mod
+
+    fp1 = compute_dataset_fingerprint(sample_synthetic_60_df)
+    shuffled = sample_synthetic_60_df.sample(frac=1.0, random_state=7).reset_index(drop=True)
+    fp2 = compute_dataset_fingerprint(shuffled)
+    assert len(fp1) == 64
+    assert fp1 == fp2
+
+    mutated = sample_synthetic_60_df.copy()
+    mutated.loc[0, "actual_outcome"] = "NOT_FEASIBLE" if mutated.loc[0, "actual_outcome"] == "FEASIBLE" else "FEASIBLE"
+    assert compute_dataset_fingerprint(mutated) != fp1
+
+    test_reg = ModelRegistry(models_dir=str(tmp_path / "models"))
+    test_pred = ModelPredictor(registry=test_reg)
+    monkeypatch.setattr(main_mod, "registry", test_reg)
+    monkeypatch.setattr(main_mod, "predictor", test_pred)
+
+    client = TestClient(app)
+    res = client.post("/model/train", json={"records": sample_synthetic_60_df.to_dict(orient="records")})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "TRAINING_COMPLETE"
+    assert body["dataset_fingerprint"] == fp1
+    assert body["quality_gate_passed"] is True
+
+    status_body = client.get("/model/status").json()
+    assert status_body["dataset_fingerprint"] == fp1
+
+
+def test_quality_gate_blocks_activation_of_uninformative_noise_model(tmp_path, monkeypatch):
+    """If labels have no signal and candidate fails quality floor, /model/train must NOT activate any model."""
+    import app.main as main_mod
+
+    rng = np.random.RandomState(123)
+    noise_records = []
+    for i in range(60):
+        # Identical/purely random features with flipped/unlearnable target pattern on constant cluster
+        noise_records.append({
+            "student_profile_id": (i % 10) + 1,
+            "student_skill_level": 2.5,
+            "skill_gap": 5.0,
+            "project_complexity": "MEDIUM",
+            "team_size": 2,
+            "available_hours_per_week": 20.0,
+            "technology_familiarity": 2.5,
+            "number_of_requirements": 4,
+            "number_of_features": 3,
+            "previous_experience": 1.0,
+            "estimated_effort": 150.0,
+            "actual_outcome": "FEASIBLE" if rng.rand() > 0.3 else "NOT_FEASIBLE",
+        })
+
+    # Ensure both classes appear in multiple groups cleanly (force groups 1,2,3 mixed)
+    for g_idx in range(10):
+        noise_records[g_idx * 2]["actual_outcome"] = "FEASIBLE"
+        noise_records[g_idx * 2 + 1]["actual_outcome"] = "NOT_FEASIBLE"
+
+    test_reg = ModelRegistry(models_dir=str(tmp_path / "models"))
+    test_pred = ModelPredictor(registry=test_reg)
+    monkeypatch.setattr(main_mod, "registry", test_reg)
+    monkeypatch.setattr(main_mod, "predictor", test_pred)
+
+    client = TestClient(app)
+    res = client.post("/model/train", json={"records": noise_records})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "TRAINING_QUALITY_REJECTED"
+    assert body["quality_gate_passed"] is False
+    assert body["active_version"] is None
+    assert test_reg.get_active_version() is None
+    assert test_reg.list_versions() == []
+
+
 
