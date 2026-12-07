@@ -202,7 +202,7 @@ def test_reproducible_80_20_split(sample_valid_records):
 
 
 def test_group_aware_splitting_prevents_student_leakage(sample_valid_records):
-    """Verify no student profile appears in both train and test sets when grouped."""
+    """Verify no student profile appears in both train and test sets and both classes appear in both splits."""
     train_df, test_df, report = split_dataset(
         sample_valid_records,
         test_size=0.25,
@@ -210,11 +210,51 @@ def test_group_aware_splitting_prevents_student_leakage(sample_valid_records):
         group_col="student_profile_id"
     )
 
+    assert report["is_ready_for_training"]
+    assert report["train_feasible"] > 0 and report["train_not_feasible"] > 0
+    assert report["test_feasible"] > 0 and report["test_not_feasible"] > 0
+
     train_students = set(train_df["student_profile_id"].unique())
     test_students = set(test_df["student_profile_id"].unique())
 
     overlap = train_students.intersection(test_students)
     assert len(overlap) == 0, f"Data leakage detected! Students {overlap} appeared in both train and test sets."
+
+
+def test_single_student_group_split_blocked(sample_valid_records):
+    """Grouped splitting with only 1 distinct student must block instead of creating an empty train_df."""
+    single_student = sample_valid_records.copy()
+    single_student["student_profile_id"] = 1
+
+    train_df, test_df, report = split_dataset(
+        single_student,
+        test_size=0.20,
+        random_state=42,
+        group_col="student_profile_id",
+    )
+
+    assert not report["is_ready_for_training"]
+    assert train_df.empty and test_df.empty
+    assert "at least 2 distinct student groups" in report["message"]
+
+
+def test_grouped_split_blocks_when_class_exists_in_single_group_only(sample_valid_records):
+    """If only one student contributes all negative examples, no leak-free two-class test+train split exists."""
+    df = sample_valid_records.copy()
+    df["actual_outcome"] = "FEASIBLE"
+    df["student_profile_id"] = (df.index % 4) + 1
+    # Only student 4 has NOT_FEASIBLE rows (3 rows >= MIN_PER_CLASS_FOR_STRATIFY=2, but only 1 group!)
+    df.loc[df["student_profile_id"] == 4, "actual_outcome"] = "NOT_FEASIBLE"
+
+    train_df, test_df, report = split_dataset(
+        df,
+        test_size=0.25,
+        random_state=42,
+        group_col="student_profile_id",
+    )
+
+    assert not report["is_ready_for_training"]
+    assert train_df.empty and test_df.empty
 
 
 def test_insufficient_data_handling():

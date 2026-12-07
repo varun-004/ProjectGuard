@@ -322,4 +322,21 @@ def test_empty_records_list_never_falls_back_to_csv(sample_synthetic_60_df, tmp_
     assert test_reg.get_active_version() is None
 
 
+def test_training_pipeline_uses_group_aware_split_and_blocks_single_student(sample_synthetic_60_df):
+    """run_training_pipeline uses StratifiedGroupKFold when student_profile_id exists and blocks 1-student leakage."""
+    grouped_df = sample_synthetic_60_df.copy()
+    grouped_df["student_profile_id"] = [((i // 2) % 10) + 1 for i in range(len(grouped_df))]
+
+    res = run_training_pipeline(grouped_df)
+    assert res["status"] == "TRAINING_COMPLETE"
+    assert res["splitting_strategy"] == "StratifiedGroupKFold leak-free student-grouped split"
+    assert res["train_size"] + res["test_size"] == 60
+
+    single_student_df = sample_synthetic_60_df.copy()
+    single_student_df["student_profile_id"] = 99
+    blocked = run_training_pipeline(single_student_df)
+    assert blocked["status"] == "TRAINING_BLOCKED"
+    assert "at least 2 distinct student groups" in blocked["readiness"]["message"]
+
+
 

@@ -273,6 +273,7 @@ def run_training_pipeline(
       6. Return results (models + metrics); persistence is handled by ModelRegistry
     """
     from sklearn.model_selection import train_test_split  # type: ignore
+    from app.dataset_splitter import stratified_group_train_test_indices
 
     readiness = check_dataset_readiness(df)
     if not readiness["is_ready"]:
@@ -288,14 +289,15 @@ def run_training_pipeline(
 
     # Drop rows where X or y has NaN (should not happen after validation but safety check)
     valid_mask = X.notna().all(axis=1) & y.notna()
-    X = X[valid_mask]
-    y = y[valid_mask]
+    df_valid = df.loc[valid_mask].reset_index(drop=True)
+    X = X[valid_mask].reset_index(drop=True)
+    y = y[valid_mask].reset_index(drop=True)
 
     if len(X) < MIN_TRAINING_RECORDS:
+        reason = f"After removing NaN rows, only {len(X)} valid records remain."
         readiness["is_ready"] = False
-        readiness["blocked_reasons"].append(
-            f"After removing NaN rows, only {len(X)} valid records remain."
-        )
+        readiness["blocked_reasons"].append(reason)
+        readiness["message"] = f"Training blocked: {'; '.join(readiness['blocked_reasons'])}"
         return {
             "status": "TRAINING_BLOCKED",
             "readiness": readiness,
@@ -304,9 +306,31 @@ def run_training_pipeline(
             "best_model": None,
         }
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=RANDOM_STATE, stratify=y
-    )
+    if "student_profile_id" in df_valid.columns and df_valid["student_profile_id"].notna().any():
+        train_idx, test_idx, split_strategy = stratified_group_train_test_indices(
+            y,
+            df_valid["student_profile_id"],
+            test_size=test_size,
+            random_state=RANDOM_STATE,
+        )
+        if train_idx is None or test_idx is None:
+            readiness["is_ready"] = False
+            readiness["blocked_reasons"].append(split_strategy)
+            readiness["message"] = f"Training blocked: {'; '.join(readiness['blocked_reasons'])}"
+            return {
+                "status": "TRAINING_BLOCKED",
+                "readiness": readiness,
+                "models": {},
+                "comparison": {},
+                "best_model": None,
+            }
+        X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+        y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+    else:
+        split_strategy = "stratified_row_split_no_group_id"
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=test_size, random_state=RANDOM_STATE, stratify=y
+        )
 
     rf_model = train_random_forest(X_train, y_train, rf_params)
     gb_model = train_gradient_boosting(X_train, y_train, gb_params)
@@ -325,6 +349,7 @@ def run_training_pipeline(
         "models": models,          # fitted sklearn estimators (not serialized here)
         "comparison": comparison,
         "best_model": best_name,
+        "splitting_strategy": split_strategy,
         "train_size": len(X_train),
         "test_size": len(X_test),
     }
