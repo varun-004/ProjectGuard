@@ -163,9 +163,8 @@ const Dashboard = () => {
             traceabilityService.getSummary(activeProjectId),
             qualityService.getQualityAudit(activeProjectId),
             qualityService.getQualityHistory(activeProjectId),
-            qualityService.getDefensePrep(activeProjectId),
             readinessService.getHistory(activeProjectId),
-        ]).then(([roadRes, progRes, traceRes, auditRes, evalHistRes, defRes, readyRes]) => {
+        ]).then(([roadRes, progRes, traceRes, auditRes, evalHistRes, readyRes]) => {
             if (cancelled) return;
 
             let planStatus = 'unknown';
@@ -228,18 +227,17 @@ const Dashboard = () => {
 
             const readinessHist = readyRes.status === 'fulfilled' && Array.isArray(readyRes.value?.data) ? readyRes.value.data : null;
             const latestReadiness = readinessHist && readinessHist.length > 0 ? readinessHist[0] : null;
-            const hasDefense = defRes.status === 'fulfilled' && Boolean(defRes.value?.data);
             let defendStatus = 'unknown';
             if (readyRes.status === 'fulfilled') {
                 if (latestReadiness?.finalVerdict === 'PROJECT_READY') {
                     defendStatus = 'done';
-                } else if (latestReadiness || hasDefense) {
+                } else if (latestReadiness) {
                     defendStatus = 'in_progress';
                 } else {
                     defendStatus = 'pending';
                 }
             } else if (readyRes.reason?.response?.status === 404) {
-                defendStatus = hasDefense ? 'in_progress' : 'pending';
+                defendStatus = 'pending';
             }
 
             setJourneyData({

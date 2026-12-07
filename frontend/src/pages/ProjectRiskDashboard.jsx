@@ -118,12 +118,36 @@ const ProjectRiskDashboard = () => {
         setLoading(true);
         setError(null);
         try {
-            const [riskRes, progRes] = await Promise.all([
+            const [riskRes, progRes, msRes] = await Promise.allSettled([
                 projectRiskService.getLatestRiskScore(pid),
-                projectRiskService.getProjectProgress(pid)
+                projectRiskService.getProjectProgress(pid),
+                projectRiskService.getMilestones(pid),
             ]);
-            setAssessment(riskRes.data);
-            setProgress(progRes.data);
+
+            if (riskRes.status === 'fulfilled') {
+                setAssessment(riskRes.value.data);
+            } else {
+                setAssessment(null);
+            }
+
+            const msList = msRes.status === 'fulfilled' && Array.isArray(msRes.value?.data) ? msRes.value.data : null;
+            if (progRes.status === 'fulfilled') {
+                const progData = progRes.value.data ? { ...progRes.value.data } : {};
+                if (msList) {
+                    progData.milestones = msList;
+                }
+                setProgress(progData);
+                if (riskRes.status === 'rejected') {
+                    setActiveTab(prev => prev === 'overview' ? 'milestones' : prev);
+                }
+            } else if (msList) {
+                setProgress({ milestones: msList, totalTasks: msList.reduce((s, m) => s + (m.tasks?.length || 0), 0) });
+                setActiveTab(prev => prev === 'overview' ? 'milestones' : prev);
+            } else {
+                setProgress(null);
+                const err = riskRes.status === 'rejected' ? riskRes.reason : progRes.reason;
+                setError(err?.response?.data?.message || 'Failed to load project execution data.');
+            }
         } catch (err) {
             console.error("Failed to load project risk data", err);
             setError(err.response?.data?.message || 'Failed to load project execution data.');
@@ -323,8 +347,25 @@ const ProjectRiskDashboard = () => {
                 )
             )}
 
-            {!loading && assessment && (
+            {!loading && (assessment || progress) && (
                 <>
+                    {/* Notice when risk score has not been calculated yet */}
+                    {!assessment && progress && (
+                        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <span>
+                                Risk assessment has not been generated for this project yet. You can manage milestones and log effort below, or run an initial risk calculation.
+                            </span>
+                            <button
+                                type="button"
+                                onClick={handleReassess}
+                                disabled={reassessing}
+                                className="px-3 py-1.5 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 disabled:opacity-50 shrink-0"
+                            >
+                                {reassessing ? 'Evaluating...' : '⚡ Reassess Risk'}
+                            </button>
+                        </div>
+                    )}
+
                     {/* Insufficient Execution Data Alert */}
                     {assessment?.hasExecutionData === false && (
                         <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex items-start gap-3 shadow-xs">
@@ -341,6 +382,7 @@ const ProjectRiskDashboard = () => {
                     )}
 
                     {/* Risk Score & Explainable Banner */}
+                    {assessment && (
                     <div className="bg-gradient-to-br from-gray-900 to-indigo-950 text-white rounded-2xl p-6 sm:p-8 shadow-xl">
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
                         {/* Score Gauge */}
@@ -453,6 +495,7 @@ const ProjectRiskDashboard = () => {
                         </div>
                     </div>
                 </div>
+                    )}
 
             {/* High-Level KPI Summary Grid */}
             {progress && (
