@@ -194,8 +194,11 @@ class ModelPredictor:
         if hasattr(model, "predict_proba"):
             try:
                 proba = model.predict_proba(X)[0]
-                # Index 1 → FEASIBLE probability
-                probability = float(proba[1]) if len(proba) > 1 else float(proba[0])
+                classes = list(getattr(model, "classes_", []))
+                if 1 in classes:
+                    probability = float(proba[classes.index(1)])
+                elif 0 in classes:
+                    probability = float(1.0 - proba[classes.index(0)])
             except Exception:
                 probability = None
 

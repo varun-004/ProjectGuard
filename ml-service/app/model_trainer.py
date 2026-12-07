@@ -126,9 +126,11 @@ def train_gradient_boosting(
     """
     Trains a Gradient Boosting Classifier.
 
-    Uses subsample < 1 for stochastic boosting, which helps with small datasets.
+    Uses subsample < 1 for stochastic boosting and balanced sample weights
+    so minority-class outcomes are not neglected under class imbalance.
     """
     from sklearn.ensemble import GradientBoostingClassifier  # type: ignore
+    from sklearn.utils.class_weight import compute_sample_weight  # type: ignore
 
     defaults: Dict[str, Any] = {
         "n_estimators": 100,
@@ -141,7 +143,8 @@ def train_gradient_boosting(
         defaults.update(params)
 
     clf = GradientBoostingClassifier(**defaults)
-    clf.fit(X_train, y_train)
+    sample_weights = compute_sample_weight(class_weight="balanced", y=y_train)
+    clf.fit(X_train, y_train, sample_weight=sample_weights)
     return clf
 
 
@@ -156,9 +159,8 @@ def evaluate_model(
     """
     Evaluates a fitted classifier on the held-out test set.
 
-    Returns:
-      accuracy, precision, recall, f1 (all weighted), roc_auc (when applicable),
-      confusion matrix, per-class report, and actual vs predicted labels.
+    Guarantees a 2x2 confusion matrix ordered [0=NOT_FEASIBLE, 1=FEASIBLE]
+    even when a test slice lacks one class, plus macro and per-class metrics.
     """
     from sklearn.metrics import (  # type: ignore
         accuracy_score,
@@ -174,17 +176,29 @@ def evaluate_model(
     y_pred_proba = None
     roc_auc = None
 
-    # ROC-AUC requires probability estimates and both classes in test set
-    unique_test_classes = set(y_test.unique())
-    if hasattr(clf, "predict_proba") and len(unique_test_classes) == 2:
+    # ROC-AUC requires probability estimates, positive class 1 in clf.classes_, and both classes in test set
+    classes = list(getattr(clf, "classes_", []))
+    unique_test_classes = set(pd.Series(y_test).unique())
+    if hasattr(clf, "predict_proba") and len(unique_test_classes) == 2 and 1 in classes:
         try:
-            y_pred_proba = clf.predict_proba(X_test)[:, 1]
+            pos_idx = classes.index(1)
+            y_pred_proba = clf.predict_proba(X_test)[:, pos_idx]
             roc_auc = float(roc_auc_score(y_test, y_pred_proba))
         except Exception:
             roc_auc = None
 
-    cm = confusion_matrix(y_test, y_pred).tolist()
-    report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
+    cm = confusion_matrix(y_test, y_pred, labels=[0, 1]).tolist()
+    report = classification_report(
+        y_test,
+        y_pred,
+        labels=[0, 1],
+        target_names=["NOT_FEASIBLE", "FEASIBLE"],
+        output_dict=True,
+        zero_division=0,
+    )
+
+    nf_rep = report.get("NOT_FEASIBLE", {})
+    f_rep = report.get("FEASIBLE", {})
 
     metrics: Dict[str, Any] = {
         "model_name": model_name,
@@ -198,6 +212,21 @@ def evaluate_model(
         "f1_weighted": float(
             f1_score(y_test, y_pred, average="weighted", zero_division=0)
         ),
+        "precision_macro": float(
+            precision_score(y_test, y_pred, labels=[0, 1], average="macro", zero_division=0)
+        ),
+        "recall_macro": float(
+            recall_score(y_test, y_pred, labels=[0, 1], average="macro", zero_division=0)
+        ),
+        "f1_macro": float(
+            f1_score(y_test, y_pred, labels=[0, 1], average="macro", zero_division=0)
+        ),
+        "not_feasible_precision": float(nf_rep.get("precision", 0.0)),
+        "not_feasible_recall": float(nf_rep.get("recall", 0.0)),
+        "not_feasible_f1": float(nf_rep.get("f1-score", 0.0)),
+        "feasible_precision": float(f_rep.get("precision", 0.0)),
+        "feasible_recall": float(f_rep.get("recall", 0.0)),
+        "feasible_f1": float(f_rep.get("f1-score", 0.0)),
         "roc_auc": roc_auc,
         "confusion_matrix": cm,
         "per_class_report": report,
@@ -236,20 +265,22 @@ def compare_models(
 
 def select_best_model(comparison: Dict[str, Any]) -> str:
     """
-    Selects the best model by weighted F1-score.
-    Ties are broken by ROC-AUC, then accuracy.
+    Selects the best model prioritizing macro F1-score (protecting minority-class recall),
+    then weighted F1-score, then ROC-AUC, then accuracy.
     Does NOT select solely on accuracy.
     """
     best_name = ""
-    best_f1 = -1.0
-    best_auc = -1.0
+    best_key = (-1.0, -1.0, -1.0, -1.0)
 
     for name, metrics in comparison.items():
-        f1 = metrics.get("f1_weighted", 0.0)
-        auc = metrics.get("roc_auc") or 0.0
-        if f1 > best_f1 or (f1 == best_f1 and auc > best_auc):
-            best_f1 = f1
-            best_auc = auc
+        f1_macro = float(metrics.get("f1_macro", metrics.get("f1_weighted", 0.0)))
+        f1_weighted = float(metrics.get("f1_weighted", 0.0))
+        auc_raw = metrics.get("roc_auc")
+        auc = float(auc_raw) if auc_raw is not None else -1.0
+        acc = float(metrics.get("accuracy", 0.0))
+        key = (f1_macro, f1_weighted, auc, acc)
+        if key > best_key:
+            best_key = key
             best_name = name
 
     return best_name

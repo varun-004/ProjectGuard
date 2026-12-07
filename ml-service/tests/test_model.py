@@ -339,4 +339,66 @@ def test_training_pipeline_uses_group_aware_split_and_blocks_single_student(samp
     assert "at least 2 distinct student groups" in blocked["readiness"]["message"]
 
 
+def test_evaluate_model_single_class_confusion_matrix_and_macro_metrics(sample_synthetic_60_df):
+    """Confusion matrix must always be 2x2 and per-class/macro metrics populated even if a class is missing in y_test."""
+    from app.dataset_preprocessor import get_feature_matrix
+
+    X, y = get_feature_matrix(sample_synthetic_60_df)
+    rf = train_random_forest(X, y)
+    # Single-class slice (only FEASIBLE = 1)
+    single_mask = y == 1
+    metrics = evaluate_model(rf, X[single_mask], y[single_mask], "RandomForest")
+
+    assert len(metrics["confusion_matrix"]) == 2
+    assert len(metrics["confusion_matrix"][0]) == 2
+    assert len(metrics["confusion_matrix"][1]) == 2
+    assert metrics["roc_auc"] is None
+    assert "f1_macro" in metrics
+    assert "feasible_f1" in metrics
+    assert "not_feasible_f1" in metrics
+    assert "FEASIBLE" in metrics["per_class_report"]
+    assert "NOT_FEASIBLE" in metrics["per_class_report"]
+
+
+def test_predict_proba_single_class_estimator_and_select_best_model_prefers_macro_f1(tmp_path):
+    """Predictor must resolve class index 1 via classes_ and select_best_model must favor macro F1 + accuracy tiebreak."""
+    from sklearn.dummy import DummyClassifier
+
+    # Dummy estimator trained only on class 0 (NOT_FEASIBLE): predict_proba has 1 column = [1.0]
+    X_dummy = pd.DataFrame([[3.0, 4.0, 1, 2, 20.0, 3.0, 4, 3, 1.0, 120.0]], columns=[
+        "student_skill_level", "skill_gap", "project_complexity_encoded", "team_size",
+        "available_hours_per_week", "technology_familiarity", "number_of_requirements",
+        "number_of_features", "previous_experience", "estimated_effort"
+    ])
+    dummy = DummyClassifier(strategy="most_frequent")
+    dummy.fit(X_dummy, pd.Series([0]))
+
+    reg = ModelRegistry(models_dir=str(tmp_path / "models"))
+    reg.save_model(dummy, {"algorithm": "Dummy"}, activate=True)
+    pred = ModelPredictor(registry=reg)
+
+    res = pred.predict({
+        "student_skill_level": 3.0, "skill_gap": 4.0, "project_complexity": "MEDIUM",
+        "team_size": 2, "available_hours_per_week": 20.0, "technology_familiarity": 3.0,
+        "number_of_requirements": 4, "number_of_features": 3, "previous_experience": 1.0,
+        "estimated_effort": 120.0
+    })
+    assert res["status"] == "SUCCESS"
+    assert res["prediction"] == "NOT_FEASIBLE"
+    assert res["probability"] == 0.0
+
+    # select_best_model: majority collapse vs balanced model, plus accuracy tiebreak
+    chosen = select_best_model({
+        "CollapsedModel": {"f1_macro": 0.45, "f1_weighted": 0.78, "roc_auc": 0.60, "accuracy": 0.85},
+        "BalancedModel": {"f1_macro": 0.76, "f1_weighted": 0.76, "roc_auc": 0.82, "accuracy": 0.78},
+    })
+    assert chosen == "BalancedModel"
+
+    tied = select_best_model({
+        "ModelA": {"f1_macro": 0.80, "f1_weighted": 0.80, "roc_auc": 0.85, "accuracy": 0.81},
+        "ModelB": {"f1_macro": 0.80, "f1_weighted": 0.80, "roc_auc": 0.85, "accuracy": 0.84},
+    })
+    assert tied == "ModelB"
+
+
 
