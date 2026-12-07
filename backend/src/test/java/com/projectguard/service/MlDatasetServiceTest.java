@@ -14,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.StringWriter;
 import java.util.*;
@@ -547,6 +548,96 @@ class MlDatasetServiceTest {
                 "Weekly hours must remain null rather than copying availableTimeWeeks (10) or inventing 15.0");
         assertNull(result.getEstimatedEffort(),
                 "Estimated effort must remain null when weekly hours are absent");
+        assertEquals(MlValidationStatus.INCOMPLETE.name(), result.getValidationStatus(),
+                "Outcome submission without complete baseline features must remain INCOMPLETE");
+    }
+
+    @Test
+    void testAssessmentDeduplication_NewestWinsAndUnfamiliarTechPenalized() {
+        Skill javaSkill = new Skill();
+        javaSkill.setId(201L);
+        javaSkill.setName("Java");
+
+        Skill k8sSkill = new Skill();
+        k8sSkill.setId(202L);
+        k8sSkill.setName("Kubernetes");
+
+        StudentProfile cleanProfile = new StudentProfile();
+        cleanProfile.setId(6L);
+        cleanProfile.setStudentSkills(Collections.emptyList());
+
+        AssessmentResult newestJava = new AssessmentResult();
+        newestJava.setSkill(javaSkill);
+        newestJava.setLevel(ProficiencyLevel.EXPERT);
+        newestJava.setPercentage(95.0);
+
+        AssessmentResult olderJava = new AssessmentResult();
+        olderJava.setSkill(javaSkill);
+        olderJava.setLevel(ProficiencyLevel.BEGINNER);
+        olderJava.setPercentage(20.0);
+
+        // Repository returns descending by createdAt: newest first, older second
+        when(assessmentResultRepository.findByStudentProfileIdOrderByCreatedAtDesc(6L))
+                .thenReturn(List.of(newestJava, olderJava));
+
+        Technology javaTech = new Technology();
+        javaTech.setId(1L);
+        javaTech.setSkills(List.of(javaSkill));
+        Technology k8sTech = new Technology();
+        k8sTech.setId(2L);
+        k8sTech.setSkills(List.of(k8sSkill));
+
+        ProjectTechnology pt1 = new ProjectTechnology();
+        pt1.setTechnology(javaTech);
+        ProjectTechnology pt2 = new ProjectTechnology();
+        pt2.setTechnology(k8sTech);
+        project.setProjectTechnologies(List.of(pt1, pt2));
+
+        Double skillLevel = mlDatasetService.calculateStudentSkillLevel(cleanProfile);
+        Double techFam = mlDatasetService.calculateTechnologyFamiliarity(cleanProfile, project);
+
+        assertEquals(4.0, skillLevel, "Newest assessment (EXPERT=4.0) must not be overwritten by older BEGINNER=1.0");
+        assertEquals(2.5, techFam, "Unfamiliar Kubernetes stack (1.0) must pull average down from 4.0 to 2.5");
+    }
+
+    @Test
+    void testSubmitProjectOutcome_AggregatesEffortScopedToProject() {
+        ReflectionTestUtils.setField(mlDatasetService, "effortLogRepository", effortLogRepository);
+
+        MlDataset existing = new MlDataset();
+        existing.setId(90L);
+        existing.setStudentProfile(studentProfile);
+        existing.setProject(project);
+        existing.setStudentSkillLevel(3.0);
+        existing.setSkillGap(3.0);
+        existing.setProjectComplexity(ProjectComplexity.MEDIUM);
+        existing.setTeamSize(2);
+        existing.setAvailableHoursPerWeek(20.0);
+        existing.setTechnologyFamiliarity(3.0);
+        existing.setNumberOfRequirements(3);
+        existing.setNumberOfFeatures(2);
+        existing.setPreviousExperience(1.0);
+        existing.setEstimatedEffort(100.0);
+
+        when(userRepository.findByEmail("student@testguard.com")).thenReturn(Optional.of(studentUser));
+        when(studentProfileRepository.findByUserId(1L)).thenReturn(Optional.of(studentProfile));
+        when(projectRepository.findById(500L)).thenReturn(Optional.of(project));
+        when(mlDatasetRepository.findByStudentProfileIdAndProjectId(5L, 500L)).thenReturn(Optional.of(existing));
+        when(effortLogRepository.sumHoursSpentByProjectIdAndStudentProfileId(500L, 5L)).thenReturn(42.5);
+        when(mlDatasetRepository.save(any(MlDataset.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ProjectOutcomeSubmissionRequest req = new ProjectOutcomeSubmissionRequest();
+        req.setProjectId(500L);
+        req.setFinalCompletionStatus("COMPLETED");
+        req.setRequirementsAchieved(3);
+        req.setFeaturesCompleted(2);
+        req.setEvidence("Project repository tagged and verified.");
+
+        MlDatasetRecordDto result = mlDatasetService.submitProjectOutcome("student@testguard.com", req);
+
+        assertEquals(42.5, result.getActualEffortHours());
+        verify(effortLogRepository, times(1)).sumHoursSpentByProjectIdAndStudentProfileId(500L, 5L);
+        verify(effortLogRepository, never()).sumHoursSpentByStudentProfileId(anyLong());
     }
 }
 

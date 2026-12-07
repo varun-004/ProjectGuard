@@ -322,9 +322,19 @@ def test_invalid_numeric_ranges_and_categories():
     v, errs = validate_record(dict(base, estimated_effort=-50.0))
     assert not v and any("estimated_effort" in e for e in errs)
 
-    # Experience negative
+    # Experience negative or implausibly large
     v, errs = validate_record(dict(base, previous_experience=-2.0))
     assert not v and any("previous_experience" in e for e in errs)
+    v, errs = validate_record(dict(base, previous_experience=60.0))
+    assert not v and any("previous_experience" in e for e in errs)
+
+    # Team size > 20
+    v, errs = validate_record(dict(base, team_size=25))
+    assert not v and any("team_size" in e for e in errs)
+
+    # Estimated effort below 1.0 hour
+    v, errs = validate_record(dict(base, estimated_effort=0.5))
+    assert not v and any("estimated_effort" in e for e in errs)
 
 
 def test_class_imbalance_detection(sample_valid_records):

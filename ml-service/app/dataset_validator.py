@@ -72,8 +72,8 @@ def validate_record(record: Dict[str, Any]) -> Tuple[bool, List[str]]:
     else:
         try:
             num_ts = int(ts)
-            if num_ts <= 0:
-                errors.append(f"team_size ({num_ts}) must be a positive integer")
+            if num_ts <= 0 or num_ts > 20:
+                errors.append(f"team_size ({num_ts}) must be a positive integer between 1 and 20")
         except (ValueError, TypeError):
             errors.append("team_size must be an integer")
 
@@ -132,8 +132,8 @@ def validate_record(record: Dict[str, Any]) -> Tuple[bool, List[str]]:
     else:
         try:
             num_pe = float(pe)
-            if num_pe < 0.0:
-                errors.append("previous_experience must be non-negative number in years")
+            if num_pe < 0.0 or num_pe > 50.0:
+                errors.append(f"previous_experience ({num_pe}) must be between 0.0 and 50.0 years")
         except (ValueError, TypeError):
             errors.append("previous_experience must be numeric")
 
@@ -144,8 +144,8 @@ def validate_record(record: Dict[str, Any]) -> Tuple[bool, List[str]]:
     else:
         try:
             num_ee = float(ee)
-            if num_ee <= 0.0:
-                errors.append("estimated_effort must be a positive number in hours")
+            if num_ee < 1.0:
+                errors.append("estimated_effort must be at least 1.0 hour")
         except (ValueError, TypeError):
             errors.append("estimated_effort must be numeric")
 
