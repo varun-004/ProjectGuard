@@ -13,6 +13,7 @@ import com.projectguard.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -151,6 +152,7 @@ public class MlModelService {
 
     // ─── Phase 12 Production Student Profile Feasibility Prediction ──────────
 
+    @Transactional(readOnly = true)
     public ProfileFeasibilityPredictionResponseDto predictProjectFeasibilityForStudent(String username, Long projectId) {
         User user = userRepository.findByEmail(username)
                 .or(() -> userRepository.findByUsername(username))
