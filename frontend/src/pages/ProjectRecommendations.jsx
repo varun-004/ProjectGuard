@@ -663,7 +663,7 @@ const ProjectRecommendations = () => {
                 setGenerationStatus({
                     type: 'DUPLICATE',
                     title: 'Duplicate Titles Encountered',
-                    message: freshData.message || 'Gemini generated ideas, but all matched existing project titles. Please try generating again.'
+                    message: freshData.message || 'AI-assisted generation produced ideas, but all matched existing project titles. Please try generating again.'
                 });
             } else {
                 setGenerationStatus({
@@ -698,6 +698,10 @@ const ProjectRecommendations = () => {
 
     // Filter and sort items
     const rawList = data?.recommendations || [];
+    const isExternalAiAvailable = Boolean(
+        (data?.aiConfigurationStatus && /^Active external AI provider/i.test(data.aiConfigurationStatus)) ||
+        rawList.some((item) => item.isGeneratedIdea)
+    );
 
     const filteredList = rawList
         .filter((item) => {
@@ -738,7 +742,7 @@ const ProjectRecommendations = () => {
                 <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="space-y-2 max-w-2xl">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                            <span>✨ AI-assisted generation</span>
+                            <span>{isExternalAiAvailable ? '✨ AI-assisted generation' : 'Profile-matched recommendations'}</span>
                             <span>•</span>
                             <span>Quality checks applied</span>
                         </div>
@@ -786,7 +790,7 @@ const ProjectRecommendations = () => {
                             Fresh AI Project Generation
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                            AI-assisted generation
+                            {isExternalAiAvailable ? 'AI-assisted generation' : 'Domain-grounded synthesis'}
                         </span>
                     </div>
                     <p className="text-xs text-violet-200/70">
