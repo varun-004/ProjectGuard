@@ -1254,7 +1254,7 @@ const ProjectRecommendations = () => {
                     </p>
                 </div>
                 <Link
-                    to={activeProjectCtx?.activeProjectId ? `/roadmap/${activeProjectCtx.activeProjectId}` : (rawList[0]?.projectId ? `/roadmap/${rawList[0].projectId}` : '/roadmap')}
+                    to={activeProjectCtx?.activeProjectId ? `/roadmap/${activeProjectCtx.activeProjectId}` : '/roadmap'}
                     className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
                 >
                     <span>Next: Planning &amp; Roadmap</span>
