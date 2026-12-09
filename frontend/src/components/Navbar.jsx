@@ -19,7 +19,7 @@ const Navbar = () => {
 
     const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
 
-    const isAdmin = user?.role === 'ROLE_ADMIN';
+    const isAdmin = user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN';
 
     const studentStages = [
         { key: 'dashboard', to: '/dashboard', label: 'Dashboard', icon: '⊞' },
