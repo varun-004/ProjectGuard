@@ -105,18 +105,18 @@ const Navbar = () => {
                 <div className="flex items-center justify-between gap-2 h-16">
                     {/* Logo */}
                     <div className="flex items-center flex-shrink-0">
-                        <Link to="/" className="flex items-center gap-2 group">
-                            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-200 group-hover:shadow-indigo-300 transition-shadow">
+                        <Link to="/" className="flex items-center gap-1.5 lg:gap-2 group">
+                            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-200 group-hover:shadow-indigo-300 transition-shadow shrink-0">
                                 <span className="text-white font-bold text-sm">PG</span>
                             </div>
-                            <span className="text-base lg:text-lg font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
+                            <span className="text-sm lg:text-lg font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent whitespace-nowrap">
                                 ProjectGuard
                             </span>
                         </Link>
                     </div>
 
                     {/* Desktop Menu */}
-                    <div className="hidden md:flex md:items-center md:justify-end md:flex-1 md:min-w-0 md:gap-2">
+                    <div className="hidden md:flex md:items-center md:justify-end md:flex-1 md:min-w-0 md:gap-1 lg:gap-2">
                         {user ? (
                             <>
                                 {isAdmin ? (
@@ -148,13 +148,13 @@ const Navbar = () => {
                                                     <Link
                                                         key={stage.key}
                                                         to={stage.to}
-                                                        className={`relative flex items-center gap-1 px-2 lg:px-2.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all duration-200
+                                                        className={`relative flex items-center gap-1 px-1.5 lg:px-2.5 py-2 rounded-lg text-[11px] lg:text-xs font-medium whitespace-nowrap transition-all duration-200
                                                             ${active
                                                                 ? 'text-indigo-700 bg-indigo-50'
                                                                 : 'text-gray-600 hover:text-indigo-600 hover:bg-gray-50'
                                                             }`}
                                                     >
-                                                        <span aria-hidden="true">{stage.icon}</span>
+                                                        <span aria-hidden="true" className="hidden lg:inline">{stage.icon}</span>
                                                         <span>{stage.label}</span>
                                                         {active && (
                                                             <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-indigo-500" />
@@ -172,13 +172,13 @@ const Navbar = () => {
                                                         onClick={() => setOpenGroup(isOpen ? null : stage.key)}
                                                         aria-expanded={isOpen}
                                                         aria-haspopup="menu"
-                                                        className={`relative flex items-center gap-1 px-2 lg:px-2.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all duration-200
+                                                        className={`relative flex items-center gap-0.5 lg:gap-1 px-1.5 lg:px-2.5 py-2 rounded-lg text-[11px] lg:text-xs font-medium whitespace-nowrap transition-all duration-200
                                                             ${groupActive || isOpen
                                                                 ? 'text-indigo-700 bg-indigo-50'
                                                                 : 'text-gray-600 hover:text-indigo-600 hover:bg-gray-50'
                                                             }`}
                                                     >
-                                                        <span aria-hidden="true">{stage.icon}</span>
+                                                        <span aria-hidden="true" className="hidden lg:inline">{stage.icon}</span>
                                                         <span>{stage.label}</span>
                                                         <svg className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -217,20 +217,20 @@ const Navbar = () => {
                                     </div>
                                 )}
 
-                                <div className="flex-shrink-0 ml-2 pl-3 border-l border-gray-200 flex items-center gap-2">
+                                <div className="flex-shrink-0 ml-1 lg:ml-2 pl-2 lg:pl-3 border-l border-gray-200 flex items-center gap-1.5 lg:gap-2">
                                     <div className="flex items-center gap-2">
                                         <div className="hidden lg:flex h-8 w-8 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 items-center justify-center shadow-sm">
                                             <span className="text-white text-xs font-bold uppercase">
                                                 {user.username?.charAt(0)}
                                             </span>
                                         </div>
-                                        <span className="text-xs lg:text-sm font-medium text-gray-700 max-w-[96px] lg:max-w-[140px] truncate" title={user.username}>
+                                        <span className="text-xs lg:text-sm font-medium text-gray-700 max-w-[76px] lg:max-w-[140px] truncate" title={user.username}>
                                             {user.username}
                                         </span>
                                     </div>
                                     <button
                                         onClick={handleLogout}
-                                        className="px-2.5 py-1.5 text-xs lg:text-sm font-medium text-gray-600 whitespace-nowrap rounded-lg border border-gray-200 hover:border-red-200 hover:text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all"
+                                        className="px-2 lg:px-2.5 py-1.5 text-xs lg:text-sm font-medium text-gray-600 whitespace-nowrap rounded-lg border border-gray-200 hover:border-red-200 hover:text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all"
                                     >
                                         Sign out
                                     </button>
