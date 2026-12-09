@@ -149,7 +149,7 @@ Execute SQL scripts in lifecycle order against MySQL 8:
    - `schema-phases13-15.sql`
    - `schema-phases16-19.sql`
    - `schema-phases20-24.sql`
-4. Backend configuration (`backend/src/main/resources/application.yml`) runs with `spring.jpa.hibernate.ddl-auto: update` and seeds reference catalog, skill, and quiz data via `DataSeeder` / `DataInitializer`.
+4. Backend configuration (`backend/src/main/resources/application.yml`) runs with `spring.jpa.hibernate.ddl-auto: update` and seeds reference branch, domain, skill, technology, quiz, and catalog data via `DataSeeder` and `ProjectCatalogSeeder`.
 
 ### 2. Environment Variables (`backend/src/main/resources/application.yml`)
 Never hardcode or commit real secrets. Set environment variables for your shell session:
