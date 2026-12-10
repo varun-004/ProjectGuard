@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useContext } from 'react';
+import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 import mlModelService from '../services/mlModelService';
 import studentService from '../services/studentService';
-import recommendationService from '../services/recommendationService';
 import mlDatasetService from '../services/mlDatasetService';
 
 const ProjectFeasibilityPredictor = () => {
@@ -28,9 +30,9 @@ const ProjectFeasibilityPredictor = () => {
     const [error, setError] = useState(null);
     const [message, setMessage] = useState(null);
 
-    // ── Profile-based Authentic Feasibility State ──
-    const [recommendedProjects, setRecommendedProjects] = useState([]);
-    const [selectedProjectId, setSelectedProjectId] = useState('');
+    const { user } = useContext(AuthContext);
+    const { activeProjectId, setActiveProjectId, projects: recommendedProjects } = useActiveProject();
+    const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
     const [profilePrediction, setProfilePrediction] = useState(null);
     const [profileLoading, setProfileLoading] = useState(false);
     const [profileError, setProfileError] = useState(null);
@@ -75,25 +77,11 @@ const ProjectFeasibilityPredictor = () => {
                     const p = profileRes.data;
                     setFormData(prev => ({
                         ...prev,
-                        available_hours_per_week: p.availableTimeWeeks ? Number(p.availableTimeWeeks) : prev.available_hours_per_week,
                         team_size: p.teamSize || prev.team_size
                     }));
                 }
             } catch {
                 // ignore
-            }
-
-            try {
-                const recRes = await recommendationService.getRecommendations();
-                const list = recRes.data?.recommendations || (Array.isArray(recRes.data) ? recRes.data : []);
-                setRecommendedProjects(list);
-                if (list.length > 0) {
-                    const firstId = list[0].projectId || list[0].id;
-                    setSelectedProjectId(String(firstId));
-                    setSubmissionData(prev => ({ ...prev, projectId: String(firstId) }));
-                }
-            } catch {
-                // recommendations might be empty if student has not completed profile
             } finally {
                 setStatusLoading(false);
             }
@@ -101,6 +89,12 @@ const ProjectFeasibilityPredictor = () => {
 
         initData();
     }, []);
+
+    useEffect(() => {
+        if (activeProjectId) {
+            setSubmissionData(prev => prev.projectId ? prev : { ...prev, projectId: String(activeProjectId) });
+        }
+    }, [activeProjectId]);
 
     // ── Fetch Profile-based Feasibility ──
     const fetchProfileFeasibility = useCallback(async (projectId) => {
@@ -121,6 +115,8 @@ const ProjectFeasibilityPredictor = () => {
     useEffect(() => {
         if (selectedProjectId && activeTab === 'profile') {
             fetchProfileFeasibility(selectedProjectId);
+        } else if (!selectedProjectId) {
+            setProfilePrediction(null);
         }
     }, [selectedProjectId, activeTab, fetchProfileFeasibility]);
 
@@ -244,8 +240,9 @@ const ProjectFeasibilityPredictor = () => {
             } else if (err.response?.status === 503 || err.response?.data?.status === 'UNREACHABLE') {
                 setError('ML Service is currently offline or unreachable. Please verify Python FastAPI service is running on port 8000.');
             } else if (err.response?.status === 422) {
-                const details = err.response.data?.errors || err.response.data?.detail?.errors || [];
-                setError('Validation error: ' + (Array.isArray(details) ? details.join(', ') : JSON.stringify(details)));
+                const details = err.response.data?.errors || err.response.data?.detail?.errors || err.response.data?.riskFactors || [];
+                const msg = err.response.data?.message;
+                setError(msg || ('Validation error: ' + (Array.isArray(details) ? details.join(', ') : JSON.stringify(details))));
             } else {
                 setError(err.response?.data?.message || err.message || 'Prediction request failed.');
             }
@@ -277,7 +274,7 @@ const ProjectFeasibilityPredictor = () => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6">
                 <div>
                     <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-indigo-100 text-indigo-800">Phase 12</span>
+                        <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-indigo-100 text-indigo-800">Feasibility</span>
                         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Project Feasibility Intelligence</h1>
                     </div>
                     <p className="text-slate-600 text-sm mt-1">
@@ -289,7 +286,7 @@ const ProjectFeasibilityPredictor = () => {
                 <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-medium w-fit">
                     <span className={`w-2 h-2 rounded-full ${modelStatus?.modelAvailable ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
                     <span className="text-slate-700">
-                        {statusLoading ? 'Checking model...' : modelStatus?.modelAvailable ? `Active: ${modelStatus.activeVersion} (${modelStatus.algorithm})` : 'Model Training Pending (0/50 Verified)'}
+                        {statusLoading ? 'Checking model...' : modelStatus?.modelAvailable ? `Active: ${modelStatus.activeVersion} (${modelStatus.algorithm})` : 'Model training pending (needs 50 verified outcomes)'}
                     </span>
                 </div>
             </div>
@@ -346,39 +343,12 @@ const ProjectFeasibilityPredictor = () => {
                     {/* Project Selector Bar */}
                     <div className="p-4 bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                         <div className="w-full sm:w-auto flex-1">
-                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Select Project to Evaluate</label>
-                            {recommendedProjects.length > 0 ? (
-                                <select
-                                    value={selectedProjectId}
-                                    onChange={(e) => setSelectedProjectId(e.target.value)}
-                                    className="w-full sm:max-w-md text-sm rounded-xl border border-gray-300 p-2 font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    {recommendedProjects.map((p) => {
-                                        const pid = p.projectId || p.id;
-                                        return (
-                                            <option key={pid} value={pid}>
-                                                {p.title || p.projectTitle} ({p.complexityLevel || p.complexity || 'MEDIUM'})
-                                            </option>
-                                        );
-                                    })}
-                                </select>
-                            ) : (
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="number"
-                                        placeholder="Enter Project ID"
-                                        value={selectedProjectId}
-                                        onChange={(e) => setSelectedProjectId(e.target.value)}
-                                        className="text-sm rounded-xl border border-gray-300 p-2 w-44 font-medium"
-                                    />
-                                    <button
-                                        onClick={() => fetchProfileFeasibility(selectedProjectId)}
-                                        className="px-3 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold"
-                                    >
-                                        Evaluate
-                                    </button>
-                                </div>
-                            )}
+                            <ProjectPicker
+                                label="Select Project to Evaluate"
+                                value={activeProjectId}
+                                onChange={(pid) => setActiveProjectId(pid)}
+                                className="sm:max-w-md"
+                            />
                         </div>
 
                         {profilePrediction && (
@@ -389,10 +359,14 @@ const ProjectFeasibilityPredictor = () => {
                         )}
                     </div>
 
+                    {!selectedProjectId && !profileLoading && user?.role === 'STUDENT' && (
+                        <EmptyProjectState />
+                    )}
+
                     {profileLoading && (
                         <div className="p-12 text-center bg-white rounded-2xl border border-gray-100 text-slate-500 text-sm">
                             <div className="inline-block animate-spin text-2xl mb-2">⏳</div>
-                            <p>Analyzing student competencies, Phase 7 skill gaps, and project complexity...</p>
+                            <p>Analyzing student competencies, skill gaps, and project complexity...</p>
                         </div>
                     )}
 
@@ -407,6 +381,9 @@ const ProjectFeasibilityPredictor = () => {
                             {/* Feasibility Result Banner */}
                             <div className={`p-6 rounded-2xl border ${
                                 profilePrediction.status === 'MODEL_TRAINING_PENDING'
+                                || profilePrediction.status === 'INSUFFICIENT_PROFILE_DATA'
+                                || profilePrediction.status === 'INSUFFICIENT_INPUT'
+                                || profilePrediction.inputStatus === 'INSUFFICIENT_INPUT'
                                     ? 'bg-amber-50/80 border-amber-200'
                                     : profilePrediction.prediction === 'FEASIBLE'
                                         ? 'bg-emerald-50/80 border-emerald-200'
@@ -414,13 +391,21 @@ const ProjectFeasibilityPredictor = () => {
                             }`}>
                                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                     <div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
                                             <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Feasibility Outcome</span>
-                                            {profilePrediction.status === 'MODEL_TRAINING_PENDING' ? (
+                                            {profilePrediction.status === 'MODEL_TRAINING_PENDING' && (
                                                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">
                                                     Training Pending
                                                 </span>
-                                            ) : (
+                                            )}
+                                            {(profilePrediction.inputStatus === 'INSUFFICIENT_INPUT'
+                                                || profilePrediction.status === 'INSUFFICIENT_PROFILE_DATA'
+                                                || profilePrediction.status === 'INSUFFICIENT_INPUT') && (
+                                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">
+                                                    Insufficient Inputs
+                                                </span>
+                                            )}
+                                            {profilePrediction.status === 'SUCCESS' && profilePrediction.prediction && (
                                                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
                                                     profilePrediction.prediction === 'FEASIBLE' ? 'bg-emerald-200 text-emerald-900' : 'bg-rose-200 text-rose-900'
                                                 }`}>
@@ -434,9 +419,14 @@ const ProjectFeasibilityPredictor = () => {
                                         <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
                                             {profilePrediction.message}
                                         </p>
+                                        {Array.isArray(profilePrediction.missingFeatures) && profilePrediction.missingFeatures.length > 0 && (
+                                            <p className="text-xs font-medium text-amber-900 mt-2">
+                                                Missing or out-of-range inputs: {profilePrediction.missingFeatures.join(', ')}
+                                            </p>
+                                        )}
                                     </div>
 
-                                    {profilePrediction.probability !== null && (
+                                    {profilePrediction.status === 'SUCCESS' && profilePrediction.probability !== null && (
                                         <div className="text-center sm:text-right bg-white p-3 rounded-xl border border-gray-100 shadow-sm min-w-[120px]">
                                             <span className="text-2xs uppercase text-slate-400 font-bold">Probability</span>
                                             <div className="text-2xl font-black text-indigo-600">
@@ -461,61 +451,79 @@ const ProjectFeasibilityPredictor = () => {
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Skill Level</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.student_skill_level} / 4.0
+                                                {profilePrediction.featureSnapshot.student_skill_level != null
+                                                    ? `${profilePrediction.featureSnapshot.student_skill_level} / 4.0`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Skill Gap</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.skill_gap} pts
+                                                {profilePrediction.featureSnapshot.skill_gap != null
+                                                    ? `${profilePrediction.featureSnapshot.skill_gap} pts`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Tech Familiarity</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.technology_familiarity} / 4.0
+                                                {profilePrediction.featureSnapshot.technology_familiarity != null
+                                                    ? `${profilePrediction.featureSnapshot.technology_familiarity} / 4.0`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Available Time</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.available_hours_per_week} hrs/wk
+                                                {profilePrediction.featureSnapshot.available_hours_per_week != null
+                                                    ? `${profilePrediction.featureSnapshot.available_hours_per_week} hrs/wk`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Team Size</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.team_size} member(s)
+                                                {profilePrediction.featureSnapshot.team_size != null
+                                                    ? `${profilePrediction.featureSnapshot.team_size} member(s)`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Requirements</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.number_of_requirements}
+                                                {profilePrediction.featureSnapshot.number_of_requirements != null
+                                                    ? profilePrediction.featureSnapshot.number_of_requirements
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Features</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.number_of_features}
+                                                {profilePrediction.featureSnapshot.number_of_features != null
+                                                    ? profilePrediction.featureSnapshot.number_of_features
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Estimated Effort</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.estimated_effort} hrs
+                                                {profilePrediction.featureSnapshot.estimated_effort != null
+                                                    ? `${profilePrediction.featureSnapshot.estimated_effort} hrs`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Experience</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.previous_experience} yrs
+                                                {profilePrediction.featureSnapshot.previous_experience != null
+                                                    ? `${profilePrediction.featureSnapshot.previous_experience} yrs`
+                                                    : 'Not recorded'}
                                             </div>
                                         </div>
                                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div className="text-xs text-slate-500">Complexity</div>
                                             <div className="text-base font-black text-slate-800 mt-0.5">
-                                                {profilePrediction.featureSnapshot.project_complexity}
+                                                {profilePrediction.featureSnapshot.project_complexity || 'Not recorded'}
                                             </div>
                                         </div>
                                     </div>
@@ -602,7 +610,7 @@ const ProjectFeasibilityPredictor = () => {
             {activeTab === 'submit_outcome' && (
                 <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-100 shadow-sm space-y-6">
                     <div>
-                        <span className="text-xs font-bold uppercase text-indigo-600">Phase 12 Real-World Data Collection</span>
+                        <span className="text-xs font-bold uppercase text-indigo-600">Feasibility Real-World Data Collection</span>
                         <h2 className="text-xl font-bold text-slate-900 mt-0.5">Submit Project Execution Outcome</h2>
                         <p className="text-xs text-slate-500 mt-1">
                             Record your actual post-execution project results. Submitted records are verified by evaluators to train the production ML model.
@@ -624,33 +632,27 @@ const ProjectFeasibilityPredictor = () => {
                     <form onSubmit={handleOutcomeSubmit} className="space-y-5">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Project *</label>
                                 {recommendedProjects.length > 0 ? (
-                                    <select
+                                    <ProjectPicker
+                                        label="Project *"
+                                        allowEmpty
+                                        emptyLabel="Select Completed Project"
+                                        updateContext={false}
                                         value={submissionData.projectId}
-                                        onChange={(e) => setSubmissionData(prev => ({ ...prev, projectId: e.target.value }))}
-                                        className="w-full text-xs rounded-xl border border-gray-300 p-2.5 focus:ring-2 focus:ring-indigo-500 font-medium"
-                                        required
-                                    >
-                                        <option value="">Select Completed Project</option>
-                                        {recommendedProjects.map((p) => {
-                                            const pid = p.projectId || p.id;
-                                            return (
-                                                <option key={pid} value={pid}>
-                                                    {p.title || p.projectTitle} (ID: {pid})
-                                                </option>
-                                            );
-                                        })}
-                                    </select>
-                                ) : (
-                                    <input
-                                        type="number"
-                                        placeholder="Project ID"
-                                        value={submissionData.projectId}
-                                        onChange={(e) => setSubmissionData(prev => ({ ...prev, projectId: e.target.value }))}
-                                        className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
-                                        required
+                                        onChange={(pid) => setSubmissionData(prev => ({ ...prev, projectId: pid ? String(pid) : '' }))}
                                     />
+                                ) : (
+                                    <>
+                                        <label className="block text-xs font-bold uppercase text-slate-700 mb-1">Project *</label>
+                                        <input
+                                            type="number"
+                                            placeholder="Project ID"
+                                            value={submissionData.projectId}
+                                            onChange={(e) => setSubmissionData(prev => ({ ...prev, projectId: e.target.value }))}
+                                            className="w-full text-xs rounded-xl border border-gray-300 p-2.5"
+                                            required
+                                        />
+                                    </>
                                 )}
                             </div>
 
@@ -949,7 +951,7 @@ const ProjectFeasibilityPredictor = () => {
                                         <input
                                             type="number"
                                             min="1"
-                                            max="10"
+                                            max="20"
                                             name="team_size"
                                             value={formData.team_size}
                                             onChange={handleSimChange}
@@ -1027,7 +1029,7 @@ const ProjectFeasibilityPredictor = () => {
                                             type="number"
                                             step="0.5"
                                             min="0.0"
-                                            max="10.0"
+                                            max="50.0"
                                             name="previous_experience"
                                             value={formData.previous_experience}
                                             onChange={handleSimChange}
@@ -1042,7 +1044,7 @@ const ProjectFeasibilityPredictor = () => {
                                         <input
                                             type="number"
                                             step="5.0"
-                                            min="10.0"
+                                            min="1.0"
                                             max="1000.0"
                                             name="estimated_effort"
                                             value={formData.estimated_effort}

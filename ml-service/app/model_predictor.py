@@ -26,12 +26,12 @@ FEATURE_RANGES: Dict[str, Dict[str, Any]] = {
     "student_skill_level":      {"min": 1.0,  "max": 4.0,   "type": float},
     "skill_gap":                {"min": 0.0,  "max": 25.0,  "type": float},
     "project_complexity":       {"values": ["EASY", "MEDIUM", "HARD"], "type": str},
-    "team_size":                {"min": 1,    "max": None,  "type": int},
+    "team_size":                {"min": 1,    "max": 20,    "type": int},
     "available_hours_per_week": {"min": 1.0,  "max": 80.0,  "type": float},
     "technology_familiarity":   {"min": 1.0,  "max": 4.0,   "type": float},
     "number_of_requirements":   {"min": 0,    "max": None,  "type": int},
     "number_of_features":       {"min": 0,    "max": None,  "type": int},
-    "previous_experience":      {"min": 0.0,  "max": None,  "type": float},
+    "previous_experience":      {"min": 0.0,  "max": 50.0,  "type": float},
     "estimated_effort":         {"min": 1.0,  "max": None,  "type": float},
 }
 
@@ -194,8 +194,11 @@ class ModelPredictor:
         if hasattr(model, "predict_proba"):
             try:
                 proba = model.predict_proba(X)[0]
-                # Index 1 → FEASIBLE probability
-                probability = float(proba[1]) if len(proba) > 1 else float(proba[0])
+                classes = list(getattr(model, "classes_", []))
+                if 1 in classes:
+                    probability = float(proba[classes.index(1)])
+                elif 0 in classes:
+                    probability = float(1.0 - proba[classes.index(0)])
             except Exception:
                 probability = None
 

@@ -58,7 +58,7 @@ class ProjectRiskAnalysisServiceTest {
         testProfile.setId(2L);
         testProfile.setUser(testUser);
         testProfile.setTeamSize(1);
-        testProfile.setAvailableTimeWeeks(10); // 10 hrs/wk
+        testProfile.setAvailableTimeWeeks(10); // 10 weeks project duration (not hrs/wk)
 
         testProject = new Project();
         testProject.setId(10L);
@@ -221,5 +221,41 @@ class ProjectRiskAnalysisServiceTest {
         assertEquals(4L, overview.getTotalDelayedMilestones());
         assertEquals(2L, overview.getRisksBySeverity().get("LOW"));
         assertEquals(5L, overview.getRisksByCategory().get("SCHEDULE"));
+    }
+
+    @Test
+    void testAssessProjectRisk_UsesCommittedWeeklyHoursNotAvailableTimeWeeks() {
+        // Student has generous 40-week project timeline, but only 4 hrs/wk committed for the project
+        testProfile.setAvailableTimeWeeks(40);
+        testProfile.setTeamSize(2);
+        ProjectTask heavyTask = new ProjectTask();
+        heavyTask.setId(301L);
+        heavyTask.setMilestone(delayedMilestone);
+        heavyTask.setProject(testProject);
+        heavyTask.setStudentProfile(testProfile);
+        heavyTask.setTitle("Core Engine Build");
+        heavyTask.setStatus(TaskStatus.IN_PROGRESS);
+        heavyTask.setEstimatedHours(80.0);
+        heavyTask.setActualHours(0.0);
+
+        when(executionService.getUser("student@test.com")).thenReturn(testUser);
+        when(executionService.resolveStudentProfile(testUser)).thenReturn(testProfile);
+        when(executionService.getAuthorizedProject(10L, testProfile, testUser)).thenReturn(testProject);
+        when(milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(10L, 2L))
+                .thenReturn(Collections.emptyList());
+        when(taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(10L, 2L))
+                .thenReturn(List.of(heavyTask));
+        when(mlDatasetService.findCommittedHoursPerWeek(2L, 10L)).thenReturn(4.0);
+        when(mlServiceClient.getModelStatus()).thenReturn(Map.of("model_available", false));
+        when(assessmentRepository.save(any(ProjectRiskAssessment.class))).thenAnswer(i -> i.getArgument(0));
+        when(riskRepository.saveAll(anyList())).thenAnswer(i -> i.getArgument(0));
+        when(earlyWarningRepository.save(any(EarlyWarning.class))).thenAnswer(i -> i.getArgument(0));
+
+        RiskAssessmentResponse response = riskAnalysisService.assessProjectRisk("student@test.com", 10L);
+
+        assertTrue(response.getIdentifiedRisks().stream()
+                .anyMatch(r -> "Weekly Capacity Deficit".equals(r.getTitle())
+                        && r.getDetectionReason().contains("4.0 hrs/wk")),
+                "Capacity check must use committed 4.0 hrs/wk rather than 40 availableTimeWeeks");
     }
 }

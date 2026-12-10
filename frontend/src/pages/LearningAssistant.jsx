@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import learningService from '../services/learningService';
-import recommendationService from '../services/recommendationService';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker from '../components/ProjectPicker';
 
 const STATUS_COLORS = {
   NOT_STARTED: 'bg-gray-100 text-gray-600',
@@ -16,16 +17,16 @@ const PRIORITY_COLORS = {
 };
 
 export default function LearningAssistant() {
+  const { activeProjectId } = useActiveProject();
   const [paths, setPaths] = useState([]);
   const [selectedPath, setSelectedPath] = useState(null);
-  const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [generating, setGenerating] = useState(false);
   const [adapting, setAdapting] = useState(false);
 
-  const [genForm, setGenForm] = useState({ projectId: '', dailyStudyHours: 1.5 });
+  const [genForm, setGenForm] = useState({ projectId: activeProjectId ? String(activeProjectId) : '', dailyStudyHours: 1.5 });
   const [scoreInputs, setScoreInputs] = useState({});
 
   const loadPaths = useCallback(async () => {
@@ -40,18 +41,9 @@ export default function LearningAssistant() {
     }
   }, []);
 
-  const loadProjects = useCallback(async () => {
-    try {
-      const res = await recommendationService.getRecommendations();
-      const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      setProjects(list.filter(r => r.projectId || r.id));
-    } catch (_) {}
-  }, []);
-
   useEffect(() => {
     loadPaths();
-    loadProjects();
-  }, [loadPaths, loadProjects]);
+  }, [loadPaths]);
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -126,15 +118,14 @@ export default function LearningAssistant() {
             <h2 className="font-semibold text-gray-800 mb-3">Generate Learning Path</h2>
             <form onSubmit={handleGenerate} className="space-y-3">
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Project (optional)</label>
-                <select value={genForm.projectId} onChange={e => setGenForm(f => ({ ...f, projectId: e.target.value }))}
-                  className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-                  <option value="">General (profile & assessment gaps)</option>
-                  {projects.map(p => {
-                    const pid = p.projectId || p.id;
-                    return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
-                  })}
-                </select>
+                <ProjectPicker
+                  label="Project (optional)"
+                  allowEmpty
+                  emptyLabel="General (profile & assessment gaps)"
+                  updateContext={false}
+                  value={genForm.projectId}
+                  onChange={(pid) => setGenForm(f => ({ ...f, projectId: pid ? String(pid) : '' }))}
+                />
               </div>
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Daily Study Hours Budget</label>
@@ -148,7 +139,7 @@ export default function LearningAssistant() {
               </button>
             </form>
             <p className="text-xs text-gray-400 mt-2">
-              Uses transparent rule-based analysis of your real skills, assessments, Phase 13 validation, and roadmap unless an external AI provider is explicitly configured.
+              Uses transparent rule-based analysis of your real skills, assessments, Tech Stack Check, and roadmap unless an external AI provider is explicitly configured.
             </p>
           </div>
 

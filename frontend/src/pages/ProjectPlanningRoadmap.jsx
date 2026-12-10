@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 import techValidationService from '../services/techValidationService';
 import effortEstimationService from '../services/effortEstimationService';
 import roadmapService from '../services/roadmapService';
-import projectRiskService from '../services/projectRiskService';
-import recommendationService from '../services/recommendationService';
 
 // ─── Status & Badge Helpers ───────────────────────────────────────────────────
 
@@ -137,12 +137,12 @@ const ProjectPlanningRoadmap = () => {
     const { user } = useContext(AuthContext);
 
     // Navigation and Project Selection
-    const [projects, setProjects] = useState([]);
-    const [selectedProjectId, setSelectedProjectId] = useState(urlProjectId ? Number(urlProjectId) : null);
-    const [activeTab, setActiveTab] = useState('roadmap'); // 'tech_validation' | 'effort_estimation' | 'roadmap' | 'pipeline_view'
+    const { activeProjectId, setActiveProjectId, projects, loading: loadingProjects } = useActiveProject();
+    const numericUrlId = urlProjectId ? Number(urlProjectId) : null;
+    const selectedProjectId = numericUrlId || activeProjectId;
+    const [activeTab, setActiveTab] = useState('tech_validation'); // 'tech_validation' | 'effort_estimation' | 'roadmap' | 'pipeline_view'
 
     // Loading & Error States
-    const [loadingProjects, setLoadingProjects] = useState(true);
     const [loadingData, setLoadingData] = useState(false);
     const [actionLoading, setActionLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -164,46 +164,12 @@ const ProjectPlanningRoadmap = () => {
     const [roadmap, setRoadmap] = useState(null);
     const [expandedMilestones, setExpandedMilestones] = useState({});
 
-    // Task Action Modals (Integrated with Phase 11)
-    const [showEffortModal, setShowEffortModal] = useState(false);
-    const [selectedTaskForEffort, setSelectedTaskForEffort] = useState(null);
-    const [effortLogForm, setEffortLogForm] = useState({
-        hoursSpent: 2.0,
-        logDate: new Date().toISOString().split('T')[0],
-        description: ''
-    });
-
-    const [showStatusModal, setShowStatusModal] = useState(false);
-    const [selectedTaskForStatus, setSelectedTaskForStatus] = useState(null);
-    const [statusUpdateForm, setStatusUpdateForm] = useState({
-        status: 'IN_PROGRESS',
-        isBlocked: false,
-        blockerReason: ''
-    });
-
-    // ─── Fetch Projects on Mount ───────────────────────────────────────────────
+    // ─── Sync URL projectId into ActiveProjectContext without re-fetching recommendations ──
     useEffect(() => {
-        const fetchProjects = async () => {
-            setLoadingProjects(true);
-            try {
-                const res = await recommendationService.getRecommendations();
-                const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-                setProjects(list);
-                if (list.length > 0) {
-                    if (!selectedProjectId) {
-                        const firstId = list[0].projectId || list[0].id;
-                        setSelectedProjectId(Number(firstId));
-                    }
-                }
-            } catch (err) {
-                console.error('Error fetching student projects:', err);
-            } finally {
-                setLoadingProjects(false);
-            }
-        };
-
-        fetchProjects();
-    }, [selectedProjectId]);
+        if (numericUrlId && numericUrlId !== activeProjectId) {
+            setActiveProjectId(numericUrlId);
+        }
+    }, [numericUrlId, activeProjectId, setActiveProjectId]);
 
     // ─── Load Data for Selected Project ────────────────────────────────────────
     const loadProjectData = useCallback(async (projId) => {
@@ -259,13 +225,16 @@ const ProjectPlanningRoadmap = () => {
     useEffect(() => {
         if (selectedProjectId) {
             loadProjectData(selectedProjectId);
+        } else {
+            setTechValidation(null);
+            setEffortEstimation(null);
+            setRoadmap(null);
         }
     }, [selectedProjectId, loadProjectData]);
 
-    const handleProjectChange = (e) => {
-        const id = Number(e.target.value);
-        setSelectedProjectId(id);
-        navigate(`/roadmap/${id}`);
+    const handleProjectChange = (pid) => {
+        setActiveProjectId(pid);
+        navigate(pid ? `/roadmap/${pid}` : '/roadmap');
     };
 
     // ─── Phase 13: Validate Tech Stack ─────────────────────────────────────────
@@ -373,73 +342,6 @@ const ProjectPlanningRoadmap = () => {
         }));
     };
 
-    const handleOpenEffortModal = (task) => {
-        setSelectedTaskForEffort(task);
-        setEffortLogForm({
-            hoursSpent: 2.0,
-            logDate: new Date().toISOString().split('T')[0],
-            description: `Worked on ${task.title}`
-        });
-        setShowEffortModal(true);
-    };
-
-    const handleSubmitEffort = async (e) => {
-        e.preventDefault();
-        if (!selectedTaskForEffort) return;
-        setActionLoading(true);
-        try {
-            await projectRiskService.logEffort(selectedTaskForEffort.id, effortLogForm);
-            setShowEffortModal(false);
-            setSuccessMessage(`Logged ${effortLogForm.hoursSpent} hours on "${selectedTaskForEffort.title}"`);
-            setTimeout(() => setSuccessMessage(null), 4000);
-            // Refresh roadmap data
-            const updatedRoadmap = await roadmapService.getRoadmap(selectedProjectId);
-            setRoadmap(updatedRoadmap);
-        } catch (err) {
-            setError(err.response?.data?.message || err.message || 'Failed to log effort.');
-        } finally {
-            setActionLoading(false);
-        }
-    };
-
-    const handleOpenStatusModal = (task) => {
-        setSelectedTaskForStatus(task);
-        setStatusUpdateForm({
-            status: task.status || 'IN_PROGRESS',
-            isBlocked: task.isBlocked || false,
-            blockerReason: task.blockerReason || ''
-        });
-        setShowStatusModal(true);
-    };
-
-    const handleSubmitStatus = async (e) => {
-        e.preventDefault();
-        if (!selectedTaskForStatus) return;
-        setActionLoading(true);
-        try {
-            await projectRiskService.updateTask(selectedTaskForStatus.id, {
-                title: selectedTaskForStatus.title,
-                description: selectedTaskForStatus.description,
-                priority: selectedTaskForStatus.priority,
-                estimatedHours: selectedTaskForStatus.estimatedHours,
-                dueDate: selectedTaskForStatus.dueDate,
-                status: statusUpdateForm.status,
-                isBlocked: statusUpdateForm.isBlocked,
-                blockerReason: statusUpdateForm.isBlocked ? statusUpdateForm.blockerReason : null
-            });
-            setShowStatusModal(false);
-            setSuccessMessage(`Updated task status for "${selectedTaskForStatus.title}"`);
-            setTimeout(() => setSuccessMessage(null), 4000);
-            // Refresh roadmap data
-            const updatedRoadmap = await roadmapService.getRoadmap(selectedProjectId);
-            setRoadmap(updatedRoadmap);
-        } catch (err) {
-            setError(err.response?.data?.message || err.message || 'Failed to update task.');
-        } finally {
-            setActionLoading(false);
-        }
-    };
-
     const currentProject = projects.find(p => (p.projectId || p.id) === selectedProjectId);
 
     const completedTasksTotal = roadmap?.milestones?.reduce(
@@ -460,7 +362,7 @@ const ProjectPlanningRoadmap = () => {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div>
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-xs font-semibold uppercase tracking-wider mb-3">
-                            <span>Phases 13, 14 & 15</span>
+                            <span>Tech Stack Check · Effort Estimate · Roadmap</span>
                             <span>•</span>
                             <span>Full Engineering Pipeline</span>
                         </div>
@@ -474,32 +376,12 @@ const ProjectPlanningRoadmap = () => {
 
                     {/* Project Selector */}
                     <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/15 min-w-[280px]">
-                        <label className="block text-xs font-medium text-indigo-200 mb-2">
-                            Select Active Project:
-                        </label>
-                        {loadingProjects ? (
-                            <div className="text-xs text-indigo-200 animate-pulse">Loading projects...</div>
-                        ) : projects.length > 0 ? (
-                            <select
-                                value={selectedProjectId || ''}
-                                onChange={handleProjectChange}
-                                className="w-full bg-white/90 text-gray-900 text-sm font-semibold rounded-lg px-3 py-2 border-0 shadow focus:ring-2 focus:ring-indigo-400"
-                            >
-                                {projects.map(p => {
-                                    const id = p.projectId || p.id;
-                                    const title = p.title || p.projectTitle || `Project #${id}`;
-                                    return (
-                                        <option key={id} value={id}>
-                                            {title}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                        ) : (
-                            <div className="text-xs text-indigo-300">
-                                No projects found. Complete your profile and recommendations first!
-                            </div>
-                        )}
+                        <ProjectPicker
+                            variant="dark"
+                            label="Select Active Project:"
+                            value={selectedProjectId}
+                            onChange={handleProjectChange}
+                        />
 
                         {currentProject && (
                             <div className="mt-2 flex items-center justify-between text-xs text-indigo-200">
@@ -520,14 +402,14 @@ const ProjectPlanningRoadmap = () => {
                         className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center gap-1.5"
                     >
                         <span>🛡️</span>
-                        <span>Phase 11 Risk Center</span>
+                        <span>Risk Center</span>
                     </Link>
                     <Link
                         to="/predict"
                         className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center gap-1.5"
                     >
                         <span>🎯</span>
-                        <span>Phase 10 Feasibility Predictor</span>
+                        <span>Feasibility Predictor</span>
                     </Link>
                     <Link
                         to="/assessments"
@@ -559,25 +441,18 @@ const ProjectPlanningRoadmap = () => {
                 </div>
             )}
 
+            {!selectedProjectId && !loadingProjects ? (
+                user?.role === 'STUDENT' ? (
+                    <EmptyProjectState />
+                ) : (
+                    <div className="bg-white rounded-2xl border border-gray-200 p-8 text-center text-sm text-gray-600">
+                        Switch to a student account to manage project roadmaps.
+                    </div>
+                )
+            ) : (
+            <>
             {/* ─── Navigation Tabs ─── */}
             <div className="flex border-b border-gray-200 overflow-x-auto gap-2 text-sm font-semibold">
-                <button
-                    onClick={() => setActiveTab('roadmap')}
-                    className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
-                        activeTab === 'roadmap'
-                            ? 'border-indigo-600 text-indigo-600'
-                            : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
-                >
-                    <span>🗺️</span>
-                    <span>Roadmap & Milestones (Phase 15)</span>
-                    {roadmap && (
-                        <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                            {completedTasksTotal}/{totalTasksTotal}
-                        </span>
-                    )}
-                </button>
-
                 <button
                     onClick={() => setActiveTab('tech_validation')}
                     className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
@@ -587,7 +462,7 @@ const ProjectPlanningRoadmap = () => {
                     }`}
                 >
                     <span>🛠️</span>
-                    <span>Tech Stack Validation (Phase 13)</span>
+                    <span>Tech Check</span>
                     {techValidation && (
                         <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">
                             {techValidation.overallScore}%
@@ -604,7 +479,7 @@ const ProjectPlanningRoadmap = () => {
                     }`}
                 >
                     <span>⏱️</span>
-                    <span>Effort & Time Estimation (Phase 14)</span>
+                    <span>Effort</span>
                     {effortEstimation && (
                         <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                             {effortEstimation.totalEstimatedHours}h
@@ -613,16 +488,35 @@ const ProjectPlanningRoadmap = () => {
                 </button>
 
                 <button
-                    onClick={() => setActiveTab('pipeline_view')}
+                    onClick={() => setActiveTab('roadmap')}
                     className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
-                        activeTab === 'pipeline_view'
+                        activeTab === 'roadmap'
                             ? 'border-indigo-600 text-indigo-600'
                             : 'border-transparent text-gray-500 hover:text-gray-700'
                     }`}
                 >
-                    <span>⚡</span>
-                    <span>Integrated Architecture</span>
+                    <span>🗺️</span>
+                    <span>Roadmap</span>
+                    {roadmap && (
+                        <span className="ml-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                            {completedTasksTotal}/{totalTasksTotal}
+                        </span>
+                    )}
                 </button>
+
+                {(user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN') && (
+                    <button
+                        onClick={() => setActiveTab('pipeline_view')}
+                        className={`pb-3 px-4 border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
+                            activeTab === 'pipeline_view'
+                                ? 'border-indigo-600 text-indigo-600'
+                                : 'border-transparent text-gray-500 hover:text-gray-700'
+                        }`}
+                    >
+                        <span>⚡</span>
+                        <span>Integrated Architecture</span>
+                    </button>
+                )}
             </div>
 
             {/* ─── TAB 1: TECH STACK VALIDATION (PHASE 13) ─── */}
@@ -633,7 +527,7 @@ const ProjectPlanningRoadmap = () => {
                         <div>
                             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                 <span>🛠️</span>
-                                <span>Phase 13 — Architectural Technology Stack Validation</span>
+                                <span>Tech Stack Check — Architectural Validation</span>
                             </h2>
                             <p className="text-xs text-gray-500 mt-1">
                                 Validates project technologies against student skill profiles, assessment benchmarks, architecture layers, and known conflicts.
@@ -886,10 +780,10 @@ const ProjectPlanningRoadmap = () => {
                         <div>
                             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                 <span>⏱️</span>
-                                <span>Phase 14 — Transparent Effort & Duration Estimation Engine</span>
+                                <span>Effort Estimate — Duration & Workload Engine</span>
                             </h2>
                             <p className="text-xs text-gray-500 mt-1">
-                                Algorithmic estimation based on requirements count, architectural complexity, learning curve buffers from Phase 13, and Brooks' law team capacity factor.
+                                Algorithmic estimation based on requirements count, architectural complexity, learning curve buffers from Tech Stack Check, and Brooks' law team capacity factor.
                             </p>
                         </div>
 
@@ -1017,7 +911,7 @@ const ProjectPlanningRoadmap = () => {
                                         <span className="text-sm font-semibold text-gray-500">factors</span>
                                     </div>
                                     <div className="text-xs text-gray-500 mt-2">
-                                        Requires risk mitigation in Phase 11
+                                        Requires risk mitigation in Risk Center
                                     </div>
                                 </div>
                             </div>
@@ -1157,10 +1051,10 @@ const ProjectPlanningRoadmap = () => {
                         <div>
                             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                 <span>🗺️</span>
-                                <span>Phase 15 — Personalized Engineering Roadmap & Execution</span>
+                                <span>Roadmap — Personalized Schedule & Execution</span>
                             </h2>
                             <p className="text-xs text-gray-500 mt-1">
-                                Granular engineering milestones and actionable tasks mapped directly into Phase 11 execution entities. Log effort and update statuses in real-time.
+                                Granular engineering milestones and actionable tasks mapped directly into Execution tracking. Log effort and update statuses in real-time.
                             </p>
                         </div>
 
@@ -1254,19 +1148,13 @@ const ProjectPlanningRoadmap = () => {
                                                 {roadmap.nextActionableTask.description}
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-2">
-                                            <button
-                                                onClick={() => handleOpenStatusModal(roadmap.nextActionableTask)}
-                                                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm whitespace-nowrap"
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <Link
+                                                to={selectedProjectId ? `/risks/${selectedProjectId}` : '/risks'}
+                                                className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm whitespace-nowrap transition-colors"
                                             >
-                                                Update Status
-                                            </button>
-                                            <button
-                                                onClick={() => handleOpenEffortModal(roadmap.nextActionableTask)}
-                                                className="px-3 py-1.5 bg-white border border-gray-300 hover:border-indigo-400 text-gray-700 hover:text-indigo-700 text-xs font-semibold rounded-lg shadow-sm whitespace-nowrap"
-                                            >
-                                                Log Effort
-                                            </button>
+                                                Manage tasks and log effort →
+                                            </Link>
                                         </div>
                                     </div>
                                 )}
@@ -1329,7 +1217,7 @@ const ProjectPlanningRoadmap = () => {
                                                 <div className="border-t border-gray-100 bg-gray-50/40 p-5 space-y-3">
                                                     <div className="flex justify-between items-center text-xs font-semibold text-gray-500 uppercase tracking-wider pb-1">
                                                         <span>Granular Engineering Tasks ({tasks.length})</span>
-                                                        <span>Phase 11 Execution Entity</span>
+                                                        <span>Execution Task</span>
                                                     </div>
 
                                                     {tasks.length > 0 ? (
@@ -1388,20 +1276,14 @@ const ProjectPlanningRoadmap = () => {
                                                                         </div>
                                                                     </div>
 
-                                                                    {/* Action Buttons for Task */}
-                                                                    <div className="flex sm:flex-col items-center gap-2 flex-shrink-0 self-end sm:self-center">
-                                                                        <button
-                                                                            onClick={() => handleOpenStatusModal(task)}
-                                                                            className="px-3 py-1 bg-white hover:bg-gray-50 text-indigo-600 border border-indigo-200 hover:border-indigo-400 text-xs font-semibold rounded-lg shadow-2xs transition-colors"
+                                                                    {/* Link to Execution for Task updates */}
+                                                                    <div className="flex items-center flex-shrink-0 self-end sm:self-center">
+                                                                        <Link
+                                                                            to={selectedProjectId ? `/risks/${selectedProjectId}` : '/risks'}
+                                                                            className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap"
                                                                         >
-                                                                            Status
-                                                                        </button>
-                                                                        <button
-                                                                            onClick={() => handleOpenEffortModal(task)}
-                                                                            className="px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-lg shadow-2xs transition-colors"
-                                                                        >
-                                                                            + Log Hours
-                                                                        </button>
+                                                                            Manage tasks and log effort →
+                                                                        </Link>
                                                                     </div>
                                                                 </div>
                                                             ))}
@@ -1425,7 +1307,7 @@ const ProjectPlanningRoadmap = () => {
                                 No Engineering Roadmap Generated Yet
                             </h3>
                             <p className="text-sm text-gray-500 max-w-md mx-auto">
-                                Generate your personalized engineering roadmap to break down your project into 6 standard milestones and granular tasks, integrated with Phase 11 execution and risk scoring.
+                                Generate your personalized engineering roadmap to break down your project into 6 standard milestones and granular tasks, integrated with Execution and Risk Center scoring.
                             </p>
                             <button
                                 onClick={handleGenerateRoadmap}
@@ -1515,180 +1397,26 @@ const ProjectPlanningRoadmap = () => {
                     </div>
                 </div>
             )}
-
-            {/* ─── MODAL: LOG EFFORT (PHASE 11 INTEGRATION) ─── */}
-            {showEffortModal && selectedTaskForEffort && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <span className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">
-                                    Phase 11 Task Execution
-                                </span>
-                                <h3 className="text-base font-bold text-gray-900">
-                                    Log Effort: {selectedTaskForEffort.title}
-                                </h3>
-                            </div>
-                            <button
-                                onClick={() => setShowEffortModal(false)}
-                                className="text-gray-400 hover:text-gray-600 font-bold"
-                            >
-                                ✕
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSubmitEffort} className="space-y-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                    Hours Spent:
-                                </label>
-                                <input
-                                    type="number"
-                                    min="0.25"
-                                    max="24"
-                                    step="0.25"
-                                    required
-                                    value={effortLogForm.hoursSpent}
-                                    onChange={(e) => setEffortLogForm({ ...effortLogForm, hoursSpent: parseFloat(e.target.value) })}
-                                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-indigo-500"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                    Date:
-                                </label>
-                                <input
-                                    type="date"
-                                    required
-                                    value={effortLogForm.logDate}
-                                    onChange={(e) => setEffortLogForm({ ...effortLogForm, logDate: e.target.value })}
-                                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-indigo-500"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                    Work Description:
-                                </label>
-                                <textarea
-                                    rows="3"
-                                    required
-                                    value={effortLogForm.description}
-                                    onChange={(e) => setEffortLogForm({ ...effortLogForm, description: e.target.value })}
-                                    placeholder="Describe the engineering progress achieved..."
-                                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-indigo-500"
-                                />
-                            </div>
-
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowEffortModal(false)}
-                                    className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-50"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={actionLoading}
-                                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 text-white text-sm font-semibold rounded-lg shadow-sm"
-                                >
-                                    {actionLoading ? 'Saving...' : 'Save Effort Log'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+            </>
             )}
 
-            {/* ─── MODAL: UPDATE TASK STATUS (PHASE 11 INTEGRATION) ─── */}
-            {showStatusModal && selectedTaskForStatus && (
-                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <span className="text-[11px] font-bold text-indigo-600 uppercase tracking-wider">
-                                    Phase 11 Task Execution
-                                </span>
-                                <h3 className="text-base font-bold text-gray-900">
-                                    Update Status: {selectedTaskForStatus.title}
-                                </h3>
-                            </div>
-                            <button
-                                onClick={() => setShowStatusModal(false)}
-                                className="text-gray-400 hover:text-gray-600 font-bold"
-                            >
-                                ✕
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSubmitStatus} className="space-y-4">
-                            <div>
-                                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                                    Execution Status:
-                                </label>
-                                <select
-                                    value={statusUpdateForm.status}
-                                    onChange={(e) => setStatusUpdateForm({ ...statusUpdateForm, status: e.target.value })}
-                                    className="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-indigo-500"
-                                >
-                                    <option value="NOT_STARTED">NOT_STARTED</option>
-                                    <option value="IN_PROGRESS">IN_PROGRESS</option>
-                                    <option value="COMPLETED">COMPLETED</option>
-                                    <option value="BLOCKED">BLOCKED</option>
-                                </select>
-                            </div>
-
-                            <div className="flex items-center gap-2 pt-1">
-                                <input
-                                    type="checkbox"
-                                    id="isBlockedCheckbox"
-                                    checked={statusUpdateForm.isBlocked}
-                                    onChange={(e) => setStatusUpdateForm({ ...statusUpdateForm, isBlocked: e.target.checked })}
-                                    className="w-4 h-4 text-rose-600 border-gray-300 rounded focus:ring-rose-500"
-                                />
-                                <label htmlFor="isBlockedCheckbox" className="text-xs font-semibold text-gray-700">
-                                    Mark as Blocked (Feeds Risk Scoring)
-                                </label>
-                            </div>
-
-                            {statusUpdateForm.isBlocked && (
-                                <div>
-                                    <label className="block text-xs font-semibold text-rose-700 mb-1">
-                                        Blocker Reason:
-                                    </label>
-                                    <textarea
-                                        rows="2"
-                                        required
-                                        value={statusUpdateForm.blockerReason}
-                                        onChange={(e) => setStatusUpdateForm({ ...statusUpdateForm, blockerReason: e.target.value })}
-                                        placeholder="Explain the impediment or technical bottleneck..."
-                                        className="w-full bg-white border border-rose-300 rounded-lg px-3 py-2 text-sm text-gray-900 focus:ring-2 focus:ring-rose-500"
-                                    />
-                                </div>
-                            )}
-
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowStatusModal(false)}
-                                    className="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-50"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={actionLoading}
-                                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 text-white text-sm font-semibold rounded-lg shadow-sm"
-                                >
-                                    {actionLoading ? 'Updating...' : 'Update Task Status'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+            {/* Next Step Journey Card */}
+            <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
+                    <h3 className="text-base font-bold text-gray-900 mt-0.5">Execute tasks and monitor risks</h3>
+                    <p className="text-xs text-gray-600 mt-0.5">
+                        Manage milestones, update task progress, log hours, and track project risk mitigation actions.
+                    </p>
                 </div>
-            )}
+                <Link
+                    to={selectedProjectId ? `/risks/${selectedProjectId}` : '/risks'}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
+                >
+                    <span>Next: Execution &amp; Risks</span>
+                    <span>→</span>
+                </Link>
+            </div>
         </div>
     );
 };

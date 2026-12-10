@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
+import { Link } from 'react-router-dom';
 import qualityService from '../services/qualityService';
-import recommendationService from '../services/recommendationService';
 import { AuthContext } from '../context/AuthContext';
+import { useActiveProject } from '../context/ActiveProjectContext';
+import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 
 const CHECK_STATUS_COLORS = {
   PASSED: 'bg-green-100 text-green-700',
@@ -20,9 +22,9 @@ const EVIDENCE_BADGE = {
 export default function ProjectQualityDefense() {
   const { user } = useContext(AuthContext);
   const isAdmin = user?.role === 'ROLE_ADMIN';
+  const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
+  const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
 
-  const [projects, setProjects] = useState([]);
-  const [selectedProjectId, setSelectedProjectId] = useState('');
   const [audit, setAudit] = useState(null);
   const [defensePrep, setDefensePrep] = useState(null);
   const [qualityHistory, setQualityHistory] = useState([]);
@@ -42,14 +44,6 @@ export default function ProjectQualityDefense() {
   const [practiceAnswers, setPracticeAnswers] = useState({});
   const [latestFeedback, setLatestFeedback] = useState({});
 
-  const loadProjects = useCallback(async () => {
-    try {
-      const res = await recommendationService.getRecommendations();
-      const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
-      setProjects(list.filter(r => r.projectId || r.id));
-    } catch (_) {}
-  }, []);
-
   const loadQualityConfig = useCallback(async () => {
     try {
       const res = await qualityService.getQualityConfig();
@@ -58,9 +52,8 @@ export default function ProjectQualityDefense() {
   }, []);
 
   useEffect(() => {
-    loadProjects();
     loadQualityConfig();
-  }, [loadProjects, loadQualityConfig]);
+  }, [loadQualityConfig]);
 
   const loadQualityAudit = useCallback(async (pid) => {
     if (!pid) return;
@@ -98,18 +91,21 @@ export default function ProjectQualityDefense() {
     }
   }, []);
 
-  const handleProjectChange = (pid) => {
-    setSelectedProjectId(pid);
+  useEffect(() => {
     setAudit(null);
     setDefensePrep(null);
     setQualityHistory([]);
     setError('');
     setSuccess('');
-    if (pid) {
-      loadQualityAudit(pid);
-      loadQualityEvalHistory(pid);
-      loadDefensePrep(pid);
+    if (activeProjectId) {
+      loadQualityAudit(activeProjectId);
+      loadQualityEvalHistory(activeProjectId);
+      loadDefensePrep(activeProjectId);
     }
+  }, [activeProjectId, loadQualityAudit, loadQualityEvalHistory, loadDefensePrep]);
+
+  const handleProjectChange = (pid) => {
+    setActiveProjectId(pid);
   };
 
   const handleRunAudit = async () => {
@@ -118,7 +114,7 @@ export default function ProjectQualityDefense() {
     try {
       const res = await qualityService.runQualityAudit(selectedProjectId);
       setAudit(res.data);
-      setSuccess('Phase 18 Quality audit evaluated from project database records!');
+      setSuccess('Quality Checks audit evaluated from project database records!');
     } catch (e) {
       setError(e.response?.data?.message || e.message);
     } finally {
@@ -133,7 +129,7 @@ export default function ProjectQualityDefense() {
       await qualityService.evaluateQuality(selectedProjectId);
       await loadQualityEvalHistory(selectedProjectId);
       await loadQualityAudit(selectedProjectId);
-      setSuccess('Phase 22 Quality evaluation computed and stored!');
+      setSuccess('Quality Score evaluation computed and stored!');
     } catch (e) {
       setError(e.response?.data?.message || e.message);
     } finally {
@@ -244,7 +240,7 @@ export default function ProjectQualityDefense() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">🎯 Quality Evaluation & Technical Defense</h1>
         <p className="text-gray-500 text-sm mt-1">
-          Integrated Phase 18 Quality Audit, Phase 22 Weighted Quality Evaluation, and Phase 23 Technical Viva Defense Coach.
+          Integrated Quality Checks, weighted Quality Score evaluation, and Viva Prep coach.
         </p>
       </div>
 
@@ -252,24 +248,20 @@ export default function ProjectQualityDefense() {
       {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{success}</div>}
 
       <div className="bg-white rounded-xl shadow-sm border p-4 mb-6">
-        <label className="text-sm font-medium text-gray-700 block mb-2">Select Project</label>
-        <select value={selectedProjectId} onChange={e => handleProjectChange(e.target.value)}
-          className="w-full px-3 py-2 border rounded-lg text-sm bg-white">
-          <option value="">Choose a project...</option>
-          {projects.map(p => {
-            const pid = p.projectId || p.id;
-            return <option key={pid} value={pid}>{p.projectTitle || p.title || p.projectName}</option>;
-          })}
-        </select>
+        <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
       </div>
+
+      {!selectedProjectId && !loading && !loadingProjects && user?.role === 'STUDENT' && (
+        <EmptyProjectState />
+      )}
 
       {selectedProjectId && (
         <>
           <div className="flex border-b mb-6 overflow-x-auto">
             {[
-              { key: 'quality', label: '✅ Phase 18 Quality Audit' },
-              { key: 'evaluation', label: '📊 Phase 22 Quality Evaluation' },
-              { key: 'defense', label: '🎓 Phase 23 Technical Defense & Viva' },
+              { key: 'quality', label: '✅ Quality Checks' },
+              { key: 'evaluation', label: '📊 Quality Score' },
+              { key: 'defense', label: '🎓 Viva Prep & Defense' },
             ].map(tab => (
               <button key={tab.key} onClick={() => setActiveTab(tab.key)}
                 className={`px-5 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${activeTab === tab.key
@@ -368,9 +360,9 @@ export default function ProjectQualityDefense() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-800">Phase 22 — Comprehensive Quality Evaluation</h2>
+                  <h2 className="text-lg font-semibold text-gray-800">Quality Score — Comprehensive Evaluation</h2>
                   <p className="text-xs text-gray-500">
-                    Combines Phase 18 checks and Phase 21 traceability with configurable weights. Unavailable static-code checks stay NOT_AVAILABLE.
+                    Combines Quality Checks and traceability matrix with configurable weights. Unavailable static-code checks stay NOT_AVAILABLE.
                   </p>
                 </div>
                 <button onClick={handleEvaluateQuality} disabled={evaluatingQuality}
@@ -664,6 +656,24 @@ export default function ProjectQualityDefense() {
           )}
         </>
       )}
+
+      {/* Next Step Journey Card */}
+      <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
+          <h3 className="text-base font-bold text-gray-900 mt-0.5">Generate your final readiness report</h3>
+          <p className="text-xs text-gray-600 mt-0.5">
+            Consolidate feasibility, roadmap, risk, traceability, quality, and defense evidence into your final readiness assessment.
+          </p>
+        </div>
+        <Link
+          to="/readiness"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
+        >
+          <span>Next: Final Readiness Report</span>
+          <span>→</span>
+        </Link>
+      </div>
     </div>
   );
 }

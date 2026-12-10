@@ -61,6 +61,8 @@ const MlModelManagement = () => {
                 await loadData();
             } else if (res.data?.status === 'TRAINING_BLOCKED') {
                 setMessage(res.data.message || 'Training blocked by dataset readiness gate.');
+            } else if (res.data?.status === 'TRAINING_QUALITY_REJECTED') {
+                setError(res.data.message || 'Trained candidate rejected by minimum quality gate and not activated.');
             }
         } catch (err) {
             setError('Failed to trigger training: ' + (err.response?.data?.message || err.message));
@@ -179,6 +181,11 @@ const MlModelManagement = () => {
 
                 <p className="text-sm text-gray-600 mb-6">
                     {modelStatus?.message || 'Readiness gate requires verified authentic student-project outcome records before training.'}
+                    {modelStatus?.datasetFingerprint && (
+                        <span className="block text-xs text-gray-400 font-mono mt-1">
+                            Dataset Fingerprint (SHA-256): {modelStatus.datasetFingerprint}
+                        </span>
+                    )}
                 </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

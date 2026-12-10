@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { Link } from 'react-router-dom';
+import { ActiveProjectContext } from '../context/ActiveProjectContext';
 import recommendationService from '../services/recommendationService';
 import mlDatasetService from '../services/mlDatasetService';
 
@@ -40,12 +41,19 @@ const levelBadgeColor = (level) => {
 // ─── Project Detail Dossier Modal ─────────────────────────────────────────────
 
 const ProjectDetailModal = ({ project, onClose }) => {
-    if (!project) return null;
-
     const [regHours, setRegHours] = useState(15);
     const [isRegistering, setIsRegistering] = useState(false);
+    const activeProjectCtx = useContext(ActiveProjectContext);
     const [regMessage, setRegMessage] = useState('');
     const [regError, setRegError] = useState('');
+
+    useEffect(() => {
+        setRegMessage('');
+        setRegError('');
+        setIsRegistering(false);
+    }, [project?.projectId]);
+
+    if (!project) return null;
 
     const handleRegister = async () => {
         setIsRegistering(true);
@@ -56,7 +64,9 @@ const ProjectDetailModal = ({ project, onClose }) => {
                 projectId: project.projectId,
                 availableHoursPerWeek: Number(regHours)
             });
-            setRegMessage('✓ Project successfully registered into ML dataset as pending outcome!');
+            activeProjectCtx?.setActiveProjectId?.(project.projectId);
+            activeProjectCtx?.refreshProjects?.();
+            setRegMessage('✓ Project selected and snapshot saved for feasibility tracking.');
         } catch (err) {
             setRegError(err.response?.data?.message || 'Failed to register project.');
         } finally {
@@ -89,8 +99,12 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                     💡 AI Generated
                                 </span>
                             )}
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                                Quality Score: {project.qualityScore ? Math.round(project.qualityScore) : 85}/100
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                project.qualityScore != null
+                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                                    : 'bg-gray-700/60 text-gray-300 border-gray-500/40'
+                            }`}>
+                                Quality Score: {project.qualityScore != null ? `${Math.round(project.qualityScore)}/100` : 'Not evaluated'}
                             </span>
                             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-white/90">
                                 {project.domainName || 'General Engineering'}
@@ -120,8 +134,12 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                 <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">
                                     Suitability: {Math.round(project.suitabilityScore || project.matchScore)}%
                                 </span>
-                                <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                    Feasibility: {Math.round(project.feasibilityScore || 85)}%
+                                <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold border ${
+                                    project.feasibilityScore != null
+                                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                        : 'bg-gray-100 text-gray-600 border-gray-200'
+                                }`}>
+                                    Feasibility: {project.feasibilityScore != null ? `${Math.round(project.feasibilityScore)}%` : 'Not evaluated'}
                                 </span>
                                 <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-900 text-white shadow-sm">
                                     Overall: {Math.round(project.matchScore)}% Match
@@ -303,9 +321,16 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                 </p>
                                 <ul className="space-y-1.5 text-amber-950">
                                     {project.identifiedGaps.map((gap, i) => (
-                                        <li key={i} className="flex items-start gap-2">
-                                            <span className="text-amber-600 font-bold shrink-0">•</span>
-                                            <span>{gap}</span>
+                                        <li key={i} className="flex items-start justify-between gap-2">
+                                            <Link
+                                                to="/learning"
+                                                onClick={onClose}
+                                                className="flex items-start gap-2 text-amber-950 hover:text-indigo-700 hover:underline font-medium transition-colors"
+                                            >
+                                                <span className="text-amber-600 font-bold shrink-0">•</span>
+                                                <span>{gap}</span>
+                                                <span className="text-indigo-600 text-[11px] font-semibold shrink-0 ml-1">Learn →</span>
+                                            </Link>
                                         </li>
                                     ))}
                                 </ul>
@@ -336,8 +361,15 @@ const ProjectDetailModal = ({ project, onClose }) => {
 
                 {/* Registration Alerts */}
                 {regMessage && (
-                    <div className="mx-6 my-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
-                        {regMessage}
+                    <div className="mx-6 my-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span>{regMessage}</span>
+                        <Link
+                            to={`/roadmap/${project.projectId}`}
+                            onClick={onClose}
+                            className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shrink-0 text-center"
+                        >
+                            Go to Roadmap →
+                        </Link>
                     </div>
                 )}
                 {regError && (
@@ -348,27 +380,31 @@ const ProjectDetailModal = ({ project, onClose }) => {
 
                 {/* Modal Footer */}
                 <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 flex-wrap">
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600">
-                            <label htmlFor="avail-hrs-input" className="font-semibold text-slate-700">Avail Hrs/Wk:</label>
-                            <input
-                                id="avail-hrs-input"
-                                type="number"
-                                min={1}
-                                max={80}
-                                value={regHours}
-                                onChange={(e) => setRegHours(e.target.value)}
-                                className="w-16 px-2 py-1 text-xs border rounded-lg bg-white font-medium"
-                            />
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-3 flex-wrap">
+                            <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                                <label htmlFor="avail-hrs-input" className="font-semibold text-slate-700">Avail Hrs/Wk:</label>
+                                <input
+                                    id="avail-hrs-input"
+                                    type="number"
+                                    min={1}
+                                    max={80}
+                                    value={regHours}
+                                    onChange={(e) => setRegHours(e.target.value)}
+                                    className="w-16 px-2 py-1 text-xs border rounded-lg bg-white font-medium"
+                                />
+                            </div>
+                            <button
+                                onClick={handleRegister}
+                                disabled={isRegistering}
+                                className="px-4 py-2 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1"
+                            >
+                                <span>{isRegistering ? 'Selecting...' : 'Select this project and start planning'}</span>
+                            </button>
                         </div>
-                        <button
-                            onClick={handleRegister}
-                            disabled={isRegistering}
-                            className="px-4 py-2 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1"
-                        >
-                            <span>📝</span>
-                            <span>{isRegistering ? 'Registering...' : 'Register Project for ML Tracking'}</span>
-                        </button>
+                        <p className="text-[11px] text-slate-500">
+                            Selecting a project saves a snapshot used for feasibility tracking.
+                        </p>
                     </div>
 
                     <button
@@ -515,6 +551,7 @@ const GenerationHistoryModal = ({ isOpen, onClose, onSelectProjectId }) => {
 // ─── Main Unified Recommendations Component ──────────────────────────────────
 
 const ProjectRecommendations = () => {
+    const activeProjectCtx = useContext(ActiveProjectContext);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -532,6 +569,39 @@ const ProjectRecommendations = () => {
     const [generating, setGenerating] = useState(false);
     const [generationStatus, setGenerationStatus] = useState(null);
 
+    const parseRecommendationError = (err) => {
+        const status = err?.response?.status;
+        const rawMsg = err?.response?.data?.message || err?.response?.data?.error || '';
+        const lower = rawMsg.toLowerCase();
+
+        if (lower.includes('profile')) {
+            return {
+                missing: 'profile',
+                title: 'Student Profile Needed',
+                message: rawMsg || 'Complete your student profile (branch, domain, skills, and availability) before viewing project recommendations.',
+            };
+        }
+        if (lower.includes('assessment') || lower.includes('quiz')) {
+            return {
+                missing: 'assessments',
+                title: 'Skill Assessment Needed',
+                message: rawMsg || 'Complete a skill assessment so we can evaluate your proficiency and recommend matching projects.',
+            };
+        }
+        if (status === 400 || status === 404) {
+            return {
+                missing: 'unknown',
+                title: 'Setup Required Before Recommendations',
+                message: rawMsg || 'Unable to load recommendations right now. Please check that your profile and assessments are saved.',
+            };
+        }
+        return {
+            missing: 'unknown',
+            title: 'Unable to Load Recommendations',
+            message: rawMsg || 'Unable to load recommendations right now. Please try again.',
+        };
+    };
+
     const fetchRecommendations = async (forceRefresh = false) => {
         setLoading(true);
         setError(null);
@@ -541,9 +611,7 @@ const ProjectRecommendations = () => {
             setData(res.data);
         } catch (err) {
             console.error('Error loading recommendations:', err);
-            const msg = err.response?.data?.message || err.response?.data?.error ||
-                'Unable to load recommendations. Please verify your profile and assessment completion.';
-            setError(msg);
+            setError(parseRecommendationError(err));
         } finally {
             setLoading(false);
         }
@@ -595,7 +663,7 @@ const ProjectRecommendations = () => {
                 setGenerationStatus({
                     type: 'DUPLICATE',
                     title: 'Duplicate Titles Encountered',
-                    message: freshData.message || 'Gemini generated ideas, but all matched existing project titles. Please try generating again.'
+                    message: freshData.message || 'AI-assisted generation produced ideas, but all matched existing project titles. Please try generating again.'
                 });
             } else {
                 setGenerationStatus({
@@ -630,6 +698,10 @@ const ProjectRecommendations = () => {
 
     // Filter and sort items
     const rawList = data?.recommendations || [];
+    const isExternalAiAvailable = Boolean(
+        (data?.aiConfigurationStatus && /^Active external AI provider/i.test(data.aiConfigurationStatus)) ||
+        rawList.some((item) => item.isGeneratedIdea)
+    );
 
     const filteredList = rawList
         .filter((item) => {
@@ -670,9 +742,9 @@ const ProjectRecommendations = () => {
                 <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="space-y-2 max-w-2xl">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                            <span>✨ Gemini 3.5 Flash</span>
+                            <span>{isExternalAiAvailable ? '✨ AI-assisted generation' : 'Profile-matched recommendations'}</span>
                             <span>•</span>
-                            <span>Quality Gate Verified</span>
+                            <span>Quality checks applied</span>
                         </div>
                         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
                             Personalized AI Project Recommendations
@@ -681,7 +753,7 @@ const ProjectRecommendations = () => {
                             {data ? (
                                 <>
                                     Engineered for <span className="text-white font-medium">{data.studentName}</span> ({data.branchName || 'Engineering'}) in{' '}
-                                    <span className="text-white font-medium">{data.domainName || 'Selected Domain'}</span>. Ranked using your Phase 5 assessed competencies.
+                                    <span className="text-white font-medium">{data.domainName || 'Selected Domain'}</span>. Ranked using your assessed skills and competencies.
                                 </>
                             ) : (
                                 'Evaluating industry-vetted project proposals aligned with your assessed competencies and constraints.'
@@ -704,7 +776,7 @@ const ProjectRecommendations = () => {
                 <div className="mt-6 pt-4 border-t border-indigo-900/50 flex items-start gap-3 text-xs text-indigo-300/80">
                     <span className="text-base text-indigo-400">💡</span>
                     <p className="leading-relaxed">
-                        <strong className="text-indigo-200">Recommendation Transparency:</strong> The match percentage reflects candidate-project fit based on your branch, academic level, and Phase 5 assessment scores. Projects are independently evaluated against industry quality gates requiring verified real-world problems and measurable outcomes.
+                        <strong className="text-indigo-200">Recommendation Transparency:</strong> The match percentage reflects candidate-project fit based on your branch, academic level, and your assessed skills. Projects are independently evaluated against industry quality gates requiring verified real-world problems and measurable outcomes.
                     </p>
                 </div>
             </div>
@@ -718,7 +790,7 @@ const ProjectRecommendations = () => {
                             Fresh AI Project Generation
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                            gemini-3.5-flash
+                            {isExternalAiAvailable ? 'AI-assisted generation' : 'Domain-grounded synthesis'}
                         </span>
                     </div>
                     <p className="text-xs text-violet-200/70">
@@ -779,7 +851,7 @@ const ProjectRecommendations = () => {
                     <div className="h-5 w-5 border-2 border-violet-400 border-t-transparent rounded-full animate-spin shrink-0" />
                     <div className="space-y-0.5">
                         <p className="text-xs font-bold text-violet-100">
-                            Generating {generateCount} personalized engineering project idea{generateCount > 1 ? 's' : ''} via Gemini 3.5 Flash…
+                            Generating {generateCount} personalized engineering project idea{generateCount > 1 ? 's' : ''} via AI-assisted generation…
                         </p>
                         <p className="text-[11px] text-violet-300/80">
                             Synthesizing real-world problems, checking duplicates against your history, linking technologies, and computing genuine assessment match scores.
@@ -914,21 +986,39 @@ const ProjectRecommendations = () => {
             {!loading && error && (
                 <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center space-y-3 shadow-sm">
                     <span className="text-3xl">⚠️</span>
-                    <h3 className="text-base font-bold text-rose-900">Unable to Load Recommendations</h3>
-                    <p className="text-sm text-rose-700 max-w-lg mx-auto">{error}</p>
-                    <div className="flex justify-center gap-3 pt-2">
-                        <Link
-                            to="/profile"
-                            className="px-4 py-2 text-xs font-semibold bg-white border border-rose-200 text-rose-800 rounded-xl hover:bg-rose-100 transition-colors"
-                        >
-                            Review Profile
-                        </Link>
-                        <Link
-                            to="/assessments"
-                            className="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
-                        >
-                            Take Skill Assessments
-                        </Link>
+                    <h3 className="text-base font-bold text-rose-900">{error.title || 'Unable to Load Recommendations'}</h3>
+                    <p className="text-sm text-rose-700 max-w-lg mx-auto">{error.message || error}</p>
+                    <div className="flex flex-wrap justify-center gap-3 pt-2">
+                        {error.missing === 'profile' ? (
+                            <Link
+                                to="/profile"
+                                className="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
+                            >
+                                Complete Your Profile →
+                            </Link>
+                        ) : error.missing === 'assessments' ? (
+                            <Link
+                                to="/assessments"
+                                className="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
+                            >
+                                Take Skill Assessments →
+                            </Link>
+                        ) : (
+                            <>
+                                <Link
+                                    to="/profile"
+                                    className="px-4 py-2 text-xs font-semibold bg-white border border-rose-200 text-rose-800 rounded-xl hover:bg-rose-100 transition-colors"
+                                >
+                                    Review Profile
+                                </Link>
+                                <Link
+                                    to="/assessments"
+                                    className="px-4 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-colors"
+                                >
+                                    Take Skill Assessments
+                                </Link>
+                            </>
+                        )}
                     </div>
                 </div>
             )}
@@ -1004,12 +1094,18 @@ const ProjectRecommendations = () => {
                                         <span>Suitability:</span>
                                         <span className="font-extrabold">{Math.round(item.suitabilityScore || item.matchScore)}%</span>
                                     </div>
-                                    <div className="flex items-center justify-between text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-1 rounded-lg">
+                                    <div className={`flex items-center justify-between text-[11px] font-semibold border px-2 py-1 rounded-lg ${
+                                        item.feasibilityScore != null
+                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                            : 'bg-gray-100 text-gray-600 border-gray-200'
+                                    }`}>
                                         <span>Feasibility:</span>
-                                        <span className="font-extrabold">{Math.round(item.feasibilityScore || 85)}%</span>
+                                        <span className="font-extrabold">
+                                            {item.feasibilityScore != null ? `${Math.round(item.feasibilityScore)}%` : 'Not evaluated'}
+                                        </span>
                                     </div>
                                     <span className="inline-block w-full text-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-gray-100 text-gray-600">
-                                        Quality: {item.qualityScore ? Math.round(item.qualityScore) : 85}/100
+                                        Quality: {item.qualityScore != null ? `${Math.round(item.qualityScore)}/100` : 'Not evaluated'}
                                     </span>
                                 </div>
                             </div>
@@ -1040,6 +1136,19 @@ const ProjectRecommendations = () => {
                                     <h2 className="text-lg sm:text-xl font-bold text-gray-900 hover:text-indigo-600 transition-colors">
                                         {item.title}
                                     </h2>
+
+                                    {item.recommendationReasons && item.recommendationReasons.length > 0 && (
+                                        <div className="mt-2">
+                                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">Why Recommended:</span>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {item.recommendationReasons.slice(0, 3).map((reason, i) => (
+                                                    <span key={i} className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                                        <span>✓</span> {reason}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Problem Summary */}
@@ -1075,34 +1184,26 @@ const ProjectRecommendations = () => {
                                     </div>
                                 )}
 
-                                {/* Recommendation Reasons & Disclosed Gaps */}
-                                <div className="space-y-2 pt-1">
-                                    {item.recommendationReasons && item.recommendationReasons.length > 0 && (
-                                        <div>
-                                            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">Why Matched:</span>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {item.recommendationReasons.slice(0, 2).map((reason, i) => (
-                                                    <span key={i} className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                                        <span>✓</span> {reason}
-                                                    </span>
-                                                ))}
-                                            </div>
+                                {/* Disclosed Skill Gaps (Clickable Links to Learning) */}
+                                {item.identifiedGaps && item.identifiedGaps.length > 0 && (
+                                    <div className="space-y-1 pt-1">
+                                        <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider block mb-1">Skill Gaps to Close:</span>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {item.identifiedGaps.map((gap, i) => (
+                                                <Link
+                                                    key={i}
+                                                    to="/learning"
+                                                    className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors"
+                                                    title="Open Learning Assistant to close this skill gap"
+                                                >
+                                                    <span>⚠️</span>
+                                                    <span>{gap}</span>
+                                                    <span className="text-amber-700 font-semibold">→</span>
+                                                </Link>
+                                            ))}
                                         </div>
-                                    )}
-
-                                    {item.identifiedGaps && item.identifiedGaps.length > 0 && (
-                                        <div>
-                                            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider block mb-1">Identified Gaps:</span>
-                                            <div className="flex flex-wrap gap-1.5">
-                                                {item.identifiedGaps.slice(0, 2).map((gap, i) => (
-                                                    <span key={i} className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-                                                        <span>⚠️</span> {gap}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
+                                    </div>
+                                )}
 
                                 {/* Required Technologies & Skills Badges and Action Button */}
                                 <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-gray-100">
@@ -1142,6 +1243,24 @@ const ProjectRecommendations = () => {
                     ))}
                 </div>
             )}
+
+            {/* ─── Next Step Journey Card ────────────────────────────────────── */}
+            <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
+                    <h3 className="text-base font-bold text-gray-900 mt-0.5">Plan your selected project</h3>
+                    <p className="text-xs text-gray-600 mt-0.5">
+                        Open the Planning &amp; Roadmap workspace to run a technology check, estimate effort, and build your execution schedule.
+                    </p>
+                </div>
+                <Link
+                    to={activeProjectCtx?.activeProjectId ? `/roadmap/${activeProjectCtx.activeProjectId}` : '/roadmap'}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
+                >
+                    <span>Next: Planning &amp; Roadmap</span>
+                    <span>→</span>
+                </Link>
+            </div>
 
             {/* ─── Detail Modal ─────────────────────────────────────────────── */}
             <ProjectDetailModal

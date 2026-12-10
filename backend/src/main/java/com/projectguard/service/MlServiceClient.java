@@ -3,6 +3,7 @@ package com.projectguard.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.projectguard.dto.mldataset.MlDatasetRecordDto;
+import com.projectguard.dto.mldataset.MlPythonDatasetRecordPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +45,7 @@ public class MlServiceClient {
     public MlServiceClient(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
     }
@@ -94,7 +96,7 @@ public class MlServiceClient {
 
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("records", records);
+            payload.put("records", MlPythonDatasetRecordPayload.fromDtoList(records));
             payload.put("test_size", testSize);
             payload.put("random_state", randomState);
             payload.put("group_by_student", groupByStudent);
@@ -171,7 +173,7 @@ public class MlServiceClient {
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
             if (records != null) {
-                payload.put("records", records);
+                payload.put("records", MlPythonDatasetRecordPayload.fromDtoList(records));
             }
             if (testSize != null) {
                 payload.put("test_size", testSize);

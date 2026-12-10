@@ -178,6 +178,22 @@ public class MlDatasetService {
             throw new BadRequestException("Unauthorized: You cannot register a project that belongs to another student.");
         }
 
+        if (request.getAvailableHoursPerWeek() == null || request.getAvailableHoursPerWeek() < 1.0 || request.getAvailableHoursPerWeek() > 80.0) {
+            throw new BadRequestException("available_hours_per_week must be between 1.0 and 80.0");
+        }
+        if (request.getTeamSize() != null && (request.getTeamSize() < 1 || request.getTeamSize() > 20)) {
+            throw new BadRequestException("team_size must be between 1 and 20");
+        }
+        if (request.getPreviousExperience() != null && (request.getPreviousExperience() < 0.0 || request.getPreviousExperience() > 50.0)) {
+            throw new BadRequestException("previous_experience must be between 0.0 and 50.0");
+        }
+        if (request.getEstimatedEffort() != null && request.getEstimatedEffort() < 1.0) {
+            throw new BadRequestException("estimated_effort must be at least 1.0 hours");
+        }
+        if (request.getNumberOfFeatures() != null && request.getNumberOfFeatures() < 0) {
+            throw new BadRequestException("number_of_features must be non-negative");
+        }
+
         // Associate project with student if not already catalog or owned
         if (isUnassignedCustom) {
             project.setStudentProfile(profile);
@@ -224,6 +240,13 @@ public class MlDatasetService {
             throw new BadRequestException("Outcome update request cannot be null.");
         }
 
+        // Rule 1b: Anti-self-verification when operator is supplied
+        if (operator != null && operator.getId() != null
+                && record.getStudentProfile() != null && record.getStudentProfile().getUser() != null
+                && operator.getId().equals(record.getStudentProfile().getUser().getId())) {
+            throw new BadRequestException("Conflict of interest: You cannot verify your own project outcome.");
+        }
+
         // Rule 1: Explicit validation confirmation required
         if (!Boolean.TRUE.equals(request.getValidationConfirmed())) {
             throw new BadRequestException("Explicit validation confirmation (validationConfirmed=true) is required before recording a verified outcome.");
@@ -257,15 +280,15 @@ public class MlDatasetService {
             record.setLabelNotes(request.getLabelNotes());
         }
 
+        if (!isRecordComplete(record)) {
+            throw new BadRequestException("Cannot record verified outcome because baseline dataset features are incomplete: "
+                    + String.join("; ", validateFeatureCompleteness(record)));
+        }
+
         record.setActualOutcome(outcome);
         record.setOutcomeStatus(MlOutcomeStatus.valueOf(outcome));
         record.setLabelEvidence(request.getLabelEvidence().trim());
-
-        if (isRecordComplete(record)) {
-            record.setValidationStatus(MlValidationStatus.VALIDATED);
-        } else {
-            record.setValidationStatus(MlValidationStatus.INCOMPLETE);
-        }
+        record.setValidationStatus(MlValidationStatus.VALIDATED);
 
         MlDataset updated = mlDatasetRepository.save(record);
         log.info("Recorded verified outcome '{}' for ML dataset record id={} (validationStatus={})",
@@ -290,12 +313,31 @@ public class MlDatasetService {
         Project project = projectRepository.findById(request.getProjectId())
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + request.getProjectId()));
 
+        // Validate completion status and outcome counts before mutating snapshot
+        if (request.getFinalCompletionStatus() == null || request.getFinalCompletionStatus().isBlank()) {
+            throw new BadRequestException("Final completion status is required (COMPLETED, PARTIALLY_COMPLETED, ABANDONED, or FAILED).");
+        }
+        String normalizedCompletionStatus = request.getFinalCompletionStatus().trim().toUpperCase();
+        if (!Set.of("COMPLETED", "PARTIALLY_COMPLETED", "ABANDONED", "FAILED").contains(normalizedCompletionStatus)) {
+            throw new BadRequestException("Invalid finalCompletionStatus '" + request.getFinalCompletionStatus()
+                    + "'. Allowed values: COMPLETED, PARTIALLY_COMPLETED, ABANDONED, FAILED.");
+        }
+        if (request.getRequirementsAchieved() != null && request.getRequirementsAchieved() < 0) {
+            throw new BadRequestException("requirementsAchieved cannot be negative.");
+        }
+        if (request.getFeaturesCompleted() != null && request.getFeaturesCompleted() < 0) {
+            throw new BadRequestException("featuresCompleted cannot be negative.");
+        }
+        if (request.getActualEffortHours() != null && request.getActualEffortHours() <= 0.0) {
+            throw new BadRequestException("actualEffortHours must be positive when provided.");
+        }
+
         // Snapshot preservation: look up or create original snapshot preserving initial 10 features
         Optional<MlDataset> existingOpt = mlDatasetRepository.findByStudentProfileIdAndProjectId(profile.getId(), project.getId());
         MlDataset record = existingOpt.orElseGet(() -> recordDatasetSnapshot(
                 profile,
                 project,
-                profile.getAvailableTimeWeeks() != null ? profile.getAvailableTimeWeeks().doubleValue() : 15.0,
+                null,
                 profile.getTeamSize(),
                 null,
                 null,
@@ -308,10 +350,10 @@ public class MlDatasetService {
             throw new BadRequestException("Outcome for project '" + project.getTitle() + "' has already been verified and validated by an administrator.");
         }
 
-        // Derive actual effort from Phase 11 effort logs if not provided
+        // Derive actual effort strictly from project-scoped Phase 11 effort logs if not provided
         Double actualEffort = request.getActualEffortHours();
         if (actualEffort == null && effortLogRepository != null) {
-            Double sumHours = effortLogRepository.sumHoursSpentByStudentProfileId(profile.getId());
+            Double sumHours = effortLogRepository.sumHoursSpentByProjectIdAndStudentProfileId(project.getId(), profile.getId());
             if (sumHours != null && sumHours > 0.0) {
                 actualEffort = round1(sumHours);
             }
@@ -325,11 +367,11 @@ public class MlDatasetService {
         record.setTechnicalDifficulties(request.getTechnicalDifficulties());
         record.setResourceLimitations(request.getResourceLimitations());
         record.setDelayReasons(request.getDelayReasons());
-        record.setFinalCompletionStatus(request.getFinalCompletionStatus());
+        record.setFinalCompletionStatus(normalizedCompletionStatus);
         record.setLabelEvidence(request.getEvidence() != null ? request.getEvidence().trim() : null);
         record.setLabelNotes(request.getSubmissionNotes());
         record.setSubmittedAt(LocalDateTime.now());
-        record.setValidationStatus(MlValidationStatus.SUBMITTED_FOR_VERIFICATION);
+        record.setValidationStatus(isRecordComplete(record) ? MlValidationStatus.SUBMITTED_FOR_VERIFICATION : MlValidationStatus.INCOMPLETE);
         record.setOutcomeStatus(MlOutcomeStatus.PENDING_OUTCOME);
         record.setRejectionReason(null);
 
@@ -375,9 +417,14 @@ public class MlDatasetService {
                 throw new BadRequestException("Record already has a verified outcome. Set allowCorrection=true to update it.");
             }
 
+            if (!isRecordComplete(record)) {
+                throw new BadRequestException("Cannot approve outcome because baseline dataset features are incomplete: "
+                        + String.join("; ", validateFeatureCompleteness(record)));
+            }
+
             record.setActualOutcome(outcome);
             record.setOutcomeStatus(MlOutcomeStatus.valueOf(outcome));
-            record.setValidationStatus(isRecordComplete(record) ? MlValidationStatus.VALIDATED : MlValidationStatus.INCOMPLETE);
+            record.setValidationStatus(MlValidationStatus.VALIDATED);
             record.setLabelEvidence(request.getLabelEvidence().trim());
             record.setVerificationNotes(request.getVerificationNotes());
             record.setVerifiedAt(LocalDateTime.now());
@@ -442,44 +489,69 @@ public class MlDatasetService {
         }
         dto.setFeaturesCompletionRate(featRate);
 
-        double effortRatio = 1.0;
+        Double effortRatio = null;
         if (record.getEstimatedEffort() != null && record.getEstimatedEffort() > 0 && record.getActualEffortHours() != null) {
             effortRatio = round2(record.getActualEffortHours() / record.getEstimatedEffort());
         }
         dto.setEffortVarianceRatio(effortRatio);
 
-        // Checklist items
+        // Checklist items (5 structured criteria)
         List<Map<String, Object>> checklist = new ArrayList<>();
-        boolean reqPass = reqRate >= 75.0 || ("COMPLETED".equalsIgnoreCase(record.getFinalCompletionStatus()) && reqRate >= 60.0);
-        checklist.add(Map.of("criterion", "Requirements Completion (>= 75% or completed with >= 60%)", "passed", reqPass, "detail", reqRate + "% achieved"));
+        boolean isCompletedStatus = "COMPLETED".equalsIgnoreCase(record.getFinalCompletionStatus());
+        boolean reqPass = reqRate >= 75.0 || (isCompletedStatus && reqRate >= 60.0);
+        boolean featPass = record.getNumberOfFeatures() == null || record.getNumberOfFeatures() == 0
+                || featRate >= 75.0 || (isCompletedStatus && featRate >= 60.0);
+        boolean deliveryPass = reqPass && featPass;
+        checklist.add(Map.of(
+                "criterion", "Requirements & Features Completion (>= 75% or completed with >= 60%)",
+                "passed", deliveryPass,
+                "detail", reqRate + "% requirements, " + featRate + "% features achieved"
+        ));
 
-        boolean timePass = record.getTimelineVarianceDays() == null || record.getTimelineVarianceDays() <= 14;
-        checklist.add(Map.of("criterion", "Timeline Adherence (variance <= 14 days or approved extension)", "passed", timePass, "detail", (record.getTimelineVarianceDays() != null ? record.getTimelineVarianceDays() + " days variance" : "Within scheduled window")));
+        boolean timePass = record.getTimelineVarianceDays() != null && record.getTimelineVarianceDays() <= 14;
+        checklist.add(Map.of(
+                "criterion", "Timeline Adherence (variance <= 14 days)",
+                "passed", timePass,
+                "detail", record.getTimelineVarianceDays() != null ? record.getTimelineVarianceDays() + " days variance" : "Timeline variance not recorded"
+        ));
 
-        boolean effortPass = effortRatio <= 2.0;
-        checklist.add(Map.of("criterion", "Effort Expenditure within reasonable boundary (<= 2.0x estimated)", "passed", effortPass, "detail", effortRatio + "x of estimated effort"));
+        boolean effortPass = effortRatio != null && effortRatio <= 2.0;
+        checklist.add(Map.of(
+                "criterion", "Effort Expenditure within reasonable boundary (<= 2.0x estimated)",
+                "passed", effortPass,
+                "detail", effortRatio != null ? effortRatio + "x of estimated effort" : "Actual effort hours not recorded"
+        ));
 
         boolean evidencePass = record.getLabelEvidence() != null && record.getLabelEvidence().trim().length() >= 10;
         checklist.add(Map.of("criterion", "Acceptance & Quality Evidence Present", "passed", evidencePass, "detail", evidencePass ? "Evidence supplied" : "Missing meaningful evidence"));
 
-        boolean statusPass = !"ABANDONED".equalsIgnoreCase(record.getFinalCompletionStatus()) && !"FAILED".equalsIgnoreCase(record.getFinalCompletionStatus());
-        checklist.add(Map.of("criterion", "Non-abandoned Delivery Status", "passed", statusPass, "detail", String.valueOf(record.getFinalCompletionStatus())));
+        boolean statusPass = isCompletedStatus;
+        checklist.add(Map.of("criterion", "Completed Delivery Status", "passed", statusPass, "detail", String.valueOf(record.getFinalCompletionStatus())));
 
         dto.setCriteriaChecklist(checklist);
 
+        boolean scopeExceededNote = (record.getNumberOfRequirements() != null && record.getRequirementsAchieved() != null
+                && record.getRequirementsAchieved() > record.getNumberOfRequirements())
+                || (record.getNumberOfFeatures() != null && record.getFeaturesCompleted() != null
+                && record.getFeaturesCompleted() > record.getNumberOfFeatures());
+        String scopeSuffix = scopeExceededNote
+                ? " Note: reported achieved deliverables exceed initial baseline counts (verify approved scope changes)."
+                : "";
+
         // Recommendation
-        if (reqPass && timePass && effortPass && evidencePass && statusPass) {
+        if (deliveryPass && timePass && effortPass && evidencePass && statusPass) {
             dto.setSuggestedOutcome("FEASIBLE");
-            dto.setPolicyRationale("Project meets objective completion standards: requirements achieved (" + reqRate + "%), acceptable timeline variance, manageable effort expenditure, and valid delivery evidence.");
+            dto.setPolicyRationale("Project meets objective completion standards: requirements achieved (" + reqRate + "%), features completed (" + featRate + "%), acceptable timeline variance, manageable effort expenditure, and valid delivery evidence." + scopeSuffix);
         } else {
             dto.setSuggestedOutcome("NOT_FEASIBLE");
             List<String> shortcomings = new ArrayList<>();
             if (!reqPass) shortcomings.add("low requirements completion (" + reqRate + "%)");
-            if (!timePass) shortcomings.add("excessive timeline delay (" + record.getTimelineVarianceDays() + " days)");
-            if (!effortPass) shortcomings.add("extreme effort overrun (" + effortRatio + "x estimated)");
+            if (!featPass) shortcomings.add("low features completion (" + featRate + "%)");
+            if (!timePass) shortcomings.add(record.getTimelineVarianceDays() != null ? "excessive timeline delay (" + record.getTimelineVarianceDays() + " days)" : "missing timeline variance");
+            if (!effortPass) shortcomings.add(effortRatio != null ? "extreme effort overrun (" + effortRatio + "x estimated)" : "missing actual effort hours");
             if (!evidencePass) shortcomings.add("insufficient validation evidence");
-            if (!statusPass) shortcomings.add("delivery status marked " + record.getFinalCompletionStatus());
-            dto.setPolicyRationale("Objective evaluation indicates potential non-feasibility due to: " + String.join(", ", shortcomings) + ". Verifier should inspect qualitative factors before finalizing determination.");
+            if (!statusPass) shortcomings.add("delivery status is " + record.getFinalCompletionStatus());
+            dto.setPolicyRationale("Objective evaluation indicates potential non-feasibility due to: " + String.join(", ", shortcomings) + ". Verifier should inspect qualitative factors before finalizing determination." + scopeSuffix);
         }
 
         return dto;
@@ -523,6 +595,9 @@ public class MlDatasetService {
         long feasible = 0;
         long notFeasible = 0;
         long pendingOutcome = 0;
+        long validatedFeasible = 0;
+        long validatedNotFeasible = 0;
+        long validatedTrainingReady = 0;
 
         Map<String, Long> branchMap = new LinkedHashMap<>();
         Map<String, Long> domainMap = new LinkedHashMap<>();
@@ -549,11 +624,21 @@ public class MlDatasetService {
                 pending++;
             }
 
-            // Outcome status
+            // Outcome status (count overall outcome distribution separately from verified training eligibility)
+            boolean isValidatedAndComplete = d.getValidationStatus() == MlValidationStatus.VALIDATED
+                    && validateRecordFields(d).isEmpty();
             if (d.getOutcomeStatus() == MlOutcomeStatus.FEASIBLE) {
                 feasible++;
+                if (isValidatedAndComplete) {
+                    validatedFeasible++;
+                    validatedTrainingReady++;
+                }
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.NOT_FEASIBLE) {
                 notFeasible++;
+                if (isValidatedAndComplete) {
+                    validatedNotFeasible++;
+                    validatedTrainingReady++;
+                }
             } else {
                 pendingOutcome++;
             }
@@ -563,7 +648,7 @@ public class MlDatasetService {
             outcomeMap.put(outcomeKey, outcomeMap.getOrDefault(outcomeKey, 0L) + 1);
 
             // Complexity Map
-            String compKey = d.getProjectComplexity() != null ? d.getProjectComplexity().name() : "MEDIUM";
+            String compKey = d.getProjectComplexity() != null ? d.getProjectComplexity().name() : "UNKNOWN";
             complexityMap.put(compKey, complexityMap.getOrDefault(compKey, 0L) + 1);
 
             // Branch Map
@@ -631,30 +716,30 @@ public class MlDatasetService {
         if (outOfRange > 0) issues.add(outOfRange + " values out of expected bounds");
         dto.setQualityIssues(issues);
 
-        // Training readiness gate evaluation (minimum 50 validated records and both classes)
+        // Training readiness gate evaluation (minimum 50 validated complete records and both classes)
         int requiredRecords = 50;
         int needed = Math.max(0, requiredRecords - (int) validated);
-        boolean bothClasses = feasible > 0 && notFeasible > 0;
-        boolean eligible = validated >= requiredRecords && bothClasses;
+        boolean bothClasses = validatedFeasible > 0 && validatedNotFeasible > 0;
+        boolean eligible = validatedTrainingReady >= requiredRecords && bothClasses;
 
         dto.setTrainingEligible(eligible);
         dto.setRequiredValidatedCount(requiredRecords);
         dto.setRecordsNeededForTraining(needed);
         dto.setBothClassesPresent(bothClasses);
 
-        double balanceRatio = (feasible + notFeasible > 0)
-                ? round2((double) Math.min(feasible, notFeasible) / (double) Math.max(feasible, notFeasible > 0 ? notFeasible : 1))
+        double balanceRatio = (validatedFeasible + validatedNotFeasible > 0)
+                ? round2((double) Math.min(validatedFeasible, validatedNotFeasible) / (double) Math.max(validatedFeasible, validatedNotFeasible > 0 ? validatedNotFeasible : 1))
                 : 0.0;
         dto.setClassImbalanceRatio(balanceRatio);
 
         List<String> missingReqs = new ArrayList<>();
-        if (validated < requiredRecords) {
-            missingReqs.add("Insufficient authentic verified records: " + validated + " / " + requiredRecords + " (" + needed + " more needed)");
+        if (validatedTrainingReady < requiredRecords) {
+            missingReqs.add("Insufficient authentic verified records: " + validatedTrainingReady + " / " + requiredRecords + " (" + needed + " more needed)");
         }
-        if (feasible == 0) {
+        if (validatedFeasible == 0) {
             missingReqs.add("Missing verified FEASIBLE outcome records (0 present)");
         }
-        if (notFeasible == 0) {
+        if (validatedNotFeasible == 0) {
             missingReqs.add("Missing verified NOT_FEASIBLE outcome records (0 present)");
         }
         dto.setMissingReadinessRequirements(missingReqs);
@@ -697,16 +782,18 @@ public class MlDatasetService {
                 incomplete++;
             }
 
-            if (d.getOutcomeStatus() == MlOutcomeStatus.PENDING_OUTCOME) {
+            boolean isVerifiedReady = d.getValidationStatus() == MlValidationStatus.VALIDATED
+                    && validateRecordFields(d).isEmpty();
+            if (d.getOutcomeStatus() == MlOutcomeStatus.PENDING_OUTCOME || d.getValidationStatus() != MlValidationStatus.VALIDATED) {
                 pending++;
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.FEASIBLE) {
                 feasible++;
-                if (isRecordComplete(d) && d.getActualOutcome() != null) {
+                if (isVerifiedReady) {
                     trainingReady++;
                 }
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.NOT_FEASIBLE) {
                 notFeasible++;
-                if (isRecordComplete(d) && d.getActualOutcome() != null) {
+                if (isVerifiedReady) {
                     trainingReady++;
                 }
             }
@@ -947,6 +1034,7 @@ public class MlDatasetService {
     public Map<String, Object> getSplitReport() {
         List<MlDataset> all = mlDatasetRepository.findAll();
         List<MlDataset> trainingReady = all.stream()
+                .filter(r -> r.getValidationStatus() == MlValidationStatus.VALIDATED)
                 .filter(r -> r.getOutcomeStatus() != MlOutcomeStatus.PENDING_OUTCOME)
                 .filter(r -> "FEASIBLE".equalsIgnoreCase(r.getActualOutcome()) || "NOT_FEASIBLE".equalsIgnoreCase(r.getActualOutcome()))
                 .filter(r -> validateRecordFields(r).isEmpty())
@@ -964,7 +1052,7 @@ public class MlDatasetService {
         report.put("testRatio", 0.20);
         report.put("randomSeed", 42);
 
-        boolean ready = total >= 10 && feasibleCount >= 2 && notFeasibleCount >= 2;
+        boolean ready = total >= 50 && feasibleCount >= 2 && notFeasibleCount >= 2;
         report.put("isReadyForTraining", ready);
         if (ready) {
             int trainSize = (int) Math.round(total * 0.80);
@@ -984,17 +1072,40 @@ public class MlDatasetService {
     // ─── Feature Computation Helpers ──────────────────────────────────────────
 
     /**
+     * Returns only the single newest AssessmentResult per skillId from descending assessment history.
+     */
+    private Map<Long, AssessmentResult> extractLatestAssessmentsBySkill(Long studentProfileId) {
+        List<AssessmentResult> assessments = assessmentResultRepository
+                .findByStudentProfileIdOrderByCreatedAtDesc(studentProfileId);
+        Map<Long, AssessmentResult> latest = new LinkedHashMap<>();
+        if (assessments != null) {
+            for (AssessmentResult ar : assessments) {
+                if (ar.getSkill() != null && ar.getSkill().getId() != null) {
+                    latest.putIfAbsent(ar.getSkill().getId(), ar);
+                }
+            }
+        }
+        return latest;
+    }
+
+    private double assessmentToScore(AssessmentResult ar) {
+        if (ar.getLevel() != null) {
+            return proficiencyToScore(ar.getLevel());
+        }
+        return Math.min(4.0, Math.max(1.0, 1.0 + (ar.getPercentage() / 100.0) * 3.0));
+    }
+
+    /**
      * Feature 1: Average of student's available skill proficiency scores on 1.0 - 4.0 scale.
      * BEGINNER=1.0, INTERMEDIATE=2.0, ADVANCED=3.0, EXPERT=4.0.
-     * Incorporates Phase 5 assessment results where available.
+     * Incorporates ONLY the latest Phase 5 assessment result per skill where available.
      * Does NOT assume missing values are zero.
      */
     public Double calculateStudentSkillLevel(StudentProfile profile) {
         if (profile == null) return null;
 
         List<StudentSkill> declared = profile.getStudentSkills();
-        List<AssessmentResult> assessments = assessmentResultRepository
-                .findByStudentProfileIdOrderByCreatedAtDesc(profile.getId());
+        Map<Long, AssessmentResult> latestAssessments = extractLatestAssessmentsBySkill(profile.getId());
 
         Map<Long, Double> skillScores = new HashMap<>();
 
@@ -1007,22 +1118,14 @@ public class MlDatasetService {
             }
         }
 
-        if (assessments != null) {
-            for (AssessmentResult ar : assessments) {
-                if (ar.getSkill() != null) {
-                    Long skillId = ar.getSkill().getId();
-                    double assessScore = ar.getLevel() != null
-                            ? proficiencyToScore(ar.getLevel())
-                            : Math.min(4.0, Math.max(1.0, 1.0 + (ar.getPercentage() / 100.0) * 3.0));
-
-                    if (skillScores.containsKey(skillId)) {
-                        // Weighted: 75% assessed, 25% declared
-                        double blended = assessScore * 0.75 + skillScores.get(skillId) * 0.25;
-                        skillScores.put(skillId, blended);
-                    } else {
-                        skillScores.put(skillId, assessScore);
-                    }
-                }
+        for (Map.Entry<Long, AssessmentResult> entry : latestAssessments.entrySet()) {
+            Long skillId = entry.getKey();
+            double assessScore = assessmentToScore(entry.getValue());
+            if (skillScores.containsKey(skillId)) {
+                double blended = assessScore * 0.75 + skillScores.get(skillId) * 0.25;
+                skillScores.put(skillId, blended);
+            } else {
+                skillScores.put(skillId, assessScore);
             }
         }
 
@@ -1050,21 +1153,7 @@ public class MlDatasetService {
             return 0.0; // No required skills implies zero skill gap
         }
 
-        List<AssessmentResult> assessments = assessmentResultRepository
-                .findByStudentProfileIdOrderByCreatedAtDesc(profile.getId());
-
-        Map<Long, AssessmentResult> latestAssessments = new HashMap<>();
-        if (assessments != null) {
-            for (AssessmentResult ar : assessments) {
-                if (ar.getSkill() != null) {
-                    Long sid = ar.getSkill().getId();
-                    if (!latestAssessments.containsKey(sid) ||
-                            ar.getPercentage() > latestAssessments.get(sid).getPercentage()) {
-                        latestAssessments.put(sid, ar);
-                    }
-                }
-            }
-        }
+        Map<Long, AssessmentResult> latestAssessments = extractLatestAssessmentsBySkill(profile.getId());
 
         Map<Long, StudentSkill> declared = new HashMap<>();
         if (profile.getStudentSkills() != null) {
@@ -1123,21 +1212,15 @@ public class MlDatasetService {
             }
         }
 
-        List<AssessmentResult> assessments = assessmentResultRepository
-                .findByStudentProfileIdOrderByCreatedAtDesc(profile.getId());
+        Map<Long, AssessmentResult> latestAssessments = extractLatestAssessmentsBySkill(profile.getId());
         Map<Long, Double> skillScores = new HashMap<>();
-        if (assessments != null) {
-            for (AssessmentResult ar : assessments) {
-                if (ar.getSkill() != null) {
-                    skillScores.put(ar.getSkill().getId(), ar.getLevel() != null
-                            ? proficiencyToScore(ar.getLevel())
-                            : Math.min(4.0, Math.max(1.0, 1.0 + (ar.getPercentage() / 100.0) * 3.0)));
-                }
-            }
+        for (Map.Entry<Long, AssessmentResult> entry : latestAssessments.entrySet()) {
+            skillScores.put(entry.getKey(), assessmentToScore(entry.getValue()));
         }
 
         List<Double> techScores = new ArrayList<>();
         Technology studentPrimaryTech = profile.getTechnology();
+        boolean hasStudentProfileSignal = !declaredSkills.isEmpty() || !skillScores.isEmpty() || studentPrimaryTech != null;
 
         for (ProjectTechnology pt : projectTechs) {
             Technology tech = pt.getTechnology();
@@ -1155,12 +1238,14 @@ public class MlDatasetService {
             }
 
             if (!compScores.isEmpty()) {
-                double avg = compScores.stream().mapToDouble(Double::doubleValue).average().orElse(2.0);
+                double avg = compScores.stream().mapToDouble(Double::doubleValue).average().orElse(1.0);
                 techScores.add(avg);
             } else if (studentPrimaryTech != null && studentPrimaryTech.getId().equals(tech.getId())) {
-                // Student declared this tech stack as primary; derive from overall skill level or default INTERMEDIATE
                 Double studentLevel = calculateStudentSkillLevel(profile);
                 techScores.add(studentLevel != null ? studentLevel : 2.5);
+            } else if (hasStudentProfileSignal) {
+                // Penalize unfamiliar required technologies honestly when student has a skill profile
+                techScores.add(1.0);
             }
         }
 
@@ -1235,35 +1320,57 @@ public class MlDatasetService {
     }
 
     /**
-     * Feature 10: Estimated project effort in hours.
-     * Derived from project estimated weeks and observed available hours per week.
-     * Does NOT assume 12 weeks or 15 hours/week if unobserved.
+     * Returns the student's committed weekly capacity (hours/week) for the given project if registered
+     * in {@code ml_dataset}, never substituting {@code profile.availableTimeWeeks} (timeline duration in weeks).
      */
-    public Double calculateEstimatedEffort(Project project, Double availableHoursPerWeek) {
-        if (project == null || availableHoursPerWeek == null || availableHoursPerWeek <= 0.0) {
+    @Transactional(readOnly = true)
+    public Double findCommittedHoursPerWeek(Long studentProfileId, Long projectId) {
+        if (studentProfileId == null || projectId == null) {
             return null;
         }
-        Integer weeks = project.getEstimatedWeeks();
-        if (weeks == null || weeks <= 0) {
+        return mlDatasetRepository.findByStudentProfileIdAndProjectId(studentProfileId, projectId)
+                .map(MlDataset::getAvailableHoursPerWeek)
+                .filter(h -> h != null && h > 0.0)
+                .orElse(null);
+    }
+
+    /**
+     * Feature 10: Total estimated solo capacity effort in hours.
+     * Derived strictly as {@code projectDurationWeeks (weeks) * committedHoursPerWeek (hours/week)}.
+     * Returns {@code null} when either input is absent or non-positive — never invents 12 weeks or 15 hrs/week.
+     */
+    public Double calculateEstimatedEffortHours(Integer projectDurationWeeks, Double committedHoursPerWeek) {
+        if (projectDurationWeeks == null || projectDurationWeeks <= 0
+                || committedHoursPerWeek == null || committedHoursPerWeek <= 0.0) {
             return null;
         }
-        return round1(weeks * availableHoursPerWeek);
+        return round1(projectDurationWeeks * committedHoursPerWeek);
+    }
+
+    /**
+     * Feature 10 wrapper taking a {@link Project} entity whose duration is stored in weeks ({@code estimatedWeeks}).
+     */
+    public Double calculateEstimatedEffort(Project project, Double committedHoursPerWeek) {
+        if (project == null) {
+            return null;
+        }
+        return calculateEstimatedEffortHours(project.getEstimatedWeeks(), committedHoursPerWeek);
     }
 
     public boolean isRecordComplete(MlDataset r) {
         return r.getStudentSkillLevel() != null &&
                 r.getSkillGap() != null &&
                 r.getProjectComplexity() != null &&
-                r.getTeamSize() != null && r.getTeamSize() > 0 &&
-                r.getAvailableHoursPerWeek() != null && r.getAvailableHoursPerWeek() > 0.0 &&
+                r.getTeamSize() != null && r.getTeamSize() >= 1 && r.getTeamSize() <= 20 &&
+                r.getAvailableHoursPerWeek() != null && r.getAvailableHoursPerWeek() >= 1.0 && r.getAvailableHoursPerWeek() <= 80.0 &&
                 r.getTechnologyFamiliarity() != null &&
                 r.getNumberOfRequirements() != null && r.getNumberOfRequirements() >= 0 &&
                 r.getNumberOfFeatures() != null && r.getNumberOfFeatures() >= 0 &&
-                r.getPreviousExperience() != null && r.getPreviousExperience() >= 0.0 &&
-                r.getEstimatedEffort() != null && r.getEstimatedEffort() > 0.0;
+                r.getPreviousExperience() != null && r.getPreviousExperience() >= 0.0 && r.getPreviousExperience() <= 50.0 &&
+                r.getEstimatedEffort() != null && r.getEstimatedEffort() >= 1.0;
     }
 
-    public List<String> validateRecordFields(MlDataset r) {
+    public List<String> validateFeatureCompleteness(MlDataset r) {
         List<String> errors = new ArrayList<>();
         if (r.getStudentSkillLevel() == null || r.getStudentSkillLevel() < 1.0 || r.getStudentSkillLevel() > 4.0) {
             errors.add("Student skill level missing or outside [1.0, 4.0]");
@@ -1274,10 +1381,10 @@ public class MlDatasetService {
         if (r.getProjectComplexity() == null) {
             errors.add("Project complexity missing");
         }
-        if (r.getTeamSize() == null || r.getTeamSize() <= 0) {
-            errors.add("Team size must be positive integer");
+        if (r.getTeamSize() == null || r.getTeamSize() < 1 || r.getTeamSize() > 20) {
+            errors.add("Team size must be integer between 1 and 20");
         }
-        if (r.getAvailableHoursPerWeek() == null || r.getAvailableHoursPerWeek() <= 0.0 || r.getAvailableHoursPerWeek() > 80.0) {
+        if (r.getAvailableHoursPerWeek() == null || r.getAvailableHoursPerWeek() < 1.0 || r.getAvailableHoursPerWeek() > 80.0) {
             errors.add("Available hours per week must be between 1.0 and 80.0");
         }
         if (r.getTechnologyFamiliarity() == null || r.getTechnologyFamiliarity() < 1.0 || r.getTechnologyFamiliarity() > 4.0) {
@@ -1289,12 +1396,17 @@ public class MlDatasetService {
         if (r.getNumberOfFeatures() == null || r.getNumberOfFeatures() < 0) {
             errors.add("Number of features must be non-negative integer");
         }
-        if (r.getPreviousExperience() == null || r.getPreviousExperience() < 0.0) {
-            errors.add("Previous experience missing or negative");
+        if (r.getPreviousExperience() == null || r.getPreviousExperience() < 0.0 || r.getPreviousExperience() > 50.0) {
+            errors.add("Previous experience must be between 0.0 and 50.0 years");
         }
-        if (r.getEstimatedEffort() == null || r.getEstimatedEffort() <= 0.0) {
-            errors.add("Estimated effort must be positive number in hours");
+        if (r.getEstimatedEffort() == null || r.getEstimatedEffort() < 1.0) {
+            errors.add("Estimated effort must be at least 1.0 hour");
         }
+        return errors;
+    }
+
+    public List<String> validateRecordFields(MlDataset r) {
+        List<String> errors = validateFeatureCompleteness(r);
         if (r.getActualOutcome() == null || (!"FEASIBLE".equalsIgnoreCase(r.getActualOutcome()) && !"NOT_FEASIBLE".equalsIgnoreCase(r.getActualOutcome()))) {
             errors.add("Actual outcome label missing or invalid (must be FEASIBLE or NOT_FEASIBLE)");
         }
@@ -1349,7 +1461,7 @@ public class MlDatasetService {
         }
         dto.setStudentSkillLevel(entity.getStudentSkillLevel());
         dto.setSkillGap(entity.getSkillGap());
-        dto.setProjectComplexity(entity.getProjectComplexity() != null ? entity.getProjectComplexity().name() : "MEDIUM");
+        dto.setProjectComplexity(entity.getProjectComplexity() != null ? entity.getProjectComplexity().name() : null);
         dto.setTeamSize(entity.getTeamSize());
         dto.setAvailableHoursPerWeek(entity.getAvailableHoursPerWeek());
         dto.setTechnologyFamiliarity(entity.getTechnologyFamiliarity());

@@ -277,4 +277,60 @@ public class Phase12OutcomeAndPredictionTest {
         assertTrue(gov.getMissingReadinessRequirements().stream()
                 .anyMatch(r -> r.contains("Insufficient authentic verified records")));
     }
+
+    @Test
+    @DisplayName("Incomplete baseline snapshots cannot be approved into VALIDATED or assigned an outcome")
+    void testVerifyProjectOutcome_BlocksApprovingIncompleteRecord() {
+        datasetRecord.setEstimatedEffort(null); // Incomplete feature snapshot!
+        datasetRecord.setValidationStatus(MlValidationStatus.INCOMPLETE);
+        when(mlDatasetRepository.findById(501L)).thenReturn(Optional.of(datasetRecord));
+
+        OutcomeVerificationRequest req = new OutcomeVerificationRequest();
+        req.setApproved(true);
+        req.setOutcome("FEASIBLE");
+        req.setLabelEvidence("Valid verification evidence description.");
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () ->
+                mlDatasetService.verifyProjectOutcome(501L, req, adminUser));
+        assertTrue(ex.getMessage().contains("incomplete"));
+        assertNull(datasetRecord.getActualOutcome());
+    }
+
+    @Test
+    @DisplayName("Evaluation assistance does not auto-pass null timeline, missing effort, partial delivery, or low features")
+    void testOutcomeEvaluationAssistance_RejectsMissingTimelineEffortAndLowFeatures() {
+        datasetRecord.setNumberOfRequirements(10);
+        datasetRecord.setNumberOfFeatures(10);
+        datasetRecord.setRequirementsAchieved(9);
+        datasetRecord.setFeaturesCompleted(2); // Low feature completion (20%)
+        datasetRecord.setEstimatedEffort(100.0);
+        datasetRecord.setActualEffortHours(null); // Missing!
+        datasetRecord.setTimelineVarianceDays(null); // Missing!
+        datasetRecord.setFinalCompletionStatus("PARTIALLY_COMPLETED");
+        datasetRecord.setLabelEvidence("Detailed evidence string here.");
+
+        when(mlDatasetRepository.findById(501L)).thenReturn(Optional.of(datasetRecord));
+
+        OutcomeEvaluationCriteriaDto assistance = mlDatasetService.getOutcomeEvaluationAssistance(501L);
+
+        assertEquals(5, assistance.getCriteriaChecklist().size());
+        assertEquals("NOT_FEASIBLE", assistance.getSuggestedOutcome());
+        assertNull(assistance.getEffortVarianceRatio());
+    }
+
+    @Test
+    @DisplayName("Invalid finalCompletionStatus values are rejected cleanly")
+    void testSubmitProjectOutcome_RejectsInvalidCompletionStatus() {
+        when(userRepository.findByEmail("studentA@test.com")).thenReturn(Optional.of(studentUserA));
+        when(studentProfileRepository.findByUserId(101L)).thenReturn(Optional.of(profileA));
+        when(projectRepository.findById(301L)).thenReturn(Optional.of(project1));
+
+        ProjectOutcomeSubmissionRequest req = new ProjectOutcomeSubmissionRequest();
+        req.setProjectId(301L);
+        req.setFinalCompletionStatus("UNKNOWN_STATE");
+        req.setEvidence("Valid evidence description exceeding min length.");
+
+        assertThrows(BadRequestException.class, () ->
+                mlDatasetService.submitProjectOutcome("studentA@test.com", req));
+    }
 }

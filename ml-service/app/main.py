@@ -27,32 +27,83 @@ from app.model_registry import ModelRegistry
 from app.model_predictor import ModelPredictor
 
 app = FastAPI(title="ProjectGuard ML Service", version="1.0.0")
-manager = DatasetManager(data_dir=os.path.join(os.path.dirname(__file__), "..", "data"))
-registry = ModelRegistry()
+_default_data_dir = os.path.join(os.path.dirname(__file__), "..", "data")
+manager = DatasetManager(data_dir=os.environ.get("PROJECTGUARD_ML_DATA_DIR") or _default_data_dir)
+registry = ModelRegistry(models_dir=os.environ.get("PROJECTGUARD_ML_MODELS_DIR") or None)
 predictor = ModelPredictor(registry=registry)
 
 
 class RecordInput(BaseModel):
-    student_skill_level: Optional[float] = None
-    skill_gap: Optional[float] = None
-    project_complexity: Optional[str] = None
-    team_size: Optional[int] = None
-    available_hours_per_week: Optional[float] = None
-    technology_familiarity: Optional[float] = None
-    number_of_requirements: Optional[int] = None
-    number_of_features: Optional[int] = None
-    previous_experience: Optional[float] = None
-    estimated_effort: Optional[float] = None
-    actual_outcome: Optional[str] = None
-    student_profile_id: Optional[int] = None
-    project_id: Optional[int] = None
+    student_skill_level: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("student_skill_level", "studentSkillLevel"),
+    )
+    skill_gap: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("skill_gap", "skillGap"),
+    )
+    project_complexity: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("project_complexity", "projectComplexity"),
+    )
+    team_size: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("team_size", "teamSize"),
+    )
+    available_hours_per_week: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("available_hours_per_week", "availableHoursPerWeek"),
+    )
+    technology_familiarity: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("technology_familiarity", "technologyFamiliarity"),
+    )
+    number_of_requirements: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("number_of_requirements", "numberOfRequirements"),
+    )
+    number_of_features: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("number_of_features", "numberOfFeatures"),
+    )
+    previous_experience: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("previous_experience", "previousExperience"),
+    )
+    estimated_effort: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("estimated_effort", "estimatedEffort"),
+    )
+    actual_outcome: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("actual_outcome", "actualOutcome"),
+    )
+    student_profile_id: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("student_profile_id", "studentProfileId"),
+    )
+    project_id: Optional[int] = Field(
+        default=None,
+        validation_alias=AliasChoices("project_id", "projectId"),
+    )
 
 
 class DatasetBatchRequest(BaseModel):
     records: List[RecordInput]
-    test_size: float = Field(default=0.20, ge=0.05, le=0.50)
-    random_state: int = Field(default=42)
-    group_by_student: bool = Field(default=False)
+    test_size: float = Field(
+        default=0.20,
+        ge=0.05,
+        le=0.50,
+        validation_alias=AliasChoices("test_size", "testSize"),
+    )
+    random_state: int = Field(
+        default=42,
+        validation_alias=AliasChoices("random_state", "randomState"),
+    )
+    group_by_student: bool = Field(
+        default=False,
+        validation_alias=AliasChoices("group_by_student", "groupByStudent"),
+    )
 
 
 @app.get("/health")
@@ -225,9 +276,20 @@ class PredictionRequest(BaseModel):
 
 class ModelTrainRequest(BaseModel):
     records: Optional[List[RecordInput]] = None
-    test_size: float = Field(default=0.20, ge=0.05, le=0.50)
-    rf_params: Optional[Dict[str, Any]] = None
-    gb_params: Optional[Dict[str, Any]] = None
+    test_size: float = Field(
+        default=0.20,
+        ge=0.05,
+        le=0.50,
+        validation_alias=AliasChoices("test_size", "testSize"),
+    )
+    rf_params: Optional[Dict[str, Any]] = Field(
+        default=None,
+        validation_alias=AliasChoices("rf_params", "rfParams"),
+    )
+    gb_params: Optional[Dict[str, Any]] = Field(
+        default=None,
+        validation_alias=AliasChoices("gb_params", "gbParams"),
+    )
 
 
 @app.get("/model/status")
@@ -318,12 +380,15 @@ def train_model(request: ModelTrainRequest = ModelTrainRequest()):
     3. If ready, trains Random Forest & Gradient Boosting, evaluates both,
        selects the best model by F1-weighted score, saves to registry, and activates it.
     """
-    # Source records: from request or from local exported CSV
+    # Source records: when caller explicitly passes records (including []), never fall back to disk CSV
     df = None
-    if request.records and len(request.records) > 0:
-        raw_df = pd.DataFrame([r.model_dump() for r in request.records])
-        valid_df, _, _ = validate_dataframe(raw_df)
-        df = valid_df
+    if request.records is not None:
+        if len(request.records) > 0:
+            raw_df = pd.DataFrame([r.model_dump() for r in request.records])
+            valid_df, _, _ = validate_dataframe(raw_df)
+            df = valid_df
+        else:
+            df = pd.DataFrame()
     else:
         csv_path = os.path.join(manager.data_dir, "projectguard_ml_dataset.csv")
         if os.path.exists(csv_path):
@@ -335,9 +400,11 @@ def train_model(request: ModelTrainRequest = ModelTrainRequest()):
         readiness = check_dataset_readiness(pd.DataFrame())
         return {
             "status": "TRAINING_BLOCKED",
-            "message": "No dataset records available for training.",
+            "message": readiness.get("message", "No dataset records available for training."),
             "available_records": 0,
-            "required_records": 50,
+            "required_records": readiness.get("required_records", 50),
+            "records_needed": readiness.get("records_needed", 50),
+            "class_distribution": readiness.get("class_distribution", {}),
             "readiness": readiness,
             "metrics": None
         }
@@ -363,15 +430,38 @@ def train_model(request: ModelTrainRequest = ModelTrainRequest()):
             "metrics": None
         }
 
-    # Save the best model
+    # Save the best model (only when evaluation quality gate passes)
     best_name = result["best_model"]
     best_clf = result["models"][best_name]
     best_metrics = result["comparison"][best_name]
+
+    if result["status"] == "TRAINING_QUALITY_REJECTED" or not result.get("quality_gate_passed", True):
+        reasons = result.get("quality_gate_reasons", [])
+        return {
+            "status": "TRAINING_QUALITY_REJECTED",
+            "message": "Model training rejected by quality gate (NOT activated): " + "; ".join(reasons),
+            "active_version": registry.get_active_version(),
+            "best_model": best_name,
+            "quality_gate_passed": False,
+            "quality_gate_reasons": reasons,
+            "dataset_fingerprint": result.get("dataset_fingerprint"),
+            "splitting_strategy": result.get("splitting_strategy"),
+            "available_records": len(df),
+            "required_records": 50,
+            "records_needed": 0,
+            "metrics": best_metrics,
+            "comparison": result["comparison"],
+            "train_size": result["train_size"],
+            "test_size": result["test_size"],
+        }
 
     metadata = {
         "algorithm": best_name,
         "metrics": best_metrics,
         "comparison": result["comparison"],
+        "dataset_fingerprint": result.get("dataset_fingerprint"),
+        "quality_gate_passed": True,
+        "splitting_strategy": result.get("splitting_strategy"),
         "train_size": result["train_size"],
         "test_size": result["test_size"],
         "feature_order": FEATURE_ORDER,
@@ -386,6 +476,9 @@ def train_model(request: ModelTrainRequest = ModelTrainRequest()):
         "message": f"Successfully trained and activated model version '{version}' ({best_name}).",
         "active_version": version,
         "best_model": best_name,
+        "quality_gate_passed": True,
+        "dataset_fingerprint": result.get("dataset_fingerprint"),
+        "splitting_strategy": result.get("splitting_strategy"),
         "metrics": best_metrics,
         "comparison": result["comparison"],
         "train_size": result["train_size"],

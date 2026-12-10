@@ -202,7 +202,7 @@ def test_reproducible_80_20_split(sample_valid_records):
 
 
 def test_group_aware_splitting_prevents_student_leakage(sample_valid_records):
-    """Verify no student profile appears in both train and test sets when grouped."""
+    """Verify no student profile appears in both train and test sets and both classes appear in both splits."""
     train_df, test_df, report = split_dataset(
         sample_valid_records,
         test_size=0.25,
@@ -210,11 +210,51 @@ def test_group_aware_splitting_prevents_student_leakage(sample_valid_records):
         group_col="student_profile_id"
     )
 
+    assert report["is_ready_for_training"]
+    assert report["train_feasible"] > 0 and report["train_not_feasible"] > 0
+    assert report["test_feasible"] > 0 and report["test_not_feasible"] > 0
+
     train_students = set(train_df["student_profile_id"].unique())
     test_students = set(test_df["student_profile_id"].unique())
 
     overlap = train_students.intersection(test_students)
     assert len(overlap) == 0, f"Data leakage detected! Students {overlap} appeared in both train and test sets."
+
+
+def test_single_student_group_split_blocked(sample_valid_records):
+    """Grouped splitting with only 1 distinct student must block instead of creating an empty train_df."""
+    single_student = sample_valid_records.copy()
+    single_student["student_profile_id"] = 1
+
+    train_df, test_df, report = split_dataset(
+        single_student,
+        test_size=0.20,
+        random_state=42,
+        group_col="student_profile_id",
+    )
+
+    assert not report["is_ready_for_training"]
+    assert train_df.empty and test_df.empty
+    assert "at least 2 distinct student groups" in report["message"]
+
+
+def test_grouped_split_blocks_when_class_exists_in_single_group_only(sample_valid_records):
+    """If only one student contributes all negative examples, no leak-free two-class test+train split exists."""
+    df = sample_valid_records.copy()
+    df["actual_outcome"] = "FEASIBLE"
+    df["student_profile_id"] = (df.index % 4) + 1
+    # Only student 4 has NOT_FEASIBLE rows (3 rows >= MIN_PER_CLASS_FOR_STRATIFY=2, but only 1 group!)
+    df.loc[df["student_profile_id"] == 4, "actual_outcome"] = "NOT_FEASIBLE"
+
+    train_df, test_df, report = split_dataset(
+        df,
+        test_size=0.25,
+        random_state=42,
+        group_col="student_profile_id",
+    )
+
+    assert not report["is_ready_for_training"]
+    assert train_df.empty and test_df.empty
 
 
 def test_insufficient_data_handling():
@@ -282,9 +322,19 @@ def test_invalid_numeric_ranges_and_categories():
     v, errs = validate_record(dict(base, estimated_effort=-50.0))
     assert not v and any("estimated_effort" in e for e in errs)
 
-    # Experience negative
+    # Experience negative or implausibly large
     v, errs = validate_record(dict(base, previous_experience=-2.0))
     assert not v and any("previous_experience" in e for e in errs)
+    v, errs = validate_record(dict(base, previous_experience=60.0))
+    assert not v and any("previous_experience" in e for e in errs)
+
+    # Team size > 20
+    v, errs = validate_record(dict(base, team_size=25))
+    assert not v and any("team_size" in e for e in errs)
+
+    # Estimated effort below 1.0 hour
+    v, errs = validate_record(dict(base, estimated_effort=0.5))
+    assert not v and any("estimated_effort" in e for e in errs)
 
 
 def test_class_imbalance_detection(sample_valid_records):
@@ -328,5 +378,51 @@ def test_pipeline_run_integration(sample_valid_records):
         train_read = pd.read_csv(result["files"]["train_csv"])
         test_read = pd.read_csv(result["files"]["test_csv"])
         assert len(train_read) + len(test_read) == 12
+
+
+def test_fastapi_accepts_camel_case_java_dto_records(sample_valid_records, tmp_path, monkeypatch):
+    """Verify FastAPI dataset endpoints accept camelCase MlDatasetRecordDto JSON from Java."""
+    from fastapi.testclient import TestClient
+    import app.main as main_mod
+
+    temp_manager = DatasetManager(data_dir=str(tmp_path))
+    monkeypatch.setattr(main_mod, "manager", temp_manager)
+    client = TestClient(app=main_mod.app)
+
+    camel_records = []
+    for row in sample_valid_records.to_dict(orient="records"):
+        camel_records.append({
+            "studentProfileId": row["student_profile_id"],
+            "projectId": row["project_id"],
+            "studentSkillLevel": row["student_skill_level"],
+            "skillGap": row["skill_gap"],
+            "projectComplexity": row["project_complexity"],
+            "teamSize": row["team_size"],
+            "availableHoursPerWeek": row["available_hours_per_week"],
+            "technologyFamiliarity": row["technology_familiarity"],
+            "numberOfRequirements": row["number_of_requirements"],
+            "numberOfFeatures": row["number_of_features"],
+            "previousExperience": row["previous_experience"],
+            "estimatedEffort": row["estimated_effort"],
+            "actualOutcome": row["actual_outcome"],
+        })
+
+    val_res = client.post("/dataset/validate", json={"records": camel_records})
+    assert val_res.status_code == 200
+    val_body = val_res.json()
+    assert val_body["total_records"] == 12
+    assert val_body["valid_records"] == 12
+    assert val_body["invalid_records"] == 0
+
+    pipe_res = client.post(
+        "/dataset/pipeline/run",
+        json={"records": camel_records, "testSize": 0.25, "randomState": 42, "groupByStudent": True},
+    )
+    assert pipe_res.status_code == 200
+    pipe_body = pipe_res.json()
+    assert pipe_body["status"] == "SUCCESS"
+    assert pipe_body["training_ready"] is True
+    assert pipe_body["validation_summary"]["valid_records"] == 12
+
 
 

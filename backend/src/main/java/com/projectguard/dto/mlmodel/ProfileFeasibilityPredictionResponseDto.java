@@ -7,6 +7,7 @@ import java.util.Map;
 public class ProfileFeasibilityPredictionResponseDto {
 
     private String status;
+    private String inputStatus;
     private String prediction;
     private Double probability;
     private String modelVersion;
@@ -28,6 +29,7 @@ public class ProfileFeasibilityPredictionResponseDto {
     private List<String> positiveFactors;
     private List<String> riskFactors;
     private List<String> recommendations;
+    private List<String> missingFeatures;
     private String disclaimer;
     private String message;
 
@@ -35,6 +37,9 @@ public class ProfileFeasibilityPredictionResponseDto {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getInputStatus() { return inputStatus; }
+    public void setInputStatus(String inputStatus) { this.inputStatus = inputStatus; }
 
     public String getPrediction() { return prediction; }
     public void setPrediction(String prediction) { this.prediction = prediction; }
@@ -83,6 +88,9 @@ public class ProfileFeasibilityPredictionResponseDto {
 
     public List<String> getRecommendations() { return recommendations; }
     public void setRecommendations(List<String> recommendations) { this.recommendations = recommendations; }
+
+    public List<String> getMissingFeatures() { return missingFeatures; }
+    public void setMissingFeatures(List<String> missingFeatures) { this.missingFeatures = missingFeatures; }
 
     public String getDisclaimer() { return disclaimer; }
     public void setDisclaimer(String disclaimer) { this.disclaimer = disclaimer; }
