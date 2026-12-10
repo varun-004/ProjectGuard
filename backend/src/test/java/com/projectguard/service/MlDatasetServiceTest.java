@@ -639,5 +639,23 @@ class MlDatasetServiceTest {
         verify(effortLogRepository, times(1)).sumHoursSpentByProjectIdAndStudentProfileId(500L, 5L);
         verify(effortLogRepository, never()).sumHoursSpentByStudentProfileId(anyLong());
     }
+
+    @Test
+    void testCalculateEstimatedEffortHours_ConvertsWeeksAndHoursPerWeekExplicitly() {
+        assertEquals(180.0, mlDatasetService.calculateEstimatedEffortHours(12, 15.0));
+        assertEquals(125.0, mlDatasetService.calculateEstimatedEffortHours(10, 12.5));
+        assertEquals(100.1, mlDatasetService.calculateEstimatedEffortHours(7, 14.3));
+
+        assertNull(mlDatasetService.calculateEstimatedEffortHours(null, 15.0));
+        assertNull(mlDatasetService.calculateEstimatedEffortHours(12, null));
+        assertNull(mlDatasetService.calculateEstimatedEffortHours(0, 15.0));
+        assertNull(mlDatasetService.calculateEstimatedEffortHours(12, 0.0));
+
+        // Verify snapshot calculation uses project.estimatedWeeks (weeks) * committedHoursPerWeek (hrs/wk)
+        // and never mixes profile.availableTimeWeeks (24 weeks) into weekly hours.
+        studentProfile.setAvailableTimeWeeks(24);
+        project.setEstimatedWeeks(16);
+        assertEquals(200.0, mlDatasetService.calculateEstimatedEffort(project, 12.5));
+    }
 }
 

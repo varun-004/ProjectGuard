@@ -1288,13 +1288,8 @@ public class MlDatasetService {
     }
 
     /**
-     * Feature 10: Estimated project effort in hours.
-     * Derived from project estimated weeks and observed available hours per week.
-     * Does NOT assume 12 weeks or 15 hours/week if unobserved.
-     */
-    /**
-     * Returns the student's committed weekly hours for the given project if registered,
-     * never substituting profile.availableTimeWeeks (timeline duration in weeks).
+     * Returns the student's committed weekly capacity (hours/week) for the given project if registered
+     * in {@code ml_dataset}, never substituting {@code profile.availableTimeWeeks} (timeline duration in weeks).
      */
     @Transactional(readOnly = true)
     public Double findCommittedHoursPerWeek(Long studentProfileId, Long projectId) {
@@ -1307,15 +1302,27 @@ public class MlDatasetService {
                 .orElse(null);
     }
 
-    public Double calculateEstimatedEffort(Project project, Double availableHoursPerWeek) {
-        if (project == null || availableHoursPerWeek == null || availableHoursPerWeek <= 0.0) {
+    /**
+     * Feature 10: Total estimated solo capacity effort in hours.
+     * Derived strictly as {@code projectDurationWeeks (weeks) * committedHoursPerWeek (hours/week)}.
+     * Returns {@code null} when either input is absent or non-positive — never invents 12 weeks or 15 hrs/week.
+     */
+    public Double calculateEstimatedEffortHours(Integer projectDurationWeeks, Double committedHoursPerWeek) {
+        if (projectDurationWeeks == null || projectDurationWeeks <= 0
+                || committedHoursPerWeek == null || committedHoursPerWeek <= 0.0) {
             return null;
         }
-        Integer weeks = project.getEstimatedWeeks();
-        if (weeks == null || weeks <= 0) {
+        return round1(projectDurationWeeks * committedHoursPerWeek);
+    }
+
+    /**
+     * Feature 10 wrapper taking a {@link Project} entity whose duration is stored in weeks ({@code estimatedWeeks}).
+     */
+    public Double calculateEstimatedEffort(Project project, Double committedHoursPerWeek) {
+        if (project == null) {
             return null;
         }
-        return round1(weeks * availableHoursPerWeek);
+        return calculateEstimatedEffortHours(project.getEstimatedWeeks(), committedHoursPerWeek);
     }
 
     public boolean isRecordComplete(MlDataset r) {

@@ -176,7 +176,7 @@ public class MlModelService {
                 ? profile.getTeamSize()
                 : null;
 
-        Double hours = mlDatasetService.findCommittedHoursPerWeek(profile.getId(), project.getId());
+        Double committedHoursPerWeek = mlDatasetService.findCommittedHoursPerWeek(profile.getId(), project.getId());
         Double techFam = mlDatasetService.calculateTechnologyFamiliarity(profile, project);
 
         Integer reqs = mlDatasetService.calculateNumberOfRequirements(project);
@@ -188,20 +188,22 @@ public class MlModelService {
         Double prevExp = mlDatasetService.extractPreviousExperience(profile);
         if (prevExp != null && prevExp < 0.0) prevExp = null;
 
-        Double effort = mlDatasetService.calculateEstimatedEffort(project, hours);
-        if (effort != null && effort < 1.0) effort = null;
+        Double estimatedEffortHours = mlDatasetService.calculateEstimatedEffort(project, committedHoursPerWeek);
+        if (estimatedEffortHours != null && estimatedEffortHours < 1.0) estimatedEffortHours = null;
 
         List<String> missingFeatures = new ArrayList<>();
         if (skillLevel == null) missingFeatures.add("student_skill_level");
         if (skillGap == null) missingFeatures.add("skill_gap");
         if (complexityStr == null) missingFeatures.add("project_complexity");
         if (teamSize == null) missingFeatures.add("team_size");
-        if (hours == null || hours < 1.0 || hours > 80.0) missingFeatures.add("available_hours_per_week");
+        if (committedHoursPerWeek == null || committedHoursPerWeek < 1.0 || committedHoursPerWeek > 80.0) {
+            missingFeatures.add("available_hours_per_week");
+        }
         if (techFam == null) missingFeatures.add("technology_familiarity");
         if (reqs == null) missingFeatures.add("number_of_requirements");
         if (feats == null) missingFeatures.add("number_of_features");
         if (prevExp == null) missingFeatures.add("previous_experience");
-        if (effort == null) missingFeatures.add("estimated_effort");
+        if (estimatedEffortHours == null) missingFeatures.add("estimated_effort");
 
         // Build honest feature snapshot map (missing values stay null)
         Map<String, Object> snapshot = new LinkedHashMap<>();
@@ -209,12 +211,12 @@ public class MlModelService {
         snapshot.put("skill_gap", skillGap);
         snapshot.put("project_complexity", complexityStr);
         snapshot.put("team_size", teamSize);
-        snapshot.put("available_hours_per_week", hours);
+        snapshot.put("available_hours_per_week", committedHoursPerWeek);
         snapshot.put("technology_familiarity", techFam);
         snapshot.put("number_of_requirements", reqs);
         snapshot.put("number_of_features", feats);
         snapshot.put("previous_experience", prevExp);
-        snapshot.put("estimated_effort", effort);
+        snapshot.put("estimated_effort", estimatedEffortHours);
 
         ProfileFeasibilityPredictionResponseDto dto = new ProfileFeasibilityPredictionResponseDto();
         dto.setProjectId(project.getId());
@@ -273,11 +275,11 @@ public class MlModelService {
             recs.add("Specify your planned team size in Student Profile.");
         }
 
-        if (hours != null) {
-            if (hours >= 20.0) {
-                positive.add("High weekly availability (" + hours + " hrs/week) provides comfortable buffer for debugging and unforeseen delays.");
-            } else if (hours < 10.0) {
-                risks.add("Constrained weekly availability (" + hours + " hrs/week) increases risk of deadline compression.");
+        if (committedHoursPerWeek != null) {
+            if (committedHoursPerWeek >= 20.0) {
+                positive.add("High weekly availability (" + committedHoursPerWeek + " hrs/week) provides comfortable buffer for debugging and unforeseen delays.");
+            } else if (committedHoursPerWeek < 10.0) {
+                risks.add("Constrained weekly availability (" + committedHoursPerWeek + " hrs/week) increases risk of deadline compression.");
                 recs.add("Lock in structured weekly milestones to maintain consistent development velocity.");
             }
         } else {
@@ -339,12 +341,12 @@ public class MlModelService {
         reqDto.setSkillGap(skillGap);
         reqDto.setProjectComplexity(complexityStr);
         reqDto.setTeamSize(teamSize);
-        reqDto.setAvailableHoursPerWeek(hours);
+        reqDto.setAvailableHoursPerWeek(committedHoursPerWeek);
         reqDto.setTechnologyFamiliarity(techFam);
         reqDto.setNumberOfRequirements(reqs);
         reqDto.setNumberOfFeatures(feats);
         reqDto.setPreviousExperience(prevExp);
-        reqDto.setEstimatedEffort(effort);
+        reqDto.setEstimatedEffort(estimatedEffortHours);
 
         MlPredictionResponseDto mlRes = predict(reqDto);
 
