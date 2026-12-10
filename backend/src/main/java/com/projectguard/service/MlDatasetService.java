@@ -595,6 +595,9 @@ public class MlDatasetService {
         long feasible = 0;
         long notFeasible = 0;
         long pendingOutcome = 0;
+        long validatedFeasible = 0;
+        long validatedNotFeasible = 0;
+        long validatedTrainingReady = 0;
 
         Map<String, Long> branchMap = new LinkedHashMap<>();
         Map<String, Long> domainMap = new LinkedHashMap<>();
@@ -621,11 +624,21 @@ public class MlDatasetService {
                 pending++;
             }
 
-            // Outcome status
+            // Outcome status (count overall outcome distribution separately from verified training eligibility)
+            boolean isValidatedAndComplete = d.getValidationStatus() == MlValidationStatus.VALIDATED
+                    && validateRecordFields(d).isEmpty();
             if (d.getOutcomeStatus() == MlOutcomeStatus.FEASIBLE) {
                 feasible++;
+                if (isValidatedAndComplete) {
+                    validatedFeasible++;
+                    validatedTrainingReady++;
+                }
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.NOT_FEASIBLE) {
                 notFeasible++;
+                if (isValidatedAndComplete) {
+                    validatedNotFeasible++;
+                    validatedTrainingReady++;
+                }
             } else {
                 pendingOutcome++;
             }
@@ -703,30 +716,30 @@ public class MlDatasetService {
         if (outOfRange > 0) issues.add(outOfRange + " values out of expected bounds");
         dto.setQualityIssues(issues);
 
-        // Training readiness gate evaluation (minimum 50 validated records and both classes)
+        // Training readiness gate evaluation (minimum 50 validated complete records and both classes)
         int requiredRecords = 50;
         int needed = Math.max(0, requiredRecords - (int) validated);
-        boolean bothClasses = feasible > 0 && notFeasible > 0;
-        boolean eligible = validated >= requiredRecords && bothClasses;
+        boolean bothClasses = validatedFeasible > 0 && validatedNotFeasible > 0;
+        boolean eligible = validatedTrainingReady >= requiredRecords && bothClasses;
 
         dto.setTrainingEligible(eligible);
         dto.setRequiredValidatedCount(requiredRecords);
         dto.setRecordsNeededForTraining(needed);
         dto.setBothClassesPresent(bothClasses);
 
-        double balanceRatio = (feasible + notFeasible > 0)
-                ? round2((double) Math.min(feasible, notFeasible) / (double) Math.max(feasible, notFeasible > 0 ? notFeasible : 1))
+        double balanceRatio = (validatedFeasible + validatedNotFeasible > 0)
+                ? round2((double) Math.min(validatedFeasible, validatedNotFeasible) / (double) Math.max(validatedFeasible, validatedNotFeasible > 0 ? validatedNotFeasible : 1))
                 : 0.0;
         dto.setClassImbalanceRatio(balanceRatio);
 
         List<String> missingReqs = new ArrayList<>();
-        if (validated < requiredRecords) {
-            missingReqs.add("Insufficient authentic verified records: " + validated + " / " + requiredRecords + " (" + needed + " more needed)");
+        if (validatedTrainingReady < requiredRecords) {
+            missingReqs.add("Insufficient authentic verified records: " + validatedTrainingReady + " / " + requiredRecords + " (" + needed + " more needed)");
         }
-        if (feasible == 0) {
+        if (validatedFeasible == 0) {
             missingReqs.add("Missing verified FEASIBLE outcome records (0 present)");
         }
-        if (notFeasible == 0) {
+        if (validatedNotFeasible == 0) {
             missingReqs.add("Missing verified NOT_FEASIBLE outcome records (0 present)");
         }
         dto.setMissingReadinessRequirements(missingReqs);
@@ -769,16 +782,18 @@ public class MlDatasetService {
                 incomplete++;
             }
 
-            if (d.getOutcomeStatus() == MlOutcomeStatus.PENDING_OUTCOME) {
+            boolean isVerifiedReady = d.getValidationStatus() == MlValidationStatus.VALIDATED
+                    && validateRecordFields(d).isEmpty();
+            if (d.getOutcomeStatus() == MlOutcomeStatus.PENDING_OUTCOME || d.getValidationStatus() != MlValidationStatus.VALIDATED) {
                 pending++;
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.FEASIBLE) {
                 feasible++;
-                if (isRecordComplete(d) && d.getActualOutcome() != null) {
+                if (isVerifiedReady) {
                     trainingReady++;
                 }
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.NOT_FEASIBLE) {
                 notFeasible++;
-                if (isRecordComplete(d) && d.getActualOutcome() != null) {
+                if (isVerifiedReady) {
                     trainingReady++;
                 }
             }
@@ -1019,6 +1034,7 @@ public class MlDatasetService {
     public Map<String, Object> getSplitReport() {
         List<MlDataset> all = mlDatasetRepository.findAll();
         List<MlDataset> trainingReady = all.stream()
+                .filter(r -> r.getValidationStatus() == MlValidationStatus.VALIDATED)
                 .filter(r -> r.getOutcomeStatus() != MlOutcomeStatus.PENDING_OUTCOME)
                 .filter(r -> "FEASIBLE".equalsIgnoreCase(r.getActualOutcome()) || "NOT_FEASIBLE".equalsIgnoreCase(r.getActualOutcome()))
                 .filter(r -> validateRecordFields(r).isEmpty())
@@ -1036,7 +1052,7 @@ public class MlDatasetService {
         report.put("testRatio", 0.20);
         report.put("randomSeed", 42);
 
-        boolean ready = total >= 10 && feasibleCount >= 2 && notFeasibleCount >= 2;
+        boolean ready = total >= 50 && feasibleCount >= 2 && notFeasibleCount >= 2;
         report.put("isReadyForTraining", ready);
         if (ready) {
             int trainSize = (int) Math.round(total * 0.80);
