@@ -521,5 +521,80 @@ def test_training_pipeline_reports_disjoint_student_groups_and_grouped_cv(sample
     assert res["comparison"]["GradientBoosting"]["cv_folds"] >= 2
 
 
+def test_confusion_matrix_shape_for_single_class_and_two_class_predictions(sample_synthetic_60_df):
+    """5.6: Predictions collapsing to one class on a two-class test set must still yield a 2x2 matrix with explicit labels and zero_division=0."""
+    from app.dataset_preprocessor import get_feature_matrix
+    from app.model_trainer import compare_models
+
+    class ConstantEstimator:
+        def __init__(self, constant_label: int):
+            self.constant_label = constant_label
+            self.classes_ = np.array([0, 1])
+
+        def predict(self, X_in):
+            return np.full(len(X_in), self.constant_label)
+
+        def predict_proba(self, X_in):
+            proba = np.zeros((len(X_in), 2))
+            proba[:, self.constant_label] = 1.0
+            return proba
+
+    X, y = get_feature_matrix(sample_synthetic_60_df)
+    all_feasible_metrics = evaluate_model(ConstantEstimator(1), X, y, "ConstantFeasible", require_both_classes=True)
+    assert np.array(all_feasible_metrics["confusion_matrix"]).shape == (2, 2)
+    assert all_feasible_metrics["confusion_matrix"][0][0] == 0
+    assert all_feasible_metrics["confusion_matrix"][1][0] == 0
+    assert all_feasible_metrics["not_feasible_precision"] == 0.0
+    assert all_feasible_metrics["not_feasible_recall"] == 0.0
+
+    all_not_feasible_metrics = evaluate_model(ConstantEstimator(0), X, y, "ConstantNotFeasible", require_both_classes=True)
+    assert np.array(all_not_feasible_metrics["confusion_matrix"]).shape == (2, 2)
+    assert all_not_feasible_metrics["confusion_matrix"][0][1] == 0
+    assert all_not_feasible_metrics["confusion_matrix"][1][1] == 0
+    assert all_not_feasible_metrics["feasible_precision"] == 0.0
+    assert all_not_feasible_metrics["feasible_recall"] == 0.0
+
+    rf = train_random_forest(X, y)
+    two_class_comp = compare_models({"RandomForest": rf}, X, y)
+    cm = two_class_comp["RandomForest"]["confusion_matrix"]
+    assert np.array(cm).shape == (2, 2)
+    assert sum(sum(row) for row in cm) == len(y)
+
+
+def test_refuses_to_train_or_evaluate_when_split_lacks_both_classes(sample_synthetic_60_df):
+    """5.6: Trainers, compare_models, and require_both_classes evaluation must refuse single-class splits clearly."""
+    from app.dataset_preprocessor import get_feature_matrix
+    from app.model_trainer import compare_models, train_gradient_boosting
+
+    X, y = get_feature_matrix(sample_synthetic_60_df)
+    only_feasible_mask = y == 1
+    X_single = X[only_feasible_mask]
+    y_single = y[only_feasible_mask]
+
+    with pytest.raises(ValueError, match="both"):
+        train_random_forest(X_single, y_single)
+
+    with pytest.raises(ValueError, match="both"):
+        train_gradient_boosting(X_single, y_single)
+
+    rf = train_random_forest(X, y)
+    with pytest.raises(ValueError, match="both"):
+        evaluate_model(rf, X_single, y_single, "RandomForest", require_both_classes=True)
+
+    with pytest.raises(ValueError, match="both"):
+        compare_models({"RandomForest": rf}, X_single, y_single)
+
+    # Pipeline must block if all minority-class rows sit in 1 student group (no split can keep both classes in train & test)
+    blocked_df = sample_synthetic_60_df.copy()
+    blocked_df["student_profile_id"] = [
+        1 if row == "NOT_FEASIBLE" else (idx % 10) + 2
+        for idx, row in enumerate(blocked_df["actual_outcome"])
+    ]
+    blocked = run_training_pipeline(blocked_df)
+    assert blocked["status"] == "TRAINING_BLOCKED"
+    assert "both" in blocked["readiness"]["message"].lower()
+
+
+
 
 
