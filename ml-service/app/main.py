@@ -27,8 +27,9 @@ from app.model_registry import ModelRegistry
 from app.model_predictor import ModelPredictor
 
 app = FastAPI(title="ProjectGuard ML Service", version="1.0.0")
-manager = DatasetManager(data_dir=os.path.join(os.path.dirname(__file__), "..", "data"))
-registry = ModelRegistry()
+_default_data_dir = os.path.join(os.path.dirname(__file__), "..", "data")
+manager = DatasetManager(data_dir=os.environ.get("PROJECTGUARD_ML_DATA_DIR") or _default_data_dir)
+registry = ModelRegistry(models_dir=os.environ.get("PROJECTGUARD_ML_MODELS_DIR") or None)
 predictor = ModelPredictor(registry=registry)
 
 

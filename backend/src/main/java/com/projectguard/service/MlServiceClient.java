@@ -3,6 +3,7 @@ package com.projectguard.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.projectguard.dto.mldataset.MlDatasetRecordDto;
+import com.projectguard.dto.mldataset.MlPythonDatasetRecordPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +45,7 @@ public class MlServiceClient {
     public MlServiceClient(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
     }
@@ -94,7 +96,7 @@ public class MlServiceClient {
 
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("records", toPythonRecordPayloads(records));
+            payload.put("records", MlPythonDatasetRecordPayload.fromDtoList(records));
             payload.put("test_size", testSize);
             payload.put("random_state", randomState);
             payload.put("group_by_student", groupByStudent);
@@ -171,7 +173,7 @@ public class MlServiceClient {
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
             if (records != null) {
-                payload.put("records", toPythonRecordPayloads(records));
+                payload.put("records", MlPythonDatasetRecordPayload.fromDtoList(records));
             }
             if (testSize != null) {
                 payload.put("test_size", testSize);
@@ -327,32 +329,6 @@ public class MlServiceClient {
             result.put("message", "Python ML service unreachable: " + e.getMessage());
             return result;
         }
-    }
-
-    private List<Map<String, Object>> toPythonRecordPayloads(List<MlDatasetRecordDto> records) {
-        if (records == null) {
-            return Collections.emptyList();
-        }
-        List<Map<String, Object>> mapped = new ArrayList<>(records.size());
-        for (MlDatasetRecordDto r : records) {
-            if (r == null) continue;
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("student_skill_level", r.getStudentSkillLevel());
-            item.put("skill_gap", r.getSkillGap());
-            item.put("project_complexity", r.getProjectComplexity());
-            item.put("team_size", r.getTeamSize());
-            item.put("available_hours_per_week", r.getAvailableHoursPerWeek());
-            item.put("technology_familiarity", r.getTechnologyFamiliarity());
-            item.put("number_of_requirements", r.getNumberOfRequirements());
-            item.put("number_of_features", r.getNumberOfFeatures());
-            item.put("previous_experience", r.getPreviousExperience());
-            item.put("estimated_effort", r.getEstimatedEffort());
-            item.put("actual_outcome", r.getActualOutcome());
-            item.put("student_profile_id", r.getStudentProfileId());
-            item.put("project_id", r.getProjectId());
-            mapped.add(item);
-        }
-        return mapped;
     }
 
     public String getCleanBaseUrl() {
