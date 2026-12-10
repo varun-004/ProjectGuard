@@ -286,6 +286,31 @@ const Landing = () => {
                 </p>
             </section>
 
+            {/* For students and evaluators */}
+            <section className="space-y-6">
+                <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
+                    For Students and Evaluators
+                </h2>
+                <ul className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <li className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-1.5">
+                        <h3 className="text-base font-semibold text-slate-900">
+                            Students
+                        </h3>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                            Assess skills, select realistic projects, plan milestones, log effort, track risks, verify traceability, and prepare for viva defense in one place.
+                        </p>
+                    </li>
+                    <li className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-1.5">
+                        <h3 className="text-base font-semibold text-slate-900">
+                            Evaluators &amp; Administrators
+                        </h3>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                            Monitor cross-project risks, verify submitted project outcomes with evidence, and manage ML dataset quality and model readiness.
+                        </p>
+                    </li>
+                </ul>
+            </section>
+
             {/* Tech strip */}
             <section className="space-y-4">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">

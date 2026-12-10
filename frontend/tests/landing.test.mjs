@@ -76,10 +76,13 @@ describe('Public Landing Page ("/")', () => {
             assert.match(html, new RegExp(stage));
         }
 
-        // Honest by design & tech stack & footer
+        // Honest by design, roles, tech stack & footer
         assert.match(html, /Honest by Design/);
         assert.match(html, /training pending/i);
         assert.match(html, /50/);
+        assert.match(html, /For Students and Evaluators/);
+        assert.match(html, /Students/);
+        assert.match(html, /Evaluators &amp; Administrators/);
         assert.match(html, /React/);
         assert.match(html, /Spring Boot/);
         assert.match(html, /MySQL/);
