@@ -177,8 +177,16 @@ def _compute_train_cv_summary(
         return {"cv_folds": 0, "cv_f1_macro_mean": None, "cv_accuracy_mean": None}
 
     n_splits = min(5, min_cls)
+    cv_strategy = "StratifiedKFold"
     splits = None
-    if groups_train is not None and groups_train.notna().any():
+    if groups_train is not None:
+        if groups_train.isna().any() or not groups_train.notna().any():
+            return {
+                "cv_folds": 0,
+                "cv_f1_macro_mean": None,
+                "cv_accuracy_mean": None,
+                "cv_strategy": "grouped_cv_unavailable",
+            }
         safe_groups = groups_train.astype(str)
         n_groups = int(safe_groups.nunique())
         g_splits = min(n_splits, n_groups)
@@ -188,7 +196,16 @@ def _compute_train_cv_summary(
                 (tr, va) for tr, va in splitter.split(X_train, y_train, safe_groups)
                 if len(np.unique(y_train.iloc[tr])) == 2 and len(np.unique(y_train.iloc[va])) == 2
             ]
-    if not splits:
+        if not splits:
+            # Never fall back to ungrouped StratifiedKFold when student groups exist (prevents student leakage)
+            return {
+                "cv_folds": 0,
+                "cv_f1_macro_mean": None,
+                "cv_accuracy_mean": None,
+                "cv_strategy": "grouped_cv_unavailable",
+            }
+        cv_strategy = "StratifiedGroupKFold"
+    else:
         splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=RANDOM_STATE)
         splits = list(splitter.split(X_train, y_train))
 
@@ -206,12 +223,18 @@ def _compute_train_cv_summary(
         acc_scores.append(float(accuracy_score(y_va, preds)))
 
     if not f1_scores:
-        return {"cv_folds": 0, "cv_f1_macro_mean": None, "cv_accuracy_mean": None}
+        return {
+            "cv_folds": 0,
+            "cv_f1_macro_mean": None,
+            "cv_accuracy_mean": None,
+            "cv_strategy": "grouped_cv_unavailable" if groups_train is not None else cv_strategy,
+        }
 
     return {
         "cv_folds": len(f1_scores),
         "cv_f1_macro_mean": round(float(np.mean(f1_scores)), 4),
         "cv_accuracy_mean": round(float(np.mean(acc_scores)), 4),
+        "cv_strategy": cv_strategy,
     }
 
 
@@ -430,7 +453,6 @@ def run_training_pipeline(
       5. Evaluate and compare
       6. Return results (models + metrics); persistence is handled by ModelRegistry
     """
-    from sklearn.model_selection import train_test_split  # type: ignore
     from app.dataset_splitter import stratified_group_train_test_indices
 
     readiness = check_dataset_readiness(df)
@@ -464,33 +486,43 @@ def run_training_pipeline(
             "best_model": None,
         }
 
-    groups_train: Optional[pd.Series] = None
-    if "student_profile_id" in df_valid.columns and df_valid["student_profile_id"].notna().any():
-        train_idx, test_idx, split_strategy = stratified_group_train_test_indices(
-            y,
-            df_valid["student_profile_id"],
-            test_size=test_size,
-            random_state=RANDOM_STATE,
-        )
-        if train_idx is None or test_idx is None:
-            readiness["is_ready"] = False
-            readiness["blocked_reasons"].append(split_strategy)
-            readiness["message"] = f"Training blocked: {'; '.join(readiness['blocked_reasons'])}"
-            return {
-                "status": "TRAINING_BLOCKED",
-                "readiness": readiness,
-                "models": {},
-                "comparison": {},
-                "best_model": None,
-            }
-        X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
-        y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
-        groups_train = df_valid.iloc[train_idx]["student_profile_id"]
-    else:
-        split_strategy = "stratified_row_split_no_group_id"
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=test_size, random_state=RANDOM_STATE, stratify=y
-        )
+    if "student_profile_id" not in df_valid.columns or df_valid["student_profile_id"].isna().any():
+        reason = "Training blocked: student_profile_id is required on all records for leak-free student-grouped splitting (no leaky row split fallback allowed)."
+        readiness["is_ready"] = False
+        readiness["blocked_reasons"].append(reason)
+        readiness["message"] = f"Training blocked: {'; '.join(readiness['blocked_reasons'])}"
+        return {
+            "status": "TRAINING_BLOCKED",
+            "readiness": readiness,
+            "models": {},
+            "comparison": {},
+            "best_model": None,
+        }
+
+    train_idx, test_idx, split_strategy = stratified_group_train_test_indices(
+        y,
+        df_valid["student_profile_id"],
+        test_size=test_size,
+        random_state=RANDOM_STATE,
+    )
+    if train_idx is None or test_idx is None:
+        readiness["is_ready"] = False
+        readiness["blocked_reasons"].append(split_strategy)
+        readiness["message"] = f"Training blocked: {'; '.join(readiness['blocked_reasons'])}"
+        return {
+            "status": "TRAINING_BLOCKED",
+            "readiness": readiness,
+            "models": {},
+            "comparison": {},
+            "best_model": None,
+        }
+
+    X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+    y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+    groups_train = df_valid.iloc[train_idx]["student_profile_id"]
+    groups_test = df_valid.iloc[test_idx]["student_profile_id"]
+    train_student_ids = groups_train.unique().tolist()
+    test_student_ids = groups_test.unique().tolist()
 
     dataset_fingerprint = compute_dataset_fingerprint(df_valid)
 
@@ -523,6 +555,8 @@ def run_training_pipeline(
         "quality_gate_reasons": quality_reasons,
         "dataset_fingerprint": dataset_fingerprint,
         "splitting_strategy": split_strategy,
+        "train_student_ids": train_student_ids,
+        "test_student_ids": test_student_ids,
         "train_size": len(X_train),
         "test_size": len(X_test),
     }

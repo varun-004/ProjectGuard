@@ -52,6 +52,7 @@ def sample_synthetic_60_df():
     for i in range(60):
         is_feasible = (i % 2 == 0)
         records.append({
+            "student_profile_id": (i // 3) + 1,
             "student_skill_level": float(np.clip(3.2 if is_feasible else 1.8 + np.random.normal(0, 0.3), 1.0, 4.0)),
             "skill_gap": float(np.clip(3.0 if is_feasible else 12.0 + np.random.normal(0, 1.0), 0.0, 25.0)),
             "project_complexity": "EASY" if is_feasible else ("HARD" if i % 4 == 1 else "MEDIUM"),
@@ -475,6 +476,50 @@ def test_quality_gate_blocks_activation_of_uninformative_noise_model(tmp_path, m
     assert body["active_version"] is None
     assert test_reg.get_active_version() is None
     assert test_reg.list_versions() == []
+
+
+def test_training_pipeline_refuses_missing_or_partial_student_profile_id(sample_synthetic_60_df):
+    """5.3: Training must refuse missing/null student_profile_id instead of silently falling back to leaky row split."""
+    no_group_df = sample_synthetic_60_df.drop(columns=["student_profile_id"], errors="ignore")
+    blocked_missing = run_training_pipeline(no_group_df)
+    assert blocked_missing["status"] == "TRAINING_BLOCKED"
+    assert "student_profile_id" in blocked_missing["readiness"]["message"]
+
+    partial_group_df = no_group_df.copy()
+    partial_group_df["student_profile_id"] = [((i // 2) % 10) + 1 if i >= 4 else None for i in range(len(partial_group_df))]
+    blocked_partial = run_training_pipeline(partial_group_df)
+    assert blocked_partial["status"] == "TRAINING_BLOCKED"
+    assert "student_profile_id" in blocked_partial["readiness"]["message"]
+
+
+def test_grouped_cv_never_falls_back_to_ungrouped_stratified_kfold(sample_synthetic_60_df):
+    """5.3: _compute_train_cv_summary must never fall back to ungrouped StratifiedKFold when grouped CV is infeasible."""
+    from app.dataset_preprocessor import get_feature_matrix
+    from app.model_trainer import _compute_train_cv_summary
+
+    X, y = get_feature_matrix(sample_synthetic_60_df)
+    # 2 pure groups only (all FEASIBLE in group A, all NOT_FEASIBLE in group B):
+    # no group fold can put both classes in both train and val without leaking a student!
+    pure_groups = pd.Series(["student_A" if int(v) == 1 else "student_B" for v in y])
+    cv = _compute_train_cv_summary("RandomForest", X, y, groups_train=pure_groups)
+    assert cv["cv_folds"] == 0
+    assert cv["cv_f1_macro_mean"] is None
+    assert cv["cv_strategy"] == "grouped_cv_unavailable"
+
+
+def test_training_pipeline_reports_disjoint_student_groups_and_grouped_cv(sample_synthetic_60_df):
+    """5.3: Grouped training splits must keep every student on one side and report StratifiedGroupKFold CV."""
+    grouped_df = sample_synthetic_60_df.copy()
+    grouped_df["student_profile_id"] = [((i // 3) % 12) + 1 for i in range(len(grouped_df))]
+    res = run_training_pipeline(grouped_df)
+
+    assert res["status"] == "TRAINING_COMPLETE"
+    assert set(res["train_student_ids"]).isdisjoint(set(res["test_student_ids"]))
+    assert res["comparison"]["RandomForest"]["cv_strategy"] == "StratifiedGroupKFold"
+    assert res["comparison"]["RandomForest"]["cv_folds"] >= 2
+    assert res["comparison"]["GradientBoosting"]["cv_strategy"] == "StratifiedGroupKFold"
+    assert res["comparison"]["GradientBoosting"]["cv_folds"] >= 2
+
 
 
 

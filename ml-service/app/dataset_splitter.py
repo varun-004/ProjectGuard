@@ -30,13 +30,14 @@ def stratified_group_train_test_indices(
     from sklearn.model_selection import StratifiedGroupKFold  # type: ignore
 
     y_arr = np.asarray(y)
-    safe_groups = groups.copy()
-    missing_mask = safe_groups.isna()
+    missing_mask = groups.isna()
     if missing_mask.any():
-        safe_groups = safe_groups.astype(object)
-        for pos in np.where(missing_mask.to_numpy())[0]:
-            safe_groups.iloc[pos] = f"__ungrouped_{pos}"
-    g_arr = np.asarray(safe_groups.astype(str))
+        return (
+            None,
+            None,
+            "Leak-free grouped split requires non-null student_profile_id on every record (missing group ID detected)."
+        )
+    g_arr = np.asarray(groups.astype(str))
 
     unique_groups = np.unique(g_arr)
     if len(unique_groups) < 2:
