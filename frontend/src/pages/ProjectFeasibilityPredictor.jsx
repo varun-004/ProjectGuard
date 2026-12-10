@@ -240,8 +240,9 @@ const ProjectFeasibilityPredictor = () => {
             } else if (err.response?.status === 503 || err.response?.data?.status === 'UNREACHABLE') {
                 setError('ML Service is currently offline or unreachable. Please verify Python FastAPI service is running on port 8000.');
             } else if (err.response?.status === 422) {
-                const details = err.response.data?.errors || err.response.data?.detail?.errors || [];
-                setError('Validation error: ' + (Array.isArray(details) ? details.join(', ') : JSON.stringify(details)));
+                const details = err.response.data?.errors || err.response.data?.detail?.errors || err.response.data?.riskFactors || [];
+                const msg = err.response.data?.message;
+                setError(msg || ('Validation error: ' + (Array.isArray(details) ? details.join(', ') : JSON.stringify(details))));
             } else {
                 setError(err.response?.data?.message || err.message || 'Prediction request failed.');
             }
@@ -379,7 +380,10 @@ const ProjectFeasibilityPredictor = () => {
                         <div className="space-y-6">
                             {/* Feasibility Result Banner */}
                             <div className={`p-6 rounded-2xl border ${
-                                profilePrediction.status === 'MODEL_TRAINING_PENDING' || profilePrediction.status === 'INSUFFICIENT_PROFILE_DATA'
+                                profilePrediction.status === 'MODEL_TRAINING_PENDING'
+                                || profilePrediction.status === 'INSUFFICIENT_PROFILE_DATA'
+                                || profilePrediction.status === 'INSUFFICIENT_INPUT'
+                                || profilePrediction.inputStatus === 'INSUFFICIENT_INPUT'
                                     ? 'bg-amber-50/80 border-amber-200'
                                     : profilePrediction.prediction === 'FEASIBLE'
                                         ? 'bg-emerald-50/80 border-emerald-200'
@@ -387,17 +391,21 @@ const ProjectFeasibilityPredictor = () => {
                             }`}>
                                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                                     <div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
                                             <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Feasibility Outcome</span>
-                                            {profilePrediction.status === 'MODEL_TRAINING_PENDING' ? (
+                                            {profilePrediction.status === 'MODEL_TRAINING_PENDING' && (
                                                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">
                                                     Training Pending
                                                 </span>
-                                            ) : profilePrediction.status === 'INSUFFICIENT_PROFILE_DATA' ? (
+                                            )}
+                                            {(profilePrediction.inputStatus === 'INSUFFICIENT_INPUT'
+                                                || profilePrediction.status === 'INSUFFICIENT_PROFILE_DATA'
+                                                || profilePrediction.status === 'INSUFFICIENT_INPUT') && (
                                                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900">
-                                                    Incomplete Inputs
+                                                    Insufficient Inputs
                                                 </span>
-                                            ) : (
+                                            )}
+                                            {profilePrediction.status === 'SUCCESS' && profilePrediction.prediction && (
                                                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
                                                     profilePrediction.prediction === 'FEASIBLE' ? 'bg-emerald-200 text-emerald-900' : 'bg-rose-200 text-rose-900'
                                                 }`}>
@@ -411,9 +419,14 @@ const ProjectFeasibilityPredictor = () => {
                                         <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
                                             {profilePrediction.message}
                                         </p>
+                                        {Array.isArray(profilePrediction.missingFeatures) && profilePrediction.missingFeatures.length > 0 && (
+                                            <p className="text-xs font-medium text-amber-900 mt-2">
+                                                Missing or out-of-range inputs: {profilePrediction.missingFeatures.join(', ')}
+                                            </p>
+                                        )}
                                     </div>
 
-                                    {profilePrediction.probability !== null && (
+                                    {profilePrediction.status === 'SUCCESS' && profilePrediction.probability !== null && (
                                         <div className="text-center sm:text-right bg-white p-3 rounded-xl border border-gray-100 shadow-sm min-w-[120px]">
                                             <span className="text-2xs uppercase text-slate-400 font-bold">Probability</span>
                                             <div className="text-2xl font-black text-indigo-600">
@@ -938,7 +951,7 @@ const ProjectFeasibilityPredictor = () => {
                                         <input
                                             type="number"
                                             min="1"
-                                            max="10"
+                                            max="20"
                                             name="team_size"
                                             value={formData.team_size}
                                             onChange={handleSimChange}
@@ -1016,7 +1029,7 @@ const ProjectFeasibilityPredictor = () => {
                                             type="number"
                                             step="0.5"
                                             min="0.0"
-                                            max="10.0"
+                                            max="50.0"
                                             name="previous_experience"
                                             value={formData.previous_experience}
                                             onChange={handleSimChange}
@@ -1031,7 +1044,7 @@ const ProjectFeasibilityPredictor = () => {
                                         <input
                                             type="number"
                                             step="5.0"
-                                            min="10.0"
+                                            min="1.0"
                                             max="1000.0"
                                             name="estimated_effort"
                                             value={formData.estimated_effort}

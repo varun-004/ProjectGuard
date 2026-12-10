@@ -657,5 +657,44 @@ class MlDatasetServiceTest {
         project.setEstimatedWeeks(16);
         assertEquals(200.0, mlDatasetService.calculateEstimatedEffort(project, 12.5));
     }
+
+    @Test
+    void testMapToDto_DoesNotDefaultNullComplexityToMedium() {
+        MlDataset entity = new MlDataset();
+        entity.setId(401L);
+        entity.setProjectComplexity(null);
+
+        MlDatasetRecordDto dto = mlDatasetService.mapToDto(entity);
+        assertNull(dto.getProjectComplexity(), "Null project complexity must not silently default to MEDIUM");
+    }
+
+    @Test
+    void testRegisterStudentProject_RejectsOutOfRangeInputs() {
+        when(userRepository.findByEmail("student@testguard.com")).thenReturn(Optional.of(studentUser));
+        when(studentProfileRepository.findByUserId(1L)).thenReturn(Optional.of(studentProfile));
+        when(projectRepository.findById(500L)).thenReturn(Optional.of(project));
+
+        MlProjectRegistrationRequest invalidHours = new MlProjectRegistrationRequest();
+        invalidHours.setProjectId(500L);
+        invalidHours.setAvailableHoursPerWeek(90.0);
+        assertThrows(BadRequestException.class,
+                () -> mlDatasetService.registerStudentProject("student@testguard.com", invalidHours));
+
+        MlProjectRegistrationRequest invalidTeamSize = new MlProjectRegistrationRequest();
+        invalidTeamSize.setProjectId(500L);
+        invalidTeamSize.setAvailableHoursPerWeek(15.0);
+        invalidTeamSize.setTeamSize(25);
+        assertThrows(BadRequestException.class,
+                () -> mlDatasetService.registerStudentProject("student@testguard.com", invalidTeamSize));
+
+        MlProjectRegistrationRequest negativeExperience = new MlProjectRegistrationRequest();
+        negativeExperience.setProjectId(500L);
+        negativeExperience.setAvailableHoursPerWeek(15.0);
+        negativeExperience.setPreviousExperience(-1.0);
+        assertThrows(BadRequestException.class,
+                () -> mlDatasetService.registerStudentProject("student@testguard.com", negativeExperience));
+
+        verify(mlDatasetRepository, never()).save(any());
+    }
 }
 

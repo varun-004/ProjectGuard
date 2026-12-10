@@ -178,6 +178,22 @@ public class MlDatasetService {
             throw new BadRequestException("Unauthorized: You cannot register a project that belongs to another student.");
         }
 
+        if (request.getAvailableHoursPerWeek() == null || request.getAvailableHoursPerWeek() < 1.0 || request.getAvailableHoursPerWeek() > 80.0) {
+            throw new BadRequestException("available_hours_per_week must be between 1.0 and 80.0");
+        }
+        if (request.getTeamSize() != null && (request.getTeamSize() < 1 || request.getTeamSize() > 20)) {
+            throw new BadRequestException("team_size must be between 1 and 20");
+        }
+        if (request.getPreviousExperience() != null && (request.getPreviousExperience() < 0.0 || request.getPreviousExperience() > 50.0)) {
+            throw new BadRequestException("previous_experience must be between 0.0 and 50.0");
+        }
+        if (request.getEstimatedEffort() != null && request.getEstimatedEffort() < 1.0) {
+            throw new BadRequestException("estimated_effort must be at least 1.0 hours");
+        }
+        if (request.getNumberOfFeatures() != null && request.getNumberOfFeatures() < 0) {
+            throw new BadRequestException("number_of_features must be non-negative");
+        }
+
         // Associate project with student if not already catalog or owned
         if (isUnassignedCustom) {
             project.setStudentProfile(profile);
@@ -619,7 +635,7 @@ public class MlDatasetService {
             outcomeMap.put(outcomeKey, outcomeMap.getOrDefault(outcomeKey, 0L) + 1);
 
             // Complexity Map
-            String compKey = d.getProjectComplexity() != null ? d.getProjectComplexity().name() : "MEDIUM";
+            String compKey = d.getProjectComplexity() != null ? d.getProjectComplexity().name() : "UNKNOWN";
             complexityMap.put(compKey, complexityMap.getOrDefault(compKey, 0L) + 1);
 
             // Branch Map
@@ -1429,7 +1445,7 @@ public class MlDatasetService {
         }
         dto.setStudentSkillLevel(entity.getStudentSkillLevel());
         dto.setSkillGap(entity.getSkillGap());
-        dto.setProjectComplexity(entity.getProjectComplexity() != null ? entity.getProjectComplexity().name() : "MEDIUM");
+        dto.setProjectComplexity(entity.getProjectComplexity() != null ? entity.getProjectComplexity().name() : null);
         dto.setTeamSize(entity.getTeamSize());
         dto.setAvailableHoursPerWeek(entity.getAvailableHoursPerWeek());
         dto.setTechnologyFamiliarity(entity.getTechnologyFamiliarity());

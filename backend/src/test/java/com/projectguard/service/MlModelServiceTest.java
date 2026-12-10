@@ -234,5 +234,100 @@ class MlModelServiceTest {
         assertEquals(10, dto.getMissingFeatures().size());
         verify(mlServiceClient, never()).predict(any());
     }
+
+    @Test
+    void testPredict_RejectsEachMissingAndOutOfRangeFeatureWithInsufficientInput() {
+        List<java.util.function.Consumer<MlPredictionRequestDto>> invalidMutations = List.of(
+                dto -> dto.setStudentSkillLevel(null),
+                dto -> dto.setStudentSkillLevel(4.5),
+                dto -> dto.setSkillGap(null),
+                dto -> dto.setSkillGap(30.0),
+                dto -> dto.setProjectComplexity(null),
+                dto -> dto.setProjectComplexity("EXTREME"),
+                dto -> dto.setTeamSize(null),
+                dto -> dto.setTeamSize(21),
+                dto -> dto.setAvailableHoursPerWeek(null),
+                dto -> dto.setAvailableHoursPerWeek(85.0),
+                dto -> dto.setTechnologyFamiliarity(null),
+                dto -> dto.setTechnologyFamiliarity(0.5),
+                dto -> dto.setNumberOfRequirements(null),
+                dto -> dto.setNumberOfRequirements(-1),
+                dto -> dto.setNumberOfFeatures(null),
+                dto -> dto.setNumberOfFeatures(-2),
+                dto -> dto.setPreviousExperience(null),
+                dto -> dto.setPreviousExperience(55.0),
+                dto -> dto.setEstimatedEffort(null),
+                dto -> dto.setEstimatedEffort(0.5)
+        );
+
+        for (java.util.function.Consumer<MlPredictionRequestDto> mutate : invalidMutations) {
+            MlPredictionRequestDto req = copySampleRequest();
+            mutate.accept(req);
+
+            MlPredictionResponseDto res = mlModelService.predict(req);
+            assertEquals("INSUFFICIENT_INPUT", res.getStatus(), "Expected INSUFFICIENT_INPUT for invalid simulator payload");
+            assertNull(res.getPrediction());
+            assertNull(res.getProbability());
+            assertNotNull(res.getMessage());
+        }
+
+        verify(mlServiceClient, never()).predict(any());
+    }
+
+    @Test
+    void testPredictProjectFeasibilityForStudent_RejectsOutOfRangeValuesAndSetsInputStatus() {
+        User user = new User();
+        user.setId(7L);
+        user.setEmail("range@test.com");
+
+        StudentProfile profile = new StudentProfile();
+        profile.setId(8L);
+        profile.setUser(user);
+        profile.setTeamSize(25); // Out of [1, 20]
+
+        Project project = new Project();
+        project.setId(9L);
+        project.setTitle("Out-Of-Range Project");
+        project.setComplexityLevel("INVALID_COMPLEXITY");
+
+        when(userRepository.findByEmail("range@test.com")).thenReturn(Optional.of(user));
+        when(studentProfileRepository.findByUserId(7L)).thenReturn(Optional.of(profile));
+        when(projectRepository.findById(9L)).thenReturn(Optional.of(project));
+        when(mlDatasetService.calculateStudentSkillLevel(profile)).thenReturn(4.5); // Out of [1, 4]
+        when(mlDatasetService.calculateSkillGap(profile, project)).thenReturn(26.0); // Out of [0, 25]
+        when(mlDatasetService.findCommittedHoursPerWeek(8L, 9L)).thenReturn(85.0); // Out of [1, 80]
+        when(mlDatasetService.calculateTechnologyFamiliarity(profile, project)).thenReturn(0.5); // Out of [1, 4]
+        when(mlDatasetService.calculateNumberOfRequirements(project)).thenReturn(-1);
+        when(mlDatasetService.calculateNumberOfFeatures(project)).thenReturn(-3);
+        when(mlDatasetService.extractPreviousExperience(profile)).thenReturn(55.0); // Out of [0, 50]
+        when(mlDatasetService.calculateEstimatedEffort(eq(project), isNull())).thenReturn(0.5); // Out of >=1.0
+        when(mlServiceClient.getModelStatus()).thenReturn(Map.of("model_available", false));
+
+        ProfileFeasibilityPredictionResponseDto dto =
+                mlModelService.predictProjectFeasibilityForStudent("range@test.com", 9L);
+
+        assertEquals("INSUFFICIENT_INPUT", dto.getInputStatus());
+        assertEquals("MODEL_TRAINING_PENDING", dto.getStatus());
+        assertEquals(10, dto.getMissingFeatures().size());
+        assertNull(dto.getFeatureSnapshot().get("student_skill_level"));
+        assertNull(dto.getFeatureSnapshot().get("team_size"));
+        assertNull(dto.getFeatureSnapshot().get("available_hours_per_week"));
+        verify(mlServiceClient, never()).predict(any());
+    }
+
+    private MlPredictionRequestDto copySampleRequest() {
+        MlPredictionRequestDto copy = new MlPredictionRequestDto();
+        copy.setStudentSkillLevel(sampleRequest.getStudentSkillLevel());
+        copy.setSkillGap(sampleRequest.getSkillGap());
+        copy.setProjectComplexity(sampleRequest.getProjectComplexity());
+        copy.setTeamSize(sampleRequest.getTeamSize());
+        copy.setAvailableHoursPerWeek(sampleRequest.getAvailableHoursPerWeek());
+        copy.setTechnologyFamiliarity(sampleRequest.getTechnologyFamiliarity());
+        copy.setNumberOfRequirements(sampleRequest.getNumberOfRequirements());
+        copy.setNumberOfFeatures(sampleRequest.getNumberOfFeatures());
+        copy.setPreviousExperience(sampleRequest.getPreviousExperience());
+        copy.setEstimatedEffort(sampleRequest.getEstimatedEffort());
+        return copy;
+    }
 }
 

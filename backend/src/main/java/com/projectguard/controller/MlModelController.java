@@ -42,7 +42,8 @@ public class MlModelController {
         if ("UNREACHABLE".equalsIgnoreCase(response.getStatus())) {
             return ResponseEntity.status(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE).body(response);
         }
-        if ("VALIDATION_ERROR".equalsIgnoreCase(response.getStatus())) {
+        if ("VALIDATION_ERROR".equalsIgnoreCase(response.getStatus())
+                || "INSUFFICIENT_INPUT".equalsIgnoreCase(response.getStatus())) {
             return ResponseEntity.status(422).body(response);
         }
         if (!"SUCCESS".equalsIgnoreCase(response.getStatus())) {
