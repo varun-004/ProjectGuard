@@ -521,5 +521,115 @@ def test_training_pipeline_reports_disjoint_student_groups_and_grouped_cv(sample
     assert res["comparison"]["GradientBoosting"]["cv_folds"] >= 2
 
 
+def test_confusion_matrix_shape_for_single_class_and_two_class_predictions(sample_synthetic_60_df):
+    """5.6: Predictions collapsing to one class on a two-class test set must still yield a 2x2 matrix with explicit labels and zero_division=0."""
+    from app.dataset_preprocessor import get_feature_matrix
+    from app.model_trainer import compare_models
+
+    class ConstantEstimator:
+        def __init__(self, constant_label: int):
+            self.constant_label = constant_label
+            self.classes_ = np.array([0, 1])
+
+        def predict(self, X_in):
+            return np.full(len(X_in), self.constant_label)
+
+        def predict_proba(self, X_in):
+            proba = np.zeros((len(X_in), 2))
+            proba[:, self.constant_label] = 1.0
+            return proba
+
+    X, y = get_feature_matrix(sample_synthetic_60_df)
+    all_feasible_metrics = evaluate_model(ConstantEstimator(1), X, y, "ConstantFeasible", require_both_classes=True)
+    assert np.array(all_feasible_metrics["confusion_matrix"]).shape == (2, 2)
+    assert all_feasible_metrics["confusion_matrix"][0][0] == 0
+    assert all_feasible_metrics["confusion_matrix"][1][0] == 0
+    assert all_feasible_metrics["not_feasible_precision"] == 0.0
+    assert all_feasible_metrics["not_feasible_recall"] == 0.0
+
+    all_not_feasible_metrics = evaluate_model(ConstantEstimator(0), X, y, "ConstantNotFeasible", require_both_classes=True)
+    assert np.array(all_not_feasible_metrics["confusion_matrix"]).shape == (2, 2)
+    assert all_not_feasible_metrics["confusion_matrix"][0][1] == 0
+    assert all_not_feasible_metrics["confusion_matrix"][1][1] == 0
+    assert all_not_feasible_metrics["feasible_precision"] == 0.0
+    assert all_not_feasible_metrics["feasible_recall"] == 0.0
+
+    rf = train_random_forest(X, y)
+    two_class_comp = compare_models({"RandomForest": rf}, X, y)
+    cm = two_class_comp["RandomForest"]["confusion_matrix"]
+    assert np.array(cm).shape == (2, 2)
+    assert sum(sum(row) for row in cm) == len(y)
+
+
+def test_refuses_to_train_or_evaluate_when_split_lacks_both_classes(sample_synthetic_60_df):
+    """5.6: Trainers, compare_models, and require_both_classes evaluation must refuse single-class splits clearly."""
+    from app.dataset_preprocessor import get_feature_matrix
+    from app.model_trainer import compare_models, train_gradient_boosting
+
+    X, y = get_feature_matrix(sample_synthetic_60_df)
+    only_feasible_mask = y == 1
+    X_single = X[only_feasible_mask]
+    y_single = y[only_feasible_mask]
+
+    with pytest.raises(ValueError, match="both"):
+        train_random_forest(X_single, y_single)
+
+    with pytest.raises(ValueError, match="both"):
+        train_gradient_boosting(X_single, y_single)
+
+    rf = train_random_forest(X, y)
+    with pytest.raises(ValueError, match="both"):
+        evaluate_model(rf, X_single, y_single, "RandomForest", require_both_classes=True)
+
+    with pytest.raises(ValueError, match="both"):
+        compare_models({"RandomForest": rf}, X_single, y_single)
+
+    # Pipeline must block if all minority-class rows sit in 1 student group (no split can keep both classes in train & test)
+    blocked_df = sample_synthetic_60_df.copy()
+    blocked_df["student_profile_id"] = [
+        1 if row == "NOT_FEASIBLE" else (idx % 10) + 2
+        for idx, row in enumerate(blocked_df["actual_outcome"])
+    ]
+    blocked = run_training_pipeline(blocked_df)
+    assert blocked["status"] == "TRAINING_BLOCKED"
+    assert "both" in blocked["readiness"]["message"].lower()
+
+
+def test_50_record_gate_blocks_unvalidated_incomplete_and_single_class_via_endpoint(tmp_path, monkeypatch, sample_synthetic_60_df):
+    """5.8: Python readiness & /model/train block >=50 records when outcomes are PENDING_OUTCOME, incomplete, or single-class."""
+    import app.main as main_mod
+    from app.model_registry import ModelRegistry
+    from app.model_predictor import ModelPredictor
+
+    test_reg = ModelRegistry(models_dir=str(tmp_path / "models"))
+    monkeypatch.setattr(main_mod, "registry", test_reg)
+    monkeypatch.setattr(main_mod, "predictor", ModelPredictor(registry=test_reg))
+    client = TestClient(app)
+
+    # Case 1: 60 rows where all rows are FEASIBLE (single class) -> blocked
+    single_class = sample_synthetic_60_df.copy()
+    single_class["actual_outcome"] = "FEASIBLE"
+    res_single = client.post("/model/train", json={"records": single_class.to_dict(orient="records")})
+    assert res_single.status_code == 200
+    assert res_single.json()["status"] == "TRAINING_BLOCKED"
+
+    # Case 2: 35 FEASIBLE + 25 PENDING_OUTCOME -> blocked
+    pending_rows = sample_synthetic_60_df.copy()
+    pending_rows.loc[pending_rows["actual_outcome"] == "NOT_FEASIBLE", "actual_outcome"] = "PENDING_OUTCOME"
+    res_pending = client.post("/model/train", json={"records": pending_rows.to_dict(orient="records")})
+    assert res_pending.status_code == 200
+    assert res_pending.json()["status"] == "TRAINING_BLOCKED"
+
+    # Case 3: 30 valid FEASIBLE + 30 incomplete NOT_FEASIBLE (missing estimated_effort) -> blocked
+    incomplete_rows = sample_synthetic_60_df.copy()
+    incomplete_rows.loc[incomplete_rows["actual_outcome"] == "NOT_FEASIBLE", "estimated_effort"] = None
+    res_incomplete = client.post("/model/train", json={"records": incomplete_rows.to_dict(orient="records")})
+    assert res_incomplete.status_code == 200
+    assert res_incomplete.json()["status"] == "TRAINING_BLOCKED"
+    assert test_reg.get_active_version() is None
+
+
+
+
 
 

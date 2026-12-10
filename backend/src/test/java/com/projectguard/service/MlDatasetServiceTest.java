@@ -657,5 +657,136 @@ class MlDatasetServiceTest {
         project.setEstimatedWeeks(16);
         assertEquals(200.0, mlDatasetService.calculateEstimatedEffort(project, 12.5));
     }
+
+    @Test
+    void testMapToDto_DoesNotDefaultNullComplexityToMedium() {
+        MlDataset entity = new MlDataset();
+        entity.setId(401L);
+        entity.setProjectComplexity(null);
+
+        MlDatasetRecordDto dto = mlDatasetService.mapToDto(entity);
+        assertNull(dto.getProjectComplexity(), "Null project complexity must not silently default to MEDIUM");
+    }
+
+    @Test
+    void testRegisterStudentProject_RejectsOutOfRangeInputs() {
+        when(userRepository.findByEmail("student@testguard.com")).thenReturn(Optional.of(studentUser));
+        when(studentProfileRepository.findByUserId(1L)).thenReturn(Optional.of(studentProfile));
+        when(projectRepository.findById(500L)).thenReturn(Optional.of(project));
+
+        MlProjectRegistrationRequest invalidHours = new MlProjectRegistrationRequest();
+        invalidHours.setProjectId(500L);
+        invalidHours.setAvailableHoursPerWeek(90.0);
+        assertThrows(BadRequestException.class,
+                () -> mlDatasetService.registerStudentProject("student@testguard.com", invalidHours));
+
+        MlProjectRegistrationRequest invalidTeamSize = new MlProjectRegistrationRequest();
+        invalidTeamSize.setProjectId(500L);
+        invalidTeamSize.setAvailableHoursPerWeek(15.0);
+        invalidTeamSize.setTeamSize(25);
+        assertThrows(BadRequestException.class,
+                () -> mlDatasetService.registerStudentProject("student@testguard.com", invalidTeamSize));
+
+        MlProjectRegistrationRequest negativeExperience = new MlProjectRegistrationRequest();
+        negativeExperience.setProjectId(500L);
+        negativeExperience.setAvailableHoursPerWeek(15.0);
+        negativeExperience.setPreviousExperience(-1.0);
+        assertThrows(BadRequestException.class,
+                () -> mlDatasetService.registerStudentProject("student@testguard.com", negativeExperience));
+
+        verify(mlDatasetRepository, never()).save(any());
+    }
+
+    @Test
+    void testEligibilityGate_RejectsUnvalidatedRejectedIncompleteAndSingleClassAcrossAllGateMethods() {
+        List<MlDataset> batch = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            MlDataset feasibleValidated = new MlDataset();
+            feasibleValidated.setId((long) (i + 1));
+            feasibleValidated.setStudentSkillLevel(3.0);
+            feasibleValidated.setSkillGap(4.0);
+            feasibleValidated.setProjectComplexity(ProjectComplexity.MEDIUM);
+            feasibleValidated.setTeamSize(2);
+            feasibleValidated.setAvailableHoursPerWeek(20.0);
+            feasibleValidated.setTechnologyFamiliarity(3.0);
+            feasibleValidated.setNumberOfRequirements(4);
+            feasibleValidated.setNumberOfFeatures(3);
+            feasibleValidated.setPreviousExperience(1.0);
+            feasibleValidated.setEstimatedEffort(120.0);
+            feasibleValidated.setValidationStatus(MlValidationStatus.VALIDATED);
+            feasibleValidated.setOutcomeStatus(MlOutcomeStatus.FEASIBLE);
+            feasibleValidated.setActualOutcome("FEASIBLE");
+            batch.add(feasibleValidated);
+        }
+
+        // Add non-eligible NOT_FEASIBLE records (REJECTED, PENDING, INCOMPLETE) that must NOT satisfy both-class gate
+        MlDataset rejectedNf = new MlDataset();
+        rejectedNf.setId(51L);
+        rejectedNf.setStudentSkillLevel(1.5);
+        rejectedNf.setSkillGap(18.0);
+        rejectedNf.setProjectComplexity(ProjectComplexity.HARD);
+        rejectedNf.setTeamSize(1);
+        rejectedNf.setAvailableHoursPerWeek(10.0);
+        rejectedNf.setTechnologyFamiliarity(1.5);
+        rejectedNf.setNumberOfRequirements(10);
+        rejectedNf.setNumberOfFeatures(8);
+        rejectedNf.setPreviousExperience(0.0);
+        rejectedNf.setEstimatedEffort(300.0);
+        rejectedNf.setValidationStatus(MlValidationStatus.REJECTED);
+        rejectedNf.setOutcomeStatus(MlOutcomeStatus.NOT_FEASIBLE);
+        rejectedNf.setActualOutcome("NOT_FEASIBLE");
+        batch.add(rejectedNf);
+
+        MlDataset incompleteValidated = new MlDataset();
+        incompleteValidated.setId(52L);
+        incompleteValidated.setValidationStatus(MlValidationStatus.INCOMPLETE);
+        incompleteValidated.setOutcomeStatus(MlOutcomeStatus.NOT_FEASIBLE);
+        incompleteValidated.setActualOutcome("NOT_FEASIBLE");
+        batch.add(incompleteValidated);
+
+        when(mlDatasetRepository.findAll()).thenReturn(batch);
+
+        DatasetQualityGovernanceDto gov = mlDatasetService.getDatasetQualityGovernance();
+        assertFalse(gov.isBothClassesPresent(), "Unvalidated/rejected NOT_FEASIBLE must not satisfy bothClassesPresent");
+        assertFalse(gov.isTrainingEligible(), "Single validated class must block training eligibility");
+
+        MlDatasetStatisticsDto stats = mlDatasetService.getStatistics();
+        assertEquals(50L, stats.getVerifiedFeasibleRecords());
+        assertEquals(0L, stats.getVerifiedNotFeasibleRecords(), "Rejected/incomplete NOT_FEASIBLE must not count as verified");
+        assertEquals(50L, stats.getTrainingReadyRecords());
+
+        Map<String, Object> splitSingleClass = mlDatasetService.getSplitReport();
+        assertEquals(50, splitSingleClass.get("totalTrainingReadyRecords"));
+        assertEquals(0L, splitSingleClass.get("notFeasibleCount"));
+        assertEquals(false, splitSingleClass.get("isReadyForTraining"));
+        assertEquals(50, mlDatasetService.getTrainingReadyRecords().size());
+
+        // Under 50 total (even with both classes validated: 30 + 15 = 45 < 50) must still block split readiness
+        List<MlDataset> under50 = new ArrayList<>(batch.subList(0, 30));
+        for (int i = 0; i < 15; i++) {
+            MlDataset nfValidated = new MlDataset();
+            nfValidated.setId((long) (100 + i));
+            nfValidated.setStudentSkillLevel(1.5);
+            nfValidated.setSkillGap(18.0);
+            nfValidated.setProjectComplexity(ProjectComplexity.HARD);
+            nfValidated.setTeamSize(1);
+            nfValidated.setAvailableHoursPerWeek(10.0);
+            nfValidated.setTechnologyFamiliarity(1.5);
+            nfValidated.setNumberOfRequirements(10);
+            nfValidated.setNumberOfFeatures(8);
+            nfValidated.setPreviousExperience(0.0);
+            nfValidated.setEstimatedEffort(300.0);
+            nfValidated.setValidationStatus(MlValidationStatus.VALIDATED);
+            nfValidated.setOutcomeStatus(MlOutcomeStatus.NOT_FEASIBLE);
+            nfValidated.setActualOutcome("NOT_FEASIBLE");
+            under50.add(nfValidated);
+        }
+        when(mlDatasetRepository.findAll()).thenReturn(under50);
+
+        Map<String, Object> splitUnder50 = mlDatasetService.getSplitReport();
+        assertEquals(45, splitUnder50.get("totalTrainingReadyRecords"));
+        assertEquals(false, splitUnder50.get("isReadyForTraining"), "Must enforce 50-record threshold instead of 10");
+        assertFalse(mlDatasetService.getDatasetQualityGovernance().isTrainingEligible());
+    }
 }
 

@@ -119,6 +119,18 @@ public class MlModelService {
     }
 
     public MlPredictionResponseDto predict(MlPredictionRequestDto requestDto) {
+        List<String> invalidFeatures = validatePredictionInputs(requestDto);
+        if (!invalidFeatures.isEmpty()) {
+            MlPredictionResponseDto invalid = new MlPredictionResponseDto();
+            invalid.setStatus("INSUFFICIENT_INPUT");
+            invalid.setPrediction(null);
+            invalid.setProbability(null);
+            invalid.setRiskFactors(invalidFeatures);
+            invalid.setMessage("Cannot run ML prediction because required inputs are missing or out of range: "
+                    + String.join(", ", invalidFeatures) + ".");
+            return invalid;
+        }
+
         Map<String, Object> raw = mlServiceClient.predict(requestDto);
         MlPredictionResponseDto dto = new MlPredictionResponseDto();
         dto.setStatus((String) raw.get("status"));
@@ -141,6 +153,45 @@ public class MlModelService {
         dto.setDisclaimer((String) raw.get("disclaimer"));
         dto.setMessage((String) raw.get("message"));
         return dto;
+    }
+
+    private List<String> validatePredictionInputs(MlPredictionRequestDto req) {
+        List<String> issues = new ArrayList<>();
+        if (req == null) {
+            issues.add("request_payload");
+            return issues;
+        }
+        if (req.getStudentSkillLevel() == null || req.getStudentSkillLevel() < 1.0 || req.getStudentSkillLevel() > 4.0) {
+            issues.add("student_skill_level");
+        }
+        if (req.getSkillGap() == null || req.getSkillGap() < 0.0 || req.getSkillGap() > 25.0) {
+            issues.add("skill_gap");
+        }
+        if (ProjectComplexity.fromStringOrNull(req.getProjectComplexity()) == null) {
+            issues.add("project_complexity");
+        }
+        if (req.getTeamSize() == null || req.getTeamSize() < 1 || req.getTeamSize() > 20) {
+            issues.add("team_size");
+        }
+        if (req.getAvailableHoursPerWeek() == null || req.getAvailableHoursPerWeek() < 1.0 || req.getAvailableHoursPerWeek() > 80.0) {
+            issues.add("available_hours_per_week");
+        }
+        if (req.getTechnologyFamiliarity() == null || req.getTechnologyFamiliarity() < 1.0 || req.getTechnologyFamiliarity() > 4.0) {
+            issues.add("technology_familiarity");
+        }
+        if (req.getNumberOfRequirements() == null || req.getNumberOfRequirements() < 0) {
+            issues.add("number_of_requirements");
+        }
+        if (req.getNumberOfFeatures() == null || req.getNumberOfFeatures() < 0) {
+            issues.add("number_of_features");
+        }
+        if (req.getPreviousExperience() == null || req.getPreviousExperience() < 0.0 || req.getPreviousExperience() > 50.0) {
+            issues.add("previous_experience");
+        }
+        if (req.getEstimatedEffort() == null || req.getEstimatedEffort() < 1.0) {
+            issues.add("estimated_effort");
+        }
+        return issues;
     }
 
     public Map<String, Object> listVersions() {
@@ -167,17 +218,25 @@ public class MlModelService {
 
         // 1. Extract 10 genuine features from authenticated profile & project without inventing defaults
         Double skillLevel = mlDatasetService.calculateStudentSkillLevel(profile);
+        if (skillLevel != null && (skillLevel < 1.0 || skillLevel > 4.0)) skillLevel = null;
+
         Double skillGap = mlDatasetService.calculateSkillGap(profile, project);
+        if (skillGap != null && (skillGap < 0.0 || skillGap > 25.0)) skillGap = null;
 
         ProjectComplexity complexity = ProjectComplexity.fromStringOrNull(project.getComplexityLevel());
         String complexityStr = complexity != null ? complexity.name() : null;
 
-        Integer teamSize = profile.getTeamSize() != null && profile.getTeamSize() > 0
+        Integer teamSize = profile.getTeamSize() != null && profile.getTeamSize() >= 1 && profile.getTeamSize() <= 20
                 ? profile.getTeamSize()
                 : null;
 
         Double committedHoursPerWeek = mlDatasetService.findCommittedHoursPerWeek(profile.getId(), project.getId());
+        if (committedHoursPerWeek != null && (committedHoursPerWeek < 1.0 || committedHoursPerWeek > 80.0)) {
+            committedHoursPerWeek = null;
+        }
+
         Double techFam = mlDatasetService.calculateTechnologyFamiliarity(profile, project);
+        if (techFam != null && (techFam < 1.0 || techFam > 4.0)) techFam = null;
 
         Integer reqs = mlDatasetService.calculateNumberOfRequirements(project);
         if (reqs != null && reqs < 0) reqs = null;
@@ -186,7 +245,7 @@ public class MlModelService {
         if (feats != null && feats < 0) feats = null;
 
         Double prevExp = mlDatasetService.extractPreviousExperience(profile);
-        if (prevExp != null && prevExp < 0.0) prevExp = null;
+        if (prevExp != null && (prevExp < 0.0 || prevExp > 50.0)) prevExp = null;
 
         Double estimatedEffortHours = mlDatasetService.calculateEstimatedEffort(project, committedHoursPerWeek);
         if (estimatedEffortHours != null && estimatedEffortHours < 1.0) estimatedEffortHours = null;
@@ -196,7 +255,7 @@ public class MlModelService {
         if (skillGap == null) missingFeatures.add("skill_gap");
         if (complexityStr == null) missingFeatures.add("project_complexity");
         if (teamSize == null) missingFeatures.add("team_size");
-        if (committedHoursPerWeek == null || committedHoursPerWeek < 1.0 || committedHoursPerWeek > 80.0) {
+        if (committedHoursPerWeek == null) {
             missingFeatures.add("available_hours_per_week");
         }
         if (techFam == null) missingFeatures.add("technology_familiarity");
@@ -230,6 +289,7 @@ public class MlModelService {
         dto.setProfileBased(true);
         dto.setFeatureSnapshot(snapshot);
         dto.setMissingFeatures(missingFeatures);
+        dto.setInputStatus(missingFeatures.isEmpty() ? "COMPLETE" : "INSUFFICIENT_INPUT");
         dto.setPredictedAt(LocalDateTime.now());
 
         // Derive explainability factors and actionable recommendations strictly from observed inputs

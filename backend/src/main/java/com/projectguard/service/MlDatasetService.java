@@ -178,6 +178,22 @@ public class MlDatasetService {
             throw new BadRequestException("Unauthorized: You cannot register a project that belongs to another student.");
         }
 
+        if (request.getAvailableHoursPerWeek() == null || request.getAvailableHoursPerWeek() < 1.0 || request.getAvailableHoursPerWeek() > 80.0) {
+            throw new BadRequestException("available_hours_per_week must be between 1.0 and 80.0");
+        }
+        if (request.getTeamSize() != null && (request.getTeamSize() < 1 || request.getTeamSize() > 20)) {
+            throw new BadRequestException("team_size must be between 1 and 20");
+        }
+        if (request.getPreviousExperience() != null && (request.getPreviousExperience() < 0.0 || request.getPreviousExperience() > 50.0)) {
+            throw new BadRequestException("previous_experience must be between 0.0 and 50.0");
+        }
+        if (request.getEstimatedEffort() != null && request.getEstimatedEffort() < 1.0) {
+            throw new BadRequestException("estimated_effort must be at least 1.0 hours");
+        }
+        if (request.getNumberOfFeatures() != null && request.getNumberOfFeatures() < 0) {
+            throw new BadRequestException("number_of_features must be non-negative");
+        }
+
         // Associate project with student if not already catalog or owned
         if (isUnassignedCustom) {
             project.setStudentProfile(profile);
@@ -579,6 +595,9 @@ public class MlDatasetService {
         long feasible = 0;
         long notFeasible = 0;
         long pendingOutcome = 0;
+        long validatedFeasible = 0;
+        long validatedNotFeasible = 0;
+        long validatedTrainingReady = 0;
 
         Map<String, Long> branchMap = new LinkedHashMap<>();
         Map<String, Long> domainMap = new LinkedHashMap<>();
@@ -605,11 +624,21 @@ public class MlDatasetService {
                 pending++;
             }
 
-            // Outcome status
+            // Outcome status (count overall outcome distribution separately from verified training eligibility)
+            boolean isValidatedAndComplete = d.getValidationStatus() == MlValidationStatus.VALIDATED
+                    && validateRecordFields(d).isEmpty();
             if (d.getOutcomeStatus() == MlOutcomeStatus.FEASIBLE) {
                 feasible++;
+                if (isValidatedAndComplete) {
+                    validatedFeasible++;
+                    validatedTrainingReady++;
+                }
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.NOT_FEASIBLE) {
                 notFeasible++;
+                if (isValidatedAndComplete) {
+                    validatedNotFeasible++;
+                    validatedTrainingReady++;
+                }
             } else {
                 pendingOutcome++;
             }
@@ -619,7 +648,7 @@ public class MlDatasetService {
             outcomeMap.put(outcomeKey, outcomeMap.getOrDefault(outcomeKey, 0L) + 1);
 
             // Complexity Map
-            String compKey = d.getProjectComplexity() != null ? d.getProjectComplexity().name() : "MEDIUM";
+            String compKey = d.getProjectComplexity() != null ? d.getProjectComplexity().name() : "UNKNOWN";
             complexityMap.put(compKey, complexityMap.getOrDefault(compKey, 0L) + 1);
 
             // Branch Map
@@ -687,30 +716,30 @@ public class MlDatasetService {
         if (outOfRange > 0) issues.add(outOfRange + " values out of expected bounds");
         dto.setQualityIssues(issues);
 
-        // Training readiness gate evaluation (minimum 50 validated records and both classes)
+        // Training readiness gate evaluation (minimum 50 validated complete records and both classes)
         int requiredRecords = 50;
         int needed = Math.max(0, requiredRecords - (int) validated);
-        boolean bothClasses = feasible > 0 && notFeasible > 0;
-        boolean eligible = validated >= requiredRecords && bothClasses;
+        boolean bothClasses = validatedFeasible > 0 && validatedNotFeasible > 0;
+        boolean eligible = validatedTrainingReady >= requiredRecords && bothClasses;
 
         dto.setTrainingEligible(eligible);
         dto.setRequiredValidatedCount(requiredRecords);
         dto.setRecordsNeededForTraining(needed);
         dto.setBothClassesPresent(bothClasses);
 
-        double balanceRatio = (feasible + notFeasible > 0)
-                ? round2((double) Math.min(feasible, notFeasible) / (double) Math.max(feasible, notFeasible > 0 ? notFeasible : 1))
+        double balanceRatio = (validatedFeasible + validatedNotFeasible > 0)
+                ? round2((double) Math.min(validatedFeasible, validatedNotFeasible) / (double) Math.max(validatedFeasible, validatedNotFeasible > 0 ? validatedNotFeasible : 1))
                 : 0.0;
         dto.setClassImbalanceRatio(balanceRatio);
 
         List<String> missingReqs = new ArrayList<>();
-        if (validated < requiredRecords) {
-            missingReqs.add("Insufficient authentic verified records: " + validated + " / " + requiredRecords + " (" + needed + " more needed)");
+        if (validatedTrainingReady < requiredRecords) {
+            missingReqs.add("Insufficient authentic verified records: " + validatedTrainingReady + " / " + requiredRecords + " (" + needed + " more needed)");
         }
-        if (feasible == 0) {
+        if (validatedFeasible == 0) {
             missingReqs.add("Missing verified FEASIBLE outcome records (0 present)");
         }
-        if (notFeasible == 0) {
+        if (validatedNotFeasible == 0) {
             missingReqs.add("Missing verified NOT_FEASIBLE outcome records (0 present)");
         }
         dto.setMissingReadinessRequirements(missingReqs);
@@ -753,16 +782,18 @@ public class MlDatasetService {
                 incomplete++;
             }
 
-            if (d.getOutcomeStatus() == MlOutcomeStatus.PENDING_OUTCOME) {
+            boolean isVerifiedReady = d.getValidationStatus() == MlValidationStatus.VALIDATED
+                    && validateRecordFields(d).isEmpty();
+            if (d.getOutcomeStatus() == MlOutcomeStatus.PENDING_OUTCOME || d.getValidationStatus() != MlValidationStatus.VALIDATED) {
                 pending++;
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.FEASIBLE) {
                 feasible++;
-                if (isRecordComplete(d) && d.getActualOutcome() != null) {
+                if (isVerifiedReady) {
                     trainingReady++;
                 }
             } else if (d.getOutcomeStatus() == MlOutcomeStatus.NOT_FEASIBLE) {
                 notFeasible++;
-                if (isRecordComplete(d) && d.getActualOutcome() != null) {
+                if (isVerifiedReady) {
                     trainingReady++;
                 }
             }
@@ -1003,6 +1034,7 @@ public class MlDatasetService {
     public Map<String, Object> getSplitReport() {
         List<MlDataset> all = mlDatasetRepository.findAll();
         List<MlDataset> trainingReady = all.stream()
+                .filter(r -> r.getValidationStatus() == MlValidationStatus.VALIDATED)
                 .filter(r -> r.getOutcomeStatus() != MlOutcomeStatus.PENDING_OUTCOME)
                 .filter(r -> "FEASIBLE".equalsIgnoreCase(r.getActualOutcome()) || "NOT_FEASIBLE".equalsIgnoreCase(r.getActualOutcome()))
                 .filter(r -> validateRecordFields(r).isEmpty())
@@ -1020,7 +1052,7 @@ public class MlDatasetService {
         report.put("testRatio", 0.20);
         report.put("randomSeed", 42);
 
-        boolean ready = total >= 10 && feasibleCount >= 2 && notFeasibleCount >= 2;
+        boolean ready = total >= 50 && feasibleCount >= 2 && notFeasibleCount >= 2;
         report.put("isReadyForTraining", ready);
         if (ready) {
             int trainSize = (int) Math.round(total * 0.80);
@@ -1429,7 +1461,7 @@ public class MlDatasetService {
         }
         dto.setStudentSkillLevel(entity.getStudentSkillLevel());
         dto.setSkillGap(entity.getSkillGap());
-        dto.setProjectComplexity(entity.getProjectComplexity() != null ? entity.getProjectComplexity().name() : "MEDIUM");
+        dto.setProjectComplexity(entity.getProjectComplexity() != null ? entity.getProjectComplexity().name() : null);
         dto.setTeamSize(entity.getTeamSize());
         dto.setAvailableHoursPerWeek(entity.getAvailableHoursPerWeek());
         dto.setTechnologyFamiliarity(entity.getTechnologyFamiliarity());

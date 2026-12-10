@@ -249,6 +249,9 @@ def train_random_forest(
     """
     from sklearn.ensemble import RandomForestClassifier  # type: ignore
 
+    if len(set(pd.Series(y_train).dropna())) < 2:
+        raise ValueError("Cannot train classifier: training split must include both outcome classes (NOT_FEASIBLE=0 and FEASIBLE=1).")
+
     defaults: Dict[str, Any] = {
         "n_estimators": 100,
         "max_depth": 5,
@@ -281,6 +284,9 @@ def train_gradient_boosting(
     from sklearn.ensemble import GradientBoostingClassifier  # type: ignore
     from sklearn.utils.class_weight import compute_sample_weight  # type: ignore
 
+    if len(set(pd.Series(y_train).dropna())) < 2:
+        raise ValueError("Cannot train classifier: training split must include both outcome classes (NOT_FEASIBLE=0 and FEASIBLE=1).")
+
     defaults: Dict[str, Any] = {
         "n_estimators": 60,
         "learning_rate": 0.05,
@@ -305,12 +311,14 @@ def evaluate_model(
     X_test: pd.DataFrame,
     y_test: pd.Series,
     model_name: str,
+    require_both_classes: bool = False,
 ) -> Dict[str, Any]:
     """
     Evaluates a fitted classifier on the held-out test set.
 
     Guarantees a 2x2 confusion matrix ordered [0=NOT_FEASIBLE, 1=FEASIBLE]
-    even when a test slice lacks one class, plus macro and per-class metrics.
+    even when a test slice or predictions collapse to one class, plus macro
+    and per-class metrics. When require_both_classes=True, refuses single-class y_test.
     """
     from sklearn.metrics import (  # type: ignore
         accuracy_score,
@@ -322,13 +330,16 @@ def evaluate_model(
         roc_auc_score,
     )
 
+    unique_test_classes = set(pd.Series(y_test).dropna().unique())
+    if require_both_classes and len(unique_test_classes) < 2:
+        raise ValueError("Cannot evaluate model: test split lacks both outcome classes (requires both NOT_FEASIBLE=0 and FEASIBLE=1).")
+
     y_pred = clf.predict(X_test)
     y_pred_proba = None
     roc_auc = None
 
     # ROC-AUC requires probability estimates, positive class 1 in clf.classes_, and both classes in test set
     classes = list(getattr(clf, "classes_", []))
-    unique_test_classes = set(pd.Series(y_test).unique())
     if hasattr(clf, "predict_proba") and len(unique_test_classes) == 2 and 1 in classes:
         try:
             pos_idx = classes.index(1)
@@ -403,13 +414,15 @@ def compare_models(
     models: Dict[str, Any],
     X_test: pd.DataFrame,
     y_test: pd.Series,
+    require_both_classes: bool = True,
 ) -> Dict[str, Any]:
     """
     Evaluates all models and returns a comparison dictionary.
+    Refuses evaluation if the split lacks both classes unless require_both_classes=False.
     """
     evaluations: Dict[str, Any] = {}
     for name, clf in models.items():
-        evaluations[name] = evaluate_model(clf, X_test, y_test, name)
+        evaluations[name] = evaluate_model(clf, X_test, y_test, name, require_both_classes=require_both_classes)
     return evaluations
 
 
@@ -523,6 +536,22 @@ def run_training_pipeline(
     groups_test = df_valid.iloc[test_idx]["student_profile_id"]
     train_student_ids = groups_train.unique().tolist()
     test_student_ids = groups_test.unique().tolist()
+
+    if len(np.unique(y_train)) < 2 or len(np.unique(y_test)) < 2:
+        reason = (
+            "Training blocked: grouped train/test split lacks both outcome classes "
+            f"(train_classes={len(np.unique(y_train))}, test_classes={len(np.unique(y_test))})."
+        )
+        readiness["is_ready"] = False
+        readiness["blocked_reasons"].append(reason)
+        readiness["message"] = f"Training blocked: {'; '.join(readiness['blocked_reasons'])}"
+        return {
+            "status": "TRAINING_BLOCKED",
+            "readiness": readiness,
+            "models": {},
+            "comparison": {},
+            "best_model": None,
+        }
 
     dataset_fingerprint = compute_dataset_fingerprint(df_valid)
 

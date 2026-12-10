@@ -7,6 +7,7 @@ import java.util.Map;
 public class ProfileFeasibilityPredictionResponseDto {
 
     private String status;
+    private String inputStatus;
     private String prediction;
     private Double probability;
     private String modelVersion;
@@ -36,6 +37,9 @@ public class ProfileFeasibilityPredictionResponseDto {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getInputStatus() { return inputStatus; }
+    public void setInputStatus(String inputStatus) { this.inputStatus = inputStatus; }
 
     public String getPrediction() { return prediction; }
     public void setPrediction(String prediction) { this.prediction = prediction; }
