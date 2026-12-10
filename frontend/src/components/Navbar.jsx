@@ -3,9 +3,10 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 
 const Navbar = () => {
-    const { user, logout } = useContext(AuthContext);
+    const { user, isLoading, logout } = useContext(AuthContext);
     const navigate = useNavigate();
     const location = useLocation();
+    const isLanding = location.pathname === '/';
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [openGroup, setOpenGroup] = useState(null);
     const navRef = useRef(null);
@@ -117,7 +118,7 @@ const Navbar = () => {
 
                     {/* Desktop Menu */}
                     <div className="hidden md:flex md:items-center md:justify-end md:flex-1 md:min-w-0 md:gap-1 lg:gap-2">
-                        {user ? (
+                        {isLoading ? null : user ? (
                             <>
                                 {isAdmin ? (
                                     <div className="flex items-center gap-0.5 min-w-0 overflow-x-auto">
@@ -242,13 +243,13 @@ const Navbar = () => {
                                     to="/login"
                                     className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-indigo-600 rounded-lg hover:bg-gray-50 transition-colors"
                                 >
-                                    Sign in
+                                    {isLanding ? 'Login' : 'Sign in'}
                                 </Link>
                                 <Link
                                     to="/register"
                                     className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-violet-600 rounded-lg hover:from-indigo-700 hover:to-violet-700 shadow-sm shadow-indigo-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all"
                                 >
-                                    Get Started
+                                    {isLanding ? 'Register' : 'Get Started'}
                                 </Link>
                             </div>
                         )}
@@ -260,6 +261,7 @@ const Navbar = () => {
                             onClick={() => setIsMenuOpen(!isMenuOpen)}
                             className="inline-flex items-center justify-center p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 transition-colors"
                             aria-label="Toggle menu"
+                            aria-expanded={isMenuOpen}
                         >
                             {isMenuOpen ? (
                                 <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -278,7 +280,7 @@ const Navbar = () => {
             {/* Mobile Menu */}
             <div className={`md:hidden transition-all duration-200 overflow-hidden ${isMenuOpen ? 'max-h-[36rem] opacity-100 overflow-y-auto' : 'max-h-0 opacity-0'}`}>
                 <div className="px-4 py-3 space-y-2 bg-white border-t border-gray-100">
-                    {user ? (
+                    {isLoading ? null : user ? (
                         <>
                             {/* User badge */}
                             <div className="flex items-center gap-3 px-3 py-3 mb-2 bg-gray-50 rounded-xl">
@@ -367,14 +369,14 @@ const Navbar = () => {
                                 onClick={() => setIsMenuOpen(false)}
                                 className="block px-4 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
                             >
-                                Sign in
+                                {isLanding ? 'Login' : 'Sign in'}
                             </Link>
                             <Link
                                 to="/register"
                                 onClick={() => setIsMenuOpen(false)}
                                 className="block text-center px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-violet-600 rounded-lg"
                             >
-                                Get Started
+                                {isLanding ? 'Register' : 'Get Started'}
                             </Link>
                         </div>
                     )}
