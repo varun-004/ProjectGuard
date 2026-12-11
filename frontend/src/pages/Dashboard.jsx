@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useActiveProject } from '../context/ActiveProjectContext';
 import studentService from '../services/studentService';
@@ -89,6 +89,7 @@ const getProfileCompletion = (profile) => {
 
 const Dashboard = () => {
     const { user } = useContext(AuthContext);
+    const isAdmin = user?.role === 'ADMIN' || user?.role === 'ROLE_ADMIN';
     const activeProjectCtx = useActiveProject();
     const activeProjectId = activeProjectCtx?.activeProjectId ?? null;
     const activeProjects = activeProjectCtx?.projects ?? [];
@@ -112,6 +113,11 @@ const Dashboard = () => {
     });
 
     useEffect(() => {
+        if (!user || isAdmin) {
+            setProfileLoading(false);
+            setAssessLoading(false);
+            return;
+        }
         // Load profile
         studentService.getMyProfile()
             .then(res => {
@@ -138,7 +144,7 @@ const Dashboard = () => {
                 setAssessmentTotal(null);
             })
             .finally(() => setAssessLoading(false));
-    }, []);
+    }, [user?.role, isAdmin]);
 
     useEffect(() => {
         if (!user || user.role !== 'STUDENT' || !activeProjectId) {
@@ -258,6 +264,10 @@ const Dashboard = () => {
     }, [user?.role, activeProjectId]);
 
     const completion = getProfileCompletion(profile);
+
+    if (isAdmin) {
+        return <Navigate to="/admin" replace />;
+    }
 
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';

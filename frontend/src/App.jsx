@@ -42,33 +42,39 @@ function App() {
               <Route path="/register" element={<Register />} />
               <Route path="/oauth2/redirect" element={<OAuth2RedirectHandler />} />
               
-              {/* Protected Routes */}
+              {/* Shared Authenticated Routes */}
               <Route element={<ProtectedRoute />}>
                 <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/predict" element={<ProjectFeasibilityPredictor />} />
+                <Route path="/risks" element={<ProjectRiskDashboard />} />
+                <Route path="/risks/:projectId" element={<ProjectRiskDashboard />} />
+                <Route path="/roadmap" element={<ProjectPlanningRoadmap />} />
+                <Route path="/roadmap/:projectId" element={<ProjectPlanningRoadmap />} />
+                <Route path="/projects/:projectId/roadmap" element={<ProjectPlanningRoadmap />} />
+                <Route path="/teams" element={<TeamCollaboration />} />
+              </Route>
+
+              {/* Student-Only Routes (redirect admins cleanly to /admin) */}
+              <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'ROLE_STUDENT']} redirectTo="/admin" />}>
                 <Route path="/profile" element={<StudentProfile />} />
                 <Route path="/assessments" element={<Assessments />} />
                 <Route path="/recommendations" element={<ProjectRecommendations />} />
+                <Route path="/learning" element={<LearningAssistant />} />
+                <Route path="/changes" element={<ChangeImpactAnalysis />} />
+                <Route path="/traceability" element={<TraceabilityMatrix />} />
+                <Route path="/quality" element={<ProjectQualityDefense />} />
+                <Route path="/readiness" element={<ProjectReadinessReport />} />
+              </Route>
+
+              {/* Admin-Only Routes */}
+              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'ROLE_ADMIN']} redirectTo="/dashboard" />}>
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/ml-dataset" element={<MlDatasetManagement />} />
                 <Route path="/ml-dataset" element={<MlDatasetManagement />} />
                 <Route path="/admin/ml-model" element={<MlModelManagement />} />
                 <Route path="/ml-model" element={<MlModelManagement />} />
-                <Route path="/predict" element={<ProjectFeasibilityPredictor />} />
-                <Route path="/risks" element={<ProjectRiskDashboard />} />
-                <Route path="/risks/:projectId" element={<ProjectRiskDashboard />} />
                 <Route path="/admin/risks" element={<AdminRiskOverview />} />
-                <Route path="/roadmap" element={<ProjectPlanningRoadmap />} />
-                <Route path="/roadmap/:projectId" element={<ProjectPlanningRoadmap />} />
-                <Route path="/projects/:projectId/roadmap" element={<ProjectPlanningRoadmap />} />
-                {/* Phase 16–19 */}
-                <Route path="/teams" element={<TeamCollaboration />} />
-                <Route path="/learning" element={<LearningAssistant />} />
-                <Route path="/quality" element={<ProjectQualityDefense />} />
                 <Route path="/admin/platform" element={<PlatformAdmin />} />
-                {/* Phase 20–24 */}
-                <Route path="/changes" element={<ChangeImpactAnalysis />} />
-                <Route path="/traceability" element={<TraceabilityMatrix />} />
-                <Route path="/readiness" element={<ProjectReadinessReport />} />
               </Route>
               
               {/* Fallback */}

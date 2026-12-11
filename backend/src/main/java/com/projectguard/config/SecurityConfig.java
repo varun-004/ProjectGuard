@@ -178,19 +178,18 @@ public class SecurityConfig {
                         ).hasRole("STUDENT")
 
                         .requestMatchers(
-                                "/api/students/**"
+                                "/api/students/**",
+                                "/api/assessments/**",
+                                "/api/recommendations/**",
+                                "/api/learning-assistant/**"
                         ).hasRole("STUDENT")
-
-                        .requestMatchers(
-                                "/api/recommendations/**"
-                        ).hasAnyRole("STUDENT", "ADMIN")
 
                         // ML Dataset APIs
                         .requestMatchers(
                                 "/api/ml-dataset/register",
                                 "/api/ml-dataset/outcome/submit",
                                 "/api/ml-dataset/outcome/my-submissions"
-                        ).hasAnyRole("STUDENT", "ADMIN")
+                        ).hasRole("STUDENT")
 
                         .requestMatchers(
                                 "/api/ml-dataset/statistics",
@@ -225,11 +224,6 @@ public class SecurityConfig {
                         // Phase 16: Team Collaboration
                         .requestMatchers(
                                 "/api/teams/**"
-                        ).hasAnyRole("STUDENT", "ADMIN")
-
-                        // Phase 17: Intelligent Learning Assistant
-                        .requestMatchers(
-                                "/api/learning-assistant/**"
                         ).hasAnyRole("STUDENT", "ADMIN")
 
                         // Phase 18: Quality & Defense (quality-audit + defense-prep under /api/projects/**)

@@ -21,7 +21,7 @@ const EVIDENCE_BADGE = {
 
 export default function ProjectQualityDefense() {
   const { user } = useContext(AuthContext);
-  const isAdmin = user?.role === 'ROLE_ADMIN';
+  const isAdmin = user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN';
   const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
   const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
 

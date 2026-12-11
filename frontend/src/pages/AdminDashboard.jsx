@@ -87,7 +87,7 @@ const AdminDashboard = () => {
     const [error, setError] = useState('');
 
     // Guard: only ADMIN role can see this page
-    if (user && user.role !== 'ROLE_ADMIN') {
+    if (user && user.role !== 'ROLE_ADMIN' && user.role !== 'ADMIN') {
         return <Navigate to="/dashboard" replace />;
     }
 
@@ -427,16 +427,14 @@ const AdminDashboard = () => {
                     title="Quick Actions"
                     subtitle="Navigate to key sections of the platform"
                 />
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                     {[
-                        { to: '/dashboard', icon: '📊', label: 'Student Dashboard', desc: 'View student perspective', color: 'from-indigo-50 to-indigo-100 border-indigo-200 text-indigo-700' },
-                        { to: '/assessments', icon: '📝', label: 'Assessments', desc: 'Browse quiz system', color: 'from-amber-50 to-amber-100 border-amber-200 text-amber-700' },
-                        { to: '/recommendations', icon: '🎯', label: 'Recommendations', desc: 'View project catalog', color: 'from-emerald-50 to-emerald-100 border-emerald-200 text-emerald-700' },
-                        { to: '/profile', icon: '👤', label: 'Student Profile', desc: 'View profile editor', color: 'from-violet-50 to-violet-100 border-violet-200 text-violet-700' },
+                        { to: '/dashboard', icon: '📊', label: 'Overview', desc: 'View main dashboard', color: 'from-indigo-50 to-indigo-100 border-indigo-200 text-indigo-700' },
+                        { to: '/admin/platform', icon: '🖥️', label: 'Platform Admin', desc: 'Health, checks, backups & users', color: 'from-violet-50 to-violet-100 border-violet-200 text-violet-700' },
                         { to: '/admin/ml-dataset', icon: '📁', label: 'ML Dataset Studio', desc: 'Phase 9 dataset collection', color: 'from-purple-50 to-purple-100 border-purple-200 text-purple-700' },
                         { to: '/admin/ml-model', icon: '🤖', label: 'ML Models Management', desc: 'Phase 10 model training & metrics', color: 'from-pink-50 to-pink-100 border-pink-200 text-pink-700' },
-                        { to: '/predict', icon: '🔮', label: 'Feasibility Predictor', desc: 'Real-time project ML inference', color: 'from-sky-50 to-sky-100 border-sky-200 text-sky-700' },
-                        { to: '/admin/risks', icon: '🛡️', label: 'Risk Governance (Phase 11)', desc: 'Early warning & project risk analysis', color: 'from-red-50 to-orange-100 border-orange-200 text-orange-800' },
+                        { to: '/predict', icon: '🔮', label: 'Feasibility Predictor', desc: 'What-if ML simulator', color: 'from-sky-50 to-sky-100 border-sky-200 text-sky-700' },
+                        { to: '/admin/risks', icon: '🛡️', label: 'Risk Governance', desc: 'Early warning & project risk analysis', color: 'from-red-50 to-orange-100 border-orange-200 text-orange-800' },
                     ].map(({ to, icon, label, desc, color }) => (
                         <Link
                             key={to}
