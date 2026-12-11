@@ -753,7 +753,7 @@ public class ProjectRiskAnalysisService {
 
     // ─── Query & Mutation APIs ────────────────────────────────────────────────
 
-    @Transactional(readOnly = true)
+    @Transactional
     public RiskAssessmentResponse getLatestRiskAssessment(String username, Long projectId) {
         User user = executionService.getUser(username);
         StudentProfile profile = user.getRole() == Role.ADMIN ? null : executionService.resolveStudentProfile(user);

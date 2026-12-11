@@ -198,7 +198,7 @@ public class QualityDefenseService {
         ProjectQualityAudit audit = auditRepository
                 .findTopByProjectIdAndStudentProfileIdOrderByLastEvaluatedAtDesc(projectId, profile.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("No quality audit found for project " + projectId));
-        return recalculateAuditScoresAndMap(audit);
+        return computeAndMapAuditResponse(audit, false);
     }
 
     public QualityAuditResponse updateManualCheckItem(String username, Long itemId, UpdateQualityItemRequest request) {
@@ -516,6 +516,10 @@ public class QualityDefenseService {
     }
 
     private QualityAuditResponse recalculateAuditScoresAndMap(ProjectQualityAudit audit) {
+        return computeAndMapAuditResponse(audit, true);
+    }
+
+    private QualityAuditResponse computeAndMapAuditResponse(ProjectQualityAudit audit, boolean persistChanges) {
         List<ProjectQualityCheckItem> items = checkItemRepository.findByAuditIdOrderByIdAsc(audit.getId());
         List<ProjectQualityCheckItem> autoItems = items.stream()
                 .filter(i -> i.getVerificationMode() == VerificationMode.AUTOMATED).toList();
@@ -526,15 +530,18 @@ public class QualityDefenseService {
         double manualScore = scoreChecklist(manualItems);
         double overall = Math.round((autoScore * 0.60 + manualScore * 0.40) * 10.0) / 10.0;
         String grade = overall >= 80.0 ? "DEFENSE_READY" : (overall >= 55.0 ? "NEEDS_POLISH" : "NOT_READY");
-
-        audit.setAutomatedScore(autoScore);
-        audit.setManualScore(manualScore);
-        audit.setOverallReadinessScore(overall);
-        audit.setReadinessGrade(grade);
-        audit.setSummary(String.format(
+        String summary = String.format(
                 "Automated DB Score: %.1f%% (%d checks) | Manual Verification Score: %.1f%% (%d checks) -> Overall: %.1f%% (%s).",
-                autoScore, autoItems.size(), manualScore, manualItems.size(), overall, grade));
-        auditRepository.save(audit);
+                autoScore, autoItems.size(), manualScore, manualItems.size(), overall, grade);
+
+        if (persistChanges) {
+            audit.setAutomatedScore(autoScore);
+            audit.setManualScore(manualScore);
+            audit.setOverallReadinessScore(overall);
+            audit.setReadinessGrade(grade);
+            audit.setSummary(summary);
+            auditRepository.save(audit);
+        }
 
         QualityAuditResponse res = new QualityAuditResponse();
         res.setId(audit.getId());
@@ -546,7 +553,7 @@ public class QualityDefenseService {
         res.setReadinessGrade(grade);
         res.setRequirementsVerifiedCount(audit.getRequirementsVerifiedCount());
         res.setRequirementsTotalCount(audit.getRequirementsTotalCount());
-        res.setSummary(audit.getSummary());
+        res.setSummary(summary);
         res.setLastEvaluatedAt(audit.getLastEvaluatedAt());
         res.setItems(items.stream().map(this::toCheckDto).collect(Collectors.toList()));
         return res;

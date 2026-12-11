@@ -86,7 +86,8 @@ public class ProjectReadinessReportService {
 
     @Transactional(readOnly = true)
     public ReadinessReportConfigDto getActiveConfig() {
-        return toConfigDto(getOrSeedDefaultConfig());
+        return toConfigDto(configRepository.findTopByIsActiveTrueOrderByUpdatedAtDesc()
+                .orElseGet(this::buildDefaultConfig));
     }
 
     public ReadinessReportConfigDto updateConfig(String adminUsername, ReadinessReportConfigDto dto) {
@@ -641,13 +642,16 @@ public class ProjectReadinessReportService {
     // ─── Mapping & Config Helpers ─────────────────────────────────────────────
 
     private ReadinessReportConfig getOrSeedDefaultConfig() {
-        return configRepository.findTopByIsActiveTrueOrderByUpdatedAtDesc().orElseGet(() -> {
-            ReadinessReportConfig c = new ReadinessReportConfig();
-            c.setConfigName("DEFAULT_READINESS_CONFIG");
-            c.setIsActive(true);
-            c.setUpdatedByUsername("SYSTEM");
-            return configRepository.save(c);
-        });
+        return configRepository.findTopByIsActiveTrueOrderByUpdatedAtDesc()
+                .orElseGet(() -> configRepository.save(buildDefaultConfig()));
+    }
+
+    private ReadinessReportConfig buildDefaultConfig() {
+        ReadinessReportConfig c = new ReadinessReportConfig();
+        c.setConfigName("DEFAULT_READINESS_CONFIG");
+        c.setIsActive(true);
+        c.setUpdatedByUsername("SYSTEM");
+        return c;
     }
 
     private ProjectReadinessReportDto mapToDto(ProjectReadinessReport r, Project project, StudentProfile profile) {
