@@ -202,7 +202,7 @@ public class ProjectRiskAnalysisService {
         int totalMilestones = milestones.size();
         int totalTasks = tasks.size();
 
-        long delayedMilestones = milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.DELAYED || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate().isBefore(LocalDate.now()))).count();
+        long delayedMilestones = milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.DELAYED || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate() != null && m.getDueDate().isBefore(LocalDate.now()))).count();
         long overdueTasks = tasks.stream().filter(t -> t.getStatus() != TaskStatus.COMPLETED && t.getDueDate() != null && t.getDueDate().isBefore(LocalDate.now())).count();
 
         Double plannedEffort = tasks.stream().mapToDouble(t -> t.getEstimatedHours() != null ? t.getEstimatedHours() : 0.0).sum();
@@ -730,7 +730,7 @@ public class ProjectRiskAnalysisService {
         int pendingTasks = totalTasks - completedTasks;
         int overdueTasks = (int) tasks.stream().filter(t -> t.getStatus() != TaskStatus.COMPLETED && t.getDueDate() != null && t.getDueDate().isBefore(today)).count();
         int blockedTasks = (int) tasks.stream().filter(t -> Boolean.TRUE.equals(t.getIsBlocked()) || t.getStatus() == TaskStatus.BLOCKED).count();
-        int delayedMilestones = (int) milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.DELAYED || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate().isBefore(today))).count();
+        int delayedMilestones = (int) milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.DELAYED || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate() != null && m.getDueDate().isBefore(today))).count();
 
         Double plannedEffort = tasks.stream().mapToDouble(t -> t.getEstimatedHours() != null ? t.getEstimatedHours() : 0.0).sum();
         Double actualEffort = tasks.stream().mapToDouble(t -> t.getActualHours() != null ? t.getActualHours() : 0.0).sum();
@@ -946,10 +946,24 @@ public class ProjectRiskAnalysisService {
         long criticalWarnings = earlyWarningRepository.countByIsResolvedFalseAndSeverity(RiskSeverity.CRITICAL);
         long delayedMilestones = milestoneRepository.countByProjectIdAndStatus(null, MilestoneStatus.DELAYED);
 
+        LocalDate today = LocalDate.now();
+        List<ProjectMilestone> allMilestones = milestoneRepository.findAll();
+        List<ProjectTask> allTasks = taskRepository.findAll();
+
+        long globalNoDueMilestones = allMilestones.stream().filter(m -> m.getDueDate() == null).count();
+        long globalDelayedMilestones = allMilestones.stream()
+                .filter(m -> m.getStatus() == MilestoneStatus.DELAYED
+                        || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate() != null && m.getDueDate().isBefore(today)))
+                .count();
+        long globalNoDueTasks = allTasks.stream().filter(t -> t.getDueDate() == null).count();
+        long globalOverdueTasks = allTasks.stream()
+                .filter(t -> t.getStatus() != TaskStatus.COMPLETED && t.getDueDate() != null && t.getDueDate().isBefore(today))
+                .count();
+
         res.setTotalProjectsTracked(totalProjects);
         res.setTotalActiveRisks(activeRisks);
         res.setTotalCriticalWarnings(criticalWarnings);
-        res.setTotalDelayedMilestones(delayedMilestones);
+        res.setTotalDelayedMilestones(Math.max(delayedMilestones, globalDelayedMilestones));
 
         // Breakdown by severity
         Map<String, Long> severityCounts = new LinkedHashMap<>();
@@ -972,33 +986,93 @@ public class ProjectRiskAnalysisService {
         List<ProjectRiskAssessment> allAssessments = assessmentRepository.findAll();
         Map<Long, ProjectRiskAssessment> latestPerProject = new HashMap<>();
         for (ProjectRiskAssessment a : allAssessments) {
+            if (a.getProject() == null) continue;
             Long pid = a.getProject().getId();
-            if (!latestPerProject.containsKey(pid) || a.getAssessedAt().isAfter(latestPerProject.get(pid).getAssessedAt())) {
+            if (!latestPerProject.containsKey(pid)
+                    || (a.getAssessedAt() != null && latestPerProject.get(pid).getAssessedAt() != null
+                        && a.getAssessedAt().isAfter(latestPerProject.get(pid).getAssessedAt()))) {
                 latestPerProject.put(pid, a);
             }
         }
 
+        long perProjectNoDueMilestones = 0;
+        long perProjectNoDueTasks = 0;
+        long perProjectOverdueTasks = 0;
+
         List<AdminRiskOverviewResponse.HighRiskProjectSummary> highRiskProjects = new ArrayList<>();
         for (ProjectRiskAssessment a : latestPerProject.values()) {
-            if (a.getOverallRiskScore() >= 45.0) {
+            if (a.getOverallRiskScore() != null && a.getOverallRiskScore() >= 45.0) {
                 AdminRiskOverviewResponse.HighRiskProjectSummary summary = new AdminRiskOverviewResponse.HighRiskProjectSummary();
-                summary.setProjectId(a.getProject().getId());
+                Long projectId = a.getProject().getId();
+                Long studentProfileId = a.getStudentProfile() != null ? a.getStudentProfile().getId() : null;
+
+                summary.setProjectId(projectId);
                 summary.setProjectTitle(a.getProject().getTitle());
-                summary.setStudentProfileId(a.getStudentProfile().getId());
-                summary.setStudentName(a.getStudentProfile().getUser().getUsername());
+                summary.setStudentProfileId(studentProfileId);
+                summary.setStudentName(a.getStudentProfile() != null && a.getStudentProfile().getUser() != null
+                        ? a.getStudentProfile().getUser().getUsername()
+                        : "Unknown");
                 summary.setOverallRiskScore(a.getOverallRiskScore());
-                summary.setRiskLevel(a.getRiskLevel().name());
+                summary.setRiskLevel(a.getRiskLevel() != null ? a.getRiskLevel().name() : "UNKNOWN");
 
-                long delayed = milestoneRepository.countByProjectIdAndStatus(a.getProject().getId(), MilestoneStatus.DELAYED);
-                long overdue = taskRepository.findOverdueTasks(a.getProject().getId(), LocalDate.now()).size();
-                long risksCount = riskRepository.countByProjectIdAndStatus(a.getProject().getId(), RiskStatus.ACTIVE);
+                List<ProjectMilestone> projectMilestones = studentProfileId != null
+                        ? milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(projectId, studentProfileId)
+                        : milestoneRepository.findByProjectIdOrderByOrderIndexAsc(projectId);
+                List<ProjectTask> projectTasks = studentProfileId != null
+                        ? taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(projectId, studentProfileId)
+                        : taskRepository.findByProjectIdOrderByDueDateAsc(projectId);
 
+                long delayedFromStatus = milestoneRepository.countByProjectIdAndStatus(projectId, MilestoneStatus.DELAYED);
+                long delayedFromList = projectMilestones.stream()
+                        .filter(m -> m.getStatus() == MilestoneStatus.DELAYED
+                                || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate() != null && m.getDueDate().isBefore(today)))
+                        .count();
+                long delayed = Math.max(delayedFromStatus, delayedFromList);
+
+                long overdueFromQuery = taskRepository.findOverdueTasks(projectId, today).size();
+                long overdueFromList = projectTasks.stream()
+                        .filter(t -> t.getStatus() != TaskStatus.COMPLETED && t.getDueDate() != null && t.getDueDate().isBefore(today))
+                        .count();
+                long overdue = Math.max(overdueFromQuery, overdueFromList);
+
+                long noDueMilestones = projectMilestones.stream().filter(m -> m.getDueDate() == null).count();
+                long noDueTasks = projectTasks.stream().filter(t -> t.getDueDate() == null).count();
+                long risksCount = riskRepository.countByProjectIdAndStatus(projectId, RiskStatus.ACTIVE);
+                double completionPct = projectTasks.isEmpty() ? 0.0
+                        : Math.round((projectTasks.stream().filter(t -> t.getStatus() == TaskStatus.COMPLETED).count() * 100.0 / projectTasks.size()) * 10.0) / 10.0;
+
+                perProjectNoDueMilestones += noDueMilestones;
+                perProjectNoDueTasks += noDueTasks;
+                perProjectOverdueTasks += overdue;
+
+                summary.setCompletionPercentage(completionPct);
                 summary.setDelayedMilestonesCount((int) delayed);
                 summary.setOverdueTasksCount((int) overdue);
+                summary.setNoDueDateMilestonesCount((int) noDueMilestones);
+                summary.setNoDueDateTasksCount((int) noDueTasks);
                 summary.setActiveRisksCount((int) risksCount);
 
                 highRiskProjects.add(summary);
             }
+        }
+
+        long finalNoDueMilestones = Math.max(globalNoDueMilestones, perProjectNoDueMilestones);
+        long finalNoDueTasks = Math.max(globalNoDueTasks, perProjectNoDueTasks);
+        long finalOverdueTasks = Math.max(globalOverdueTasks, perProjectOverdueTasks);
+
+        res.setTotalOverdueTasks(finalOverdueTasks);
+        res.setTotalNoDueDateMilestones(finalNoDueMilestones);
+        res.setTotalNoDueDateTasks(finalNoDueTasks);
+
+        if (totalProjects == 0 && activeRisks == 0 && highRiskProjects.isEmpty()) {
+            res.setStatusMessage("No tracked projects or risk records found.");
+        } else if (activeRisks == 0 && highRiskProjects.isEmpty()) {
+            res.setStatusMessage("No active risks or high-risk projects recorded yet.");
+        } else if (finalNoDueMilestones > 0 || finalNoDueTasks > 0) {
+            res.setStatusMessage(String.format("%d milestone(s) and %d task(s) have no due date assigned.",
+                    finalNoDueMilestones, finalNoDueTasks));
+        } else {
+            res.setStatusMessage("Risk statistics are up to date.");
         }
 
         highRiskProjects.sort(Comparator.comparing(AdminRiskOverviewResponse.HighRiskProjectSummary::getOverallRiskScore).reversed());
@@ -1051,7 +1125,7 @@ public class ProjectRiskAnalysisService {
 
         long overdue = tasks.stream().filter(t -> t.getStatus() != TaskStatus.COMPLETED && t.getDueDate() != null && t.getDueDate().isBefore(LocalDate.now())).count();
         long blocked = tasks.stream().filter(t -> Boolean.TRUE.equals(t.getIsBlocked()) || t.getStatus() == TaskStatus.BLOCKED).count();
-        long delayed = milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.DELAYED || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate().isBefore(LocalDate.now()))).count();
+        long delayed = milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.DELAYED || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate() != null && m.getDueDate().isBefore(LocalDate.now()))).count();
 
         List<String> keyDrivers = new ArrayList<>();
         if (delayed > 0) keyDrivers.add(delayed + " delayed milestone(s)");

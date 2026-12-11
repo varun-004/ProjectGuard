@@ -634,7 +634,7 @@ const ProjectRiskDashboard = () => {
                                     <div key={m.id} className="text-xs bg-gray-50 p-2.5 rounded-lg flex items-center justify-between">
                                         <div className="min-w-0 pr-2">
                                             <p className="font-semibold text-gray-800 truncate">{m.title}</p>
-                                            <p className="text-3xs text-gray-400">Due: {m.dueDate}</p>
+                                            <p className="text-3xs text-gray-400">Due: {m.dueDate || 'no due date'}</p>
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
                                             <span className={`px-2 py-0.5 rounded text-3xs font-bold ${statusBadge(m.status)}`}>
@@ -736,7 +736,7 @@ const ProjectRiskDashboard = () => {
                                         <div className="flex items-center gap-4 text-xs">
                                             <div className="text-right">
                                                 <span className="text-3xs text-gray-400 uppercase font-semibold block">Due Date</span>
-                                                <span className="font-bold text-gray-800">{m.dueDate}</span>
+                                                <span className="font-bold text-gray-800">{m.dueDate || 'no due date'}</span>
                                             </div>
 
                                             <div className="w-24">
@@ -805,7 +805,7 @@ const ProjectRiskDashboard = () => {
                                                                 <td className="py-2.5 text-gray-600 font-medium">
                                                                     {t.actualHours || 0}h / {t.estimatedHours || 0}h
                                                                 </td>
-                                                                <td className="py-2.5 text-gray-500">{t.dueDate || '-'}</td>
+                                                                <td className="py-2.5 text-gray-500">{t.dueDate || 'no due date'}</td>
                                                                 <td className="py-2.5">
                                                                     <button
                                                                         onClick={() => handleToggleTaskBlocker(t)}

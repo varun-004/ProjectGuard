@@ -5,6 +5,8 @@ import com.projectguard.entity.enums.MilestoneStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -22,7 +24,8 @@ public interface ProjectMilestoneRepository extends JpaRepository<ProjectMilesto
 
     long countByProjectId(Long projectId);
 
-    long countByProjectIdAndStatus(Long projectId, MilestoneStatus status);
+    @Query("SELECT COUNT(m) FROM ProjectMilestone m WHERE (:projectId IS NULL OR m.project.id = :projectId) AND m.status = :status")
+    long countByProjectIdAndStatus(@Param("projectId") Long projectId, @Param("status") MilestoneStatus status);
 
     @Query("SELECT m FROM ProjectMilestone m WHERE m.project.id = :projectId AND m.dueDate < :date AND m.status <> 'COMPLETED'")
     List<ProjectMilestone> findOverdueMilestones(@Param("projectId") Long projectId, @Param("date") LocalDate date);

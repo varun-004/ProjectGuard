@@ -10,6 +10,9 @@ public class AdminRiskOverviewResponse {
     private long totalCriticalWarnings;
     private long totalDelayedMilestones;
     private long totalOverdueTasks;
+    private long totalNoDueDateMilestones;
+    private long totalNoDueDateTasks;
+    private String statusMessage;
     private Map<String, Long> risksBySeverity;
     private Map<String, Long> risksByCategory;
     private List<HighRiskProjectSummary> highRiskProjects;
@@ -31,6 +34,15 @@ public class AdminRiskOverviewResponse {
     public long getTotalOverdueTasks() { return totalOverdueTasks; }
     public void setTotalOverdueTasks(long totalOverdueTasks) { this.totalOverdueTasks = totalOverdueTasks; }
 
+    public long getTotalNoDueDateMilestones() { return totalNoDueDateMilestones; }
+    public void setTotalNoDueDateMilestones(long totalNoDueDateMilestones) { this.totalNoDueDateMilestones = totalNoDueDateMilestones; }
+
+    public long getTotalNoDueDateTasks() { return totalNoDueDateTasks; }
+    public void setTotalNoDueDateTasks(long totalNoDueDateTasks) { this.totalNoDueDateTasks = totalNoDueDateTasks; }
+
+    public String getStatusMessage() { return statusMessage; }
+    public void setStatusMessage(String statusMessage) { this.statusMessage = statusMessage; }
+
     public Map<String, Long> getRisksBySeverity() { return risksBySeverity; }
     public void setRisksBySeverity(Map<String, Long> risksBySeverity) { this.risksBySeverity = risksBySeverity; }
 
@@ -51,6 +63,8 @@ public class AdminRiskOverviewResponse {
         private int activeRisksCount;
         private int delayedMilestonesCount;
         private int overdueTasksCount;
+        private int noDueDateMilestonesCount;
+        private int noDueDateTasksCount;
 
         public HighRiskProjectSummary() {}
 
@@ -83,6 +97,12 @@ public class AdminRiskOverviewResponse {
 
         public int getOverdueTasksCount() { return overdueTasksCount; }
         public void setOverdueTasksCount(int overdueTasksCount) { this.overdueTasksCount = overdueTasksCount; }
+
+        public int getNoDueDateMilestonesCount() { return noDueDateMilestonesCount; }
+        public void setNoDueDateMilestonesCount(int noDueDateMilestonesCount) { this.noDueDateMilestonesCount = noDueDateMilestonesCount; }
+
+        public int getNoDueDateTasksCount() { return noDueDateTasksCount; }
+        public void setNoDueDateTasksCount(int noDueDateTasksCount) { this.noDueDateTasksCount = noDueDateTasksCount; }
     }
 }
 

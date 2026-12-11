@@ -133,7 +133,7 @@ public class ProjectExecutionService {
         }
 
         // Auto-check delayed status
-        if (milestone.getStatus() != MilestoneStatus.COMPLETED && milestone.getDueDate().isBefore(LocalDate.now())) {
+        if (milestone.getStatus() != MilestoneStatus.COMPLETED && milestone.getDueDate() != null && milestone.getDueDate().isBefore(LocalDate.now())) {
             milestone.setStatus(MilestoneStatus.DELAYED);
         }
 
@@ -344,7 +344,7 @@ public class ProjectExecutionService {
 
         int totalMilestones = milestones.size();
         int completedMilestones = (int) milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.COMPLETED).count();
-        int delayedMilestones = (int) milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.DELAYED || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate().isBefore(LocalDate.now()))).count();
+        int delayedMilestones = (int) milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.DELAYED || (m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate() != null && m.getDueDate().isBefore(LocalDate.now()))).count();
         int upcomingMilestones = totalMilestones - completedMilestones - delayedMilestones;
 
         int totalTasks = tasks.size();
@@ -429,7 +429,7 @@ public class ProjectExecutionService {
         List<TimelineItemResponse> timeline = new ArrayList<>();
 
         for (ProjectMilestone m : milestones) {
-            boolean isOverdue = m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate().isBefore(LocalDate.now());
+            boolean isOverdue = m.getStatus() != MilestoneStatus.COMPLETED && m.getDueDate() != null && m.getDueDate().isBefore(LocalDate.now());
             timeline.add(new TimelineItemResponse(
                     "MILESTONE",
                     m.getId(),
@@ -585,6 +585,7 @@ public class ProjectExecutionService {
         res.setOrderIndex(m.getOrderIndex());
         res.setStartDate(m.getStartDate());
         res.setDueDate(m.getDueDate());
+        res.setDueDateStatus(computeMilestoneDueDateStatus(m));
         res.setCompletionPercentage(m.getCompletionPercentage());
         res.setStatus(m.getStatus());
         res.setDeliverables(m.getDeliverables());
@@ -620,6 +621,7 @@ public class ProjectExecutionService {
         res.setStatus(t.getStatus());
         res.setStartDate(t.getStartDate());
         res.setDueDate(t.getDueDate());
+        res.setDueDateStatus(computeTaskDueDateStatus(t));
         res.setEstimatedHours(t.getEstimatedHours());
         res.setActualHours(t.getActualHours());
         res.setIsBlocked(t.getIsBlocked());
@@ -637,6 +639,32 @@ public class ProjectExecutionService {
             res.setAssignedToUsername(t.getAssignedTo().getUsername());
         }
         return res;
+    }
+
+    private String computeMilestoneDueDateStatus(ProjectMilestone m) {
+        if (m.getDueDate() == null) {
+            return "no due date";
+        }
+        if (m.getStatus() == MilestoneStatus.COMPLETED) {
+            return "COMPLETED";
+        }
+        if (m.getStatus() == MilestoneStatus.DELAYED || m.getDueDate().isBefore(LocalDate.now())) {
+            return "OVERDUE";
+        }
+        return "ON_TRACK";
+    }
+
+    private String computeTaskDueDateStatus(ProjectTask t) {
+        if (t.getDueDate() == null) {
+            return "no due date";
+        }
+        if (t.getStatus() == TaskStatus.COMPLETED) {
+            return "COMPLETED";
+        }
+        if (t.getDueDate().isBefore(LocalDate.now())) {
+            return "OVERDUE";
+        }
+        return "ON_TRACK";
     }
 
     private TaskEffortLogResponse mapToEffortLogResponse(TaskEffortLog l) {
