@@ -2,6 +2,18 @@ import React, { useState, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 
+export function getGoogleOAuthUrl(env = import.meta.env || {}) {
+    const explicit = env.VITE_OAUTH_BASE_URL;
+    if (explicit && explicit.trim()) {
+        return `${explicit.trim().replace(/\/+$/, '')}/oauth2/authorization/google`;
+    }
+    const apiBase = env.VITE_API_BASE_URL;
+    if (apiBase && /^https?:\/\//i.test(apiBase.trim())) {
+        return `${apiBase.trim().replace(/\/api\/?$/i, '').replace(/\/+$/, '')}/oauth2/authorization/google`;
+    }
+    return 'http://localhost:8080/oauth2/authorization/google';
+}
+
 const Login = () => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -102,7 +114,7 @@ const Login = () => {
 
                     <div className="mt-6">
                         <a
-                            href="http://localhost:58321/oauth2/authorization/google"           
+                            href={getGoogleOAuthUrl()}
                             className="w-full flex justify-center items-center py-2.5 px-4 border border-gray-300 rounded-md shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors"
                         >
                             <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">

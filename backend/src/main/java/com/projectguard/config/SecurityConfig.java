@@ -5,6 +5,7 @@ import com.projectguard.security.GoogleAuthenticationSuccessHandler;
 import com.projectguard.security.JwtAuthenticationFilter;
 import com.projectguard.service.GoogleOAuth2UserService;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,12 +28,18 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ApiMonitoringFilter apiMonitoringFilter;
@@ -81,7 +88,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowedOrigins(List.of(
+        Set<String> origins = new LinkedHashSet<>(List.of(
                 "http://localhost:5173",
                 "http://127.0.0.1:5173",
                 "http://localhost:54827",
@@ -89,6 +96,10 @@ public class SecurityConfig {
                 "http://localhost:3000",
                 "http://127.0.0.1:3000"
         ));
+        if (frontendUrl != null && !frontendUrl.isBlank()) {
+            origins.add(frontendUrl.trim().replaceAll("/+$", ""));
+        }
+        config.setAllowedOrigins(new ArrayList<>(origins));
         config.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
         );
@@ -274,6 +285,15 @@ public class SecurityConfig {
                                 .successHandler(
                                         googleSuccessHandler
                                 )
+                                .failureHandler((request, response, exception) -> {
+                                    String base = (frontendUrl != null && !frontendUrl.isBlank())
+                                            ? frontendUrl.trim().replaceAll("/+$", "")
+                                            : "http://localhost:5173";
+                                    String reason = exception.getMessage() != null && exception.getMessage().toLowerCase().contains("disabled")
+                                            ? "account_disabled"
+                                            : "oauth_failed";
+                                    response.sendRedirect(base + "/login?error=" + reason);
+                                })
                 )
 
                 // JWT filter & API Monitoring filter (inside security context)
