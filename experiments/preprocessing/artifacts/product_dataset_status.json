@@ -1,0 +1,7 @@
+{
+  "dataset": "UCI SETAP SE Product Grade Dataset",
+  "status": "BLOCKED",
+  "product_files_found": [],
+  "product_columns_found_in_process_csvs": [],
+  "reason": "Neither setapProductT1..T11.csv nor productLetterGrade columns exist in the downloaded files. Per README.txt, SE Process and SE Product are distinct evaluations and must NOT be derived from one another."
+}

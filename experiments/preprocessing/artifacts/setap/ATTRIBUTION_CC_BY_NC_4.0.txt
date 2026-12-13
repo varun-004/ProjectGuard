@@ -1,0 +1,1 @@
+San Francisco State University SETAP Project (v0.7) by Dragutin Petkovic and Marc Sosnick-Perez et al. (NSF grant NSF-TUES1140172, FIE 2016), licensed under Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0). Prepared strictly for non-commercial academic research with attribution; team gender features removed.

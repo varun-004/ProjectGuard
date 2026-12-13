@@ -1,0 +1,13 @@
+dataset,interval,model,cv_acc_mean,cv_f1_macro_mean,test_n,test_accuracy,test_balanced_accuracy,test_precision_macro,test_recall_macro,test_f1_macro,test_f1_weighted,test_roc_auc,minority_class,minority_recall,minority_f1
+Mendeley,ALL_BASELINE,MajorityBaseline,0.6923,0.2727,1000,0.693,0.3333,0.231,0.3333,0.2729,0.5673,0.5,high,0.0,0.0
+Mendeley,ALL_BASELINE,RandomForest,0.706,0.4035,1000,0.696,0.4077,0.4097,0.4077,0.4053,0.6715,0.6661,high,0.0,0.0
+Mendeley,ALL_BASELINE,GradientBoosting,0.6102,0.4342,1000,0.592,0.4062,0.4052,0.4062,0.3965,0.6229,0.6527,high,0.1,0.0484
+UCI_SETAP,T1,MajorityBaseline,0.6873,0.4072,13,0.6923,0.5,0.3462,0.5,0.4091,0.5664,0.5,F,0.0,0.0
+UCI_SETAP,T1,RandomForest,0.7182,0.6246,13,0.7692,0.7639,0.7375,0.7639,0.7451,0.7753,0.8889,F,0.75,0.6667
+UCI_SETAP,T1,GradientBoosting,0.6187,0.5217,13,0.6923,0.7083,0.6786,0.7083,0.675,0.7038,0.8333,F,0.75,0.6
+UCI_SETAP,T2,MajorityBaseline,0.6606,0.3978,15,0.6667,0.5,0.3333,0.5,0.4,0.5333,0.5,F,0.0,0.0
+UCI_SETAP,T2,RandomForest,0.6532,0.5593,15,0.6667,0.6,0.6136,0.6,0.6032,0.6561,0.64,F,0.4,0.4444
+UCI_SETAP,T2,GradientBoosting,0.6927,0.6359,15,0.8,0.8,0.7778,0.8,0.7847,0.8038,0.8,F,0.8,0.7273
+UCI_SETAP,T6,MajorityBaseline,0.6606,0.3978,15,0.6667,0.5,0.3333,0.5,0.4,0.5333,0.5,F,0.0,0.0
+UCI_SETAP,T6,RandomForest,0.6397,0.5285,15,0.8,0.7,0.8846,0.7,0.7205,0.7702,0.84,F,0.4,0.5714
+UCI_SETAP,T6,GradientBoosting,0.6427,0.5669,15,0.8,0.8,0.7778,0.8,0.7847,0.8038,0.96,F,0.8,0.7273

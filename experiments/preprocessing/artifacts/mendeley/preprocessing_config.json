@@ -1,0 +1,101 @@
+{
+  "dataset": "Mendeley IT Project Risk Dataset",
+  "license_notice": "Local licensing unverified in repository (no LICENSE/README in download). Artifacts stored for local non-redistributed experiments only; original CSV untouched.",
+  "original_shape": [
+    5000,
+    30
+  ],
+  "selected_raw_feature_count": 23,
+  "excluded_leakage_count": 6,
+  "transformed_feature_count": 38,
+  "missing_values_total": 0,
+  "missing_values_by_column": {},
+  "exact_duplicate_rows": 0,
+  "feature_duplicate_rows": 0,
+  "dtypes_raw": {
+    "project_type": "object",
+    "industry": "object",
+    "methodology": "object",
+    "complexity": "object",
+    "priority": "object",
+    "team_size": "int64",
+    "team_avg_experience_years": "float64",
+    "planned_budget_uah": "int64",
+    "planned_duration_months": "float64",
+    "planned_effort_hours": "int64",
+    "resource_utilization_pct": "float64",
+    "requirements_volatility_pct": "float64",
+    "dependency_count": "int64",
+    "vendor_count": "int64",
+    "risk_register_count": "int64",
+    "risk_mitigation_maturity_1_5": "int64",
+    "stakeholder_engagement_1_5": "int64",
+    "expected_change_requests": "int64",
+    "expected_team_turnover_pct": "float64",
+    "legacy_integration_required": "int64",
+    "data_quality_maturity_1_5": "int64",
+    "security_requirements_level_1_5": "int64",
+    "governance_maturity_1_5": "int64",
+    "schedule_delay_days": "int64",
+    "actual_duration_days": "int64",
+    "budget_overrun_pct": "float64",
+    "actual_budget_uah": "int64",
+    "deliverable_completion_pct": "float64",
+    "quality_score_1_5": "float64",
+    "target_project_risk_class": "object"
+  },
+  "target_distribution_full": {
+    "low": {
+      "count": 3462,
+      "pct": 69.24
+    },
+    "medium": {
+      "count": 1387,
+      "pct": 27.74
+    },
+    "high": {
+      "count": 151,
+      "pct": 3.02
+    }
+  },
+  "target_distribution_train": {
+    "low": {
+      "count": 2769,
+      "pct": 69.23
+    },
+    "medium": {
+      "count": 1110,
+      "pct": 27.75
+    },
+    "high": {
+      "count": 121,
+      "pct": 3.02
+    }
+  },
+  "target_distribution_test": {
+    "low": {
+      "count": 693,
+      "pct": 69.3
+    },
+    "medium": {
+      "count": 277,
+      "pct": 27.7
+    },
+    "high": {
+      "count": 30,
+      "pct": 3.0
+    }
+  },
+  "imbalance_strategy": "No synthetic oversampling/fabrication; computed balanced class/sample weights on y_train only.",
+  "train_class_weights_balanced": {
+    "low": 0.481522,
+    "medium": 1.201201,
+    "high": 11.019284
+  },
+  "cv_strategy_for_training": "StratifiedKFold(n_splits=5, shuffle=True, random_state=42) on train only",
+  "leakage_prevention": [
+    "Excluded 6 post-outcome columns flagged 'Result; do not include at the beginning' in Data_Dictionary.",
+    "Fitted SimpleImputer, OneHotEncoder, OrdinalEncoder, and StandardScaler strictly on X_train.",
+    "Computed balanced class/sample weights strictly on y_train."
+  ]
+}

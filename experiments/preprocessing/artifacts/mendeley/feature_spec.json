@@ -1,0 +1,127 @@
+{
+  "target_column": "target_project_risk_class",
+  "target_mapping": {
+    "low": 0,
+    "medium": 1,
+    "high": 2
+  },
+  "selected_raw_features": [
+    "project_type",
+    "industry",
+    "methodology",
+    "complexity",
+    "priority",
+    "legacy_integration_required",
+    "team_size",
+    "team_avg_experience_years",
+    "planned_budget_uah",
+    "planned_duration_months",
+    "planned_effort_hours",
+    "resource_utilization_pct",
+    "requirements_volatility_pct",
+    "dependency_count",
+    "vendor_count",
+    "risk_register_count",
+    "risk_mitigation_maturity_1_5",
+    "stakeholder_engagement_1_5",
+    "expected_change_requests",
+    "expected_team_turnover_pct",
+    "data_quality_maturity_1_5",
+    "security_requirements_level_1_5",
+    "governance_maturity_1_5"
+  ],
+  "nominal_features": [
+    "project_type",
+    "industry",
+    "methodology"
+  ],
+  "ordinal_features": [
+    "complexity",
+    "priority"
+  ],
+  "ordinal_categories": {
+    "complexity": [
+      "low",
+      "medium",
+      "high",
+      "very_high"
+    ],
+    "priority": [
+      "low",
+      "medium",
+      "high",
+      "critical"
+    ]
+  },
+  "binary_features": [
+    "legacy_integration_required"
+  ],
+  "numeric_features": [
+    "team_size",
+    "team_avg_experience_years",
+    "planned_budget_uah",
+    "planned_duration_months",
+    "planned_effort_hours",
+    "resource_utilization_pct",
+    "requirements_volatility_pct",
+    "dependency_count",
+    "vendor_count",
+    "risk_register_count",
+    "risk_mitigation_maturity_1_5",
+    "stakeholder_engagement_1_5",
+    "expected_change_requests",
+    "expected_team_turnover_pct",
+    "data_quality_maturity_1_5",
+    "security_requirements_level_1_5",
+    "governance_maturity_1_5"
+  ],
+  "excluded_leakage_columns": [
+    "schedule_delay_days",
+    "actual_duration_days",
+    "budget_overrun_pct",
+    "actual_budget_uah",
+    "deliverable_completion_pct",
+    "quality_score_1_5"
+  ],
+  "transformed_feature_count": 38,
+  "transformed_feature_names": [
+    "nominal__project_type_ERP",
+    "nominal__project_type_cloud",
+    "nominal__project_type_cybersecurity",
+    "nominal__project_type_data",
+    "nominal__project_type_infrastructure",
+    "nominal__project_type_mobile",
+    "nominal__project_type_software",
+    "nominal__industry_education",
+    "nominal__industry_energy",
+    "nominal__industry_finance",
+    "nominal__industry_healthcare",
+    "nominal__industry_manufacturing",
+    "nominal__industry_public",
+    "nominal__industry_retail",
+    "nominal__industry_telecom",
+    "nominal__methodology_Agile",
+    "nominal__methodology_Hybrid",
+    "nominal__methodology_Waterfall",
+    "ordinal__complexity",
+    "ordinal__priority",
+    "binary__legacy_integration_required",
+    "numeric__team_size",
+    "numeric__team_avg_experience_years",
+    "numeric__planned_budget_uah",
+    "numeric__planned_duration_months",
+    "numeric__planned_effort_hours",
+    "numeric__resource_utilization_pct",
+    "numeric__requirements_volatility_pct",
+    "numeric__dependency_count",
+    "numeric__vendor_count",
+    "numeric__risk_register_count",
+    "numeric__risk_mitigation_maturity_1_5",
+    "numeric__stakeholder_engagement_1_5",
+    "numeric__expected_change_requests",
+    "numeric__expected_team_turnover_pct",
+    "numeric__data_quality_maturity_1_5",
+    "numeric__security_requirements_level_1_5",
+    "numeric__governance_maturity_1_5"
+  ]
+}

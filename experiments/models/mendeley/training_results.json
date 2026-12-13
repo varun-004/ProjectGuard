@@ -1,0 +1,238 @@
+{
+  "banner": "PUBLIC DATA EXPERIMENT \u2014 NOT PROJECTGUARD STUDENT OUTCOME DATA",
+  "dataset": "Mendeley IT Project Risk Dataset",
+  "target": "target_project_risk_class",
+  "class_labels": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "train_shape": [
+    4000,
+    38
+  ],
+  "test_set_untouched": true,
+  "cv_strategy": "StratifiedKFold(n_splits=5, shuffle=True, random_state=42)",
+  "selection_criterion": "f1_macro_mean (tiebreak: balanced_accuracy_mean, accuracy_mean) on train CV only",
+  "selected_best_cv_model": "GradientBoosting",
+  "saved_models": {
+    "MajorityBaseline": "E:\\ProjectGuard\\experiments\\models\\mendeley\\mendeley_risk_majority_baseline.joblib",
+    "RandomForest": "E:\\ProjectGuard\\experiments\\models\\mendeley\\mendeley_risk_random_forest.joblib",
+    "GradientBoosting": "E:\\ProjectGuard\\experiments\\models\\mendeley\\mendeley_risk_gradient_boosting.joblib"
+  },
+  "models": {
+    "MajorityBaseline": {
+      "params": {
+        "strategy": "most_frequent"
+      },
+      "cv_metrics": {
+        "cv_folds": 5,
+        "accuracy_mean": 0.6923,
+        "accuracy_std": 0.0005,
+        "balanced_accuracy_mean": 0.3333,
+        "balanced_accuracy_std": 0.0,
+        "f1_macro_mean": 0.2727,
+        "f1_macro_std": 0.0001,
+        "f1_weighted_mean": 0.5664,
+        "high_risk_recall_mean": 0.0,
+        "high_risk_f1_oof": 0.0,
+        "oof_per_class_report": {
+          "low": {
+            "precision": 0.69225,
+            "recall": 1.0,
+            "f1-score": 0.8181415275520756,
+            "support": 2769.0
+          },
+          "medium": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 1110.0
+          },
+          "high": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 121.0
+          },
+          "accuracy": 0.69225,
+          "macro avg": {
+            "precision": 0.23075,
+            "recall": 0.3333333333333333,
+            "f1-score": 0.27271384251735853,
+            "support": 4000.0
+          },
+          "weighted avg": {
+            "precision": 0.47921006250000003,
+            "recall": 0.69225,
+            "f1-score": 0.5663584724479244,
+            "support": 4000.0
+          }
+        },
+        "oof_confusion_matrix": [
+          [
+            2769,
+            0,
+            0
+          ],
+          [
+            1110,
+            0,
+            0
+          ],
+          [
+            121,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "RandomForest": {
+      "params": {
+        "n_estimators": 200,
+        "max_depth": 12,
+        "min_samples_split": 5,
+        "min_samples_leaf": 3,
+        "max_features": "sqrt",
+        "class_weight": "balanced",
+        "random_state": 42
+      },
+      "cv_metrics": {
+        "cv_folds": 5,
+        "accuracy_mean": 0.706,
+        "accuracy_std": 0.0112,
+        "balanced_accuracy_mean": 0.4054,
+        "balanced_accuracy_std": 0.0089,
+        "f1_macro_mean": 0.4035,
+        "f1_macro_std": 0.0099,
+        "f1_weighted_mean": 0.6736,
+        "high_risk_recall_mean": 0.0,
+        "high_risk_f1_oof": 0.0,
+        "oof_per_class_report": {
+          "low": {
+            "precision": 0.7516040329972502,
+            "recall": 0.8884073672806068,
+            "f1-score": 0.814299900695134,
+            "support": 2769.0
+          },
+          "medium": {
+            "precision": 0.5006877579092159,
+            "recall": 0.3279279279279279,
+            "f1-score": 0.39629831246597713,
+            "support": 1110.0
+          },
+          "high": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 121.0
+          },
+          "accuracy": 0.706,
+          "macro avg": {
+            "precision": 0.41743059696882207,
+            "recall": 0.4054450984028449,
+            "f1-score": 0.40353273772037035,
+            "support": 4000.0
+          },
+          "weighted avg": {
+            "precision": 0.6592387446621538,
+            "recall": 0.706,
+            "f1-score": 0.6736718879655151,
+            "support": 4000.0
+          }
+        },
+        "oof_confusion_matrix": [
+          [
+            2460,
+            309,
+            0
+          ],
+          [
+            746,
+            364,
+            0
+          ],
+          [
+            67,
+            54,
+            0
+          ]
+        ]
+      }
+    },
+    "GradientBoosting": {
+      "params": {
+        "n_estimators": 120,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_samples_leaf": 5,
+        "subsample": 0.8,
+        "sample_weight": "balanced_per_fold",
+        "random_state": 42
+      },
+      "cv_metrics": {
+        "cv_folds": 5,
+        "accuracy_mean": 0.6102,
+        "accuracy_std": 0.0208,
+        "balanced_accuracy_mean": 0.4616,
+        "balanced_accuracy_std": 0.0132,
+        "f1_macro_mean": 0.4342,
+        "f1_macro_std": 0.0138,
+        "f1_weighted_mean": 0.6332,
+        "high_risk_recall_mean": 0.2063,
+        "high_risk_f1_oof": 0.1247,
+        "oof_per_class_report": {
+          "low": {
+            "precision": 0.806367204535543,
+            "recall": 0.6677500902853015,
+            "f1-score": 0.7305412880284472,
+            "support": 2769.0
+          },
+          "medium": {
+            "precision": 0.3973370707778556,
+            "recall": 0.5108108108108108,
+            "f1-score": 0.44698462751281043,
+            "support": 1110.0
+          },
+          "high": {
+            "precision": 0.08928571428571429,
+            "recall": 0.2066115702479339,
+            "f1-score": 0.12468827930174564,
+            "support": 121.0
+          },
+          "accuracy": 0.61025,
+          "macro avg": {
+            "precision": 0.43099666319970426,
+            "recall": 0.4617241571146821,
+            "f1-score": 0.4340713982810011,
+            "support": 4000.0
+          },
+          "weighted avg": {
+            "precision": 0.6711696273377274,
+            "recall": 0.61025,
+            "f1-score": 0.6335272612213753,
+            "support": 4000.0
+          }
+        },
+        "oof_confusion_matrix": [
+          [
+            1849,
+            789,
+            131
+          ],
+          [
+            419,
+            567,
+            124
+          ],
+          [
+            25,
+            71,
+            25
+          ]
+        ]
+      }
+    }
+  }
+}
