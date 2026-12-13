@@ -75,6 +75,11 @@ public class TraceabilityService {
         StudentProfile profile = executionService.resolveStudentProfile(user);
         Project project = executionService.getAuthorizedProject(projectId, profile, user);
 
+        String title = validateMeaningfulText(dto.getTitle(), "Design component title");
+        String refPath = dto.getReferencePath() != null
+                ? validateArtifactReference(dto.getReferencePath(), "Design reference path")
+                : null;
+
         long count = designRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, profile.getId()).size();
         TraceabilityDesignItem entity = new TraceabilityDesignItem();
         entity.setProject(project);
@@ -82,9 +87,9 @@ public class TraceabilityService {
         entity.setDesignCode(dto.getDesignCode() != null && !dto.getDesignCode().isBlank()
                 ? dto.getDesignCode().trim().toUpperCase()
                 : String.format("DES-%03d", count + 1));
-        entity.setTitle(dto.getTitle().trim());
+        entity.setTitle(title);
         entity.setComponentType(dto.getComponentType() != null ? dto.getComponentType().trim().toUpperCase() : "ARCHITECTURE");
-        entity.setReferencePath(dto.getReferencePath());
+        entity.setReferencePath(refPath);
         entity.setDescription(dto.getDescription());
         return toDesignDto(designRepository.save(entity));
     }
@@ -94,6 +99,9 @@ public class TraceabilityService {
         StudentProfile profile = executionService.resolveStudentProfile(user);
         Project project = executionService.getAuthorizedProject(projectId, profile, user);
 
+        String title = validateMeaningfulText(dto.getTitle(), "Implementation component title");
+        String fileRef = validateArtifactReference(dto.getFileOrClassRef(), "Implementation file/class reference");
+
         long count = implRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, profile.getId()).size();
         TraceabilityImplItem entity = new TraceabilityImplItem();
         entity.setProject(project);
@@ -101,9 +109,9 @@ public class TraceabilityService {
         entity.setImplCode(dto.getImplCode() != null && !dto.getImplCode().isBlank()
                 ? dto.getImplCode().trim().toUpperCase()
                 : String.format("IMP-%03d", count + 1));
-        entity.setTitle(dto.getTitle().trim());
+        entity.setTitle(title);
         entity.setArtifactType(dto.getArtifactType() != null ? dto.getArtifactType().trim().toUpperCase() : "CLASS");
-        entity.setFileOrClassRef(dto.getFileOrClassRef().trim());
+        entity.setFileOrClassRef(fileRef);
         entity.setModuleName(dto.getModuleName());
         entity.setDescription(dto.getDescription());
         return toImplDto(implRepository.save(entity));
@@ -114,6 +122,15 @@ public class TraceabilityService {
         StudentProfile profile = executionService.resolveStudentProfile(user);
         Project project = executionService.getAuthorizedProject(projectId, profile, user);
 
+        String title = validateMeaningfulText(dto.getTitle(), "Test case title");
+        String testRef = validateArtifactReference(dto.getTestReference(), "Test reference");
+        String execStatus = dto.getExecutionStatus() != null && !dto.getExecutionStatus().isBlank()
+                ? dto.getExecutionStatus().trim().toUpperCase()
+                : "NOT_RUN";
+        if (!Set.of("NOT_RUN", "PASSED", "FAILED").contains(execStatus)) {
+            throw new BadRequestException("Execution status must be NOT_RUN, PASSED, or FAILED.");
+        }
+
         long count = testRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, profile.getId()).size();
         TraceabilityTestItem entity = new TraceabilityTestItem();
         entity.setProject(project);
@@ -121,10 +138,9 @@ public class TraceabilityService {
         entity.setTestCode(dto.getTestCode() != null && !dto.getTestCode().isBlank()
                 ? dto.getTestCode().trim().toUpperCase()
                 : String.format("TST-%03d", count + 1));
-        entity.setTitle(dto.getTitle().trim());
+        entity.setTitle(title);
         entity.setTestType(dto.getTestType() != null ? dto.getTestType().trim().toUpperCase() : "INTEGRATION");
-        entity.setTestReference(dto.getTestReference().trim());
-        String execStatus = dto.getExecutionStatus() != null ? dto.getExecutionStatus().trim().toUpperCase() : "NOT_RUN";
+        entity.setTestReference(testRef);
         entity.setExecutionStatus(execStatus);
         if ("PASSED".equals(execStatus) || "FAILED".equals(execStatus)) {
             entity.setLastVerifiedAt(LocalDateTime.now());
@@ -236,12 +252,14 @@ public class TraceabilityService {
         Map<Long, List<TraceabilityLink>> implToTestLinks = new HashMap<>();
         Map<Long, List<TraceabilityLink>> reqToImplDirect = new HashMap<>();
 
+        Set<Long> designsLinkedFromReq = new HashSet<>();
         Set<Long> implsWithTests = new HashSet<>();
         Set<Long> testsMappedToImpl = new HashSet<>();
 
         for (TraceabilityLink l : links) {
             if ("REQUIREMENT".equals(l.getSourceType()) && "DESIGN".equals(l.getTargetType())) {
                 reqToDesignLinks.computeIfAbsent(l.getSourceId(), k -> new ArrayList<>()).add(l);
+                designsLinkedFromReq.add(l.getTargetId());
             } else if ("DESIGN".equals(l.getSourceType()) && "IMPLEMENTATION".equals(l.getTargetType())) {
                 designToImplLinks.computeIfAbsent(l.getSourceId(), k -> new ArrayList<>()).add(l);
             } else if ("IMPLEMENTATION".equals(l.getSourceType()) && "TEST".equals(l.getTargetType())) {
@@ -351,6 +369,13 @@ public class TraceabilityService {
             matrix.add(row);
         }
 
+        List<String> orphanDesigns = designs.stream()
+                .filter(d -> !designsLinkedFromReq.contains(d.getId())
+                        || designToImplLinks.getOrDefault(d.getId(), Collections.emptyList()).isEmpty())
+                .map(d -> d.getDesignCode() + ": " + d.getTitle()
+                        + (d.getReferencePath() != null ? " (" + d.getReferencePath() + ")" : ""))
+                .toList();
+
         List<String> untestedImpls = impls.stream()
                 .filter(i -> !implsWithTests.contains(i.getId()))
                 .map(i -> i.getImplCode() + ": " + i.getTitle() + " (" + i.getFileOrClassRef() + ")")
@@ -364,6 +389,7 @@ public class TraceabilityService {
         int unverifiedLinks = (int) links.stream().filter(l -> !Boolean.TRUE.equals(l.getIsVerified())).count();
         int totalReqs = requirements.size();
         double coveragePct = totalReqs > 0 ? Math.round(((double) fullyTraced / totalReqs) * 1000.0) / 10.0 : 0.0;
+        double verifiedCoveragePct = totalReqs > 0 ? Math.round(((double) verifiedTraced / totalReqs) * 1000.0) / 10.0 : 0.0;
 
         TraceabilitySummaryResponse resp = new TraceabilitySummaryResponse();
         resp.setProjectId(projectId);
@@ -376,6 +402,7 @@ public class TraceabilityService {
         resp.setMissingTestLinksCount(missingTestCount);
         resp.setUnverifiedLinksCount(unverifiedLinks);
         resp.setOverallTraceabilityCoveragePercentage(coveragePct);
+        resp.setVerifiedTraceabilityCoveragePercentage(verifiedCoveragePct);
         resp.setInsufficientData(totalReqs == 0);
         resp.setMatrix(matrix);
         resp.setRequirements(requirements.stream().map(this::toRequirementDto).toList());
@@ -384,9 +411,30 @@ public class TraceabilityService {
         resp.setTestItems(tests.stream().map(this::toTestDto).toList());
         resp.setLinks(links.stream().map(l -> toLinkDto(l, labelMap)).toList());
         resp.setRequirementsWithoutImplementation(reqsWithoutImpl);
+        resp.setOrphanDesignComponents(orphanDesigns);
         resp.setUntestedImplementationComponents(untestedImpls);
         resp.setUnmappedTestCases(unmappedTests);
         return resp;
+    }
+
+    private static final Set<String> PLACEHOLDER_REFS = Set.of("n/a", "na", "none", "todo", "tbd", "nil", "null", "placeholder", "test");
+
+    private String validateMeaningfulText(String value, String label) {
+        if (value == null || value.isBlank() || value.trim().length() < 3) {
+            throw new BadRequestException(label + " must be at least 3 non-whitespace characters.");
+        }
+        return value.trim();
+    }
+
+    private String validateArtifactReference(String ref, String label) {
+        if (ref == null || ref.isBlank()) {
+            throw new BadRequestException(label + " is required.");
+        }
+        String trimmed = ref.trim();
+        if (trimmed.length() < 3 || PLACEHOLDER_REFS.contains(trimmed.toLowerCase(Locale.ROOT))) {
+            throw new BadRequestException(label + " must be a real file, class, or test reference (placeholders like '" + trimmed + "' are rejected).");
+        }
+        return trimmed;
     }
 
     // ─── Validation & Mapping Helpers ─────────────────────────────────────────
@@ -540,4 +588,3 @@ public class TraceabilityService {
         return dto;
     }
 }
-

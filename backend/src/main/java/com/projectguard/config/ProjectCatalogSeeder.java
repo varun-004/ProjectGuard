@@ -847,7 +847,10 @@ public class ProjectCatalogSeeder implements CommandLineRunner {
 
         // Idempotency check: don't create duplicate projects
         Optional<Project> existing = projectRepository.findByTitleAndIsCatalogTrue(title);
-        Project project = existing.orElseGet(Project::new);
+        if (existing.isPresent()) {
+            return;
+        }
+        Project project = new Project();
 
         project.setTitle(title);
         project.setDescription(description);

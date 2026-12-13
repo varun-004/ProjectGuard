@@ -1,0 +1,1018 @@
+{
+  "banner": "PUBLIC DATA EXPERIMENT \u2014 NOT PROJECTGUARD STUDENT OUTCOME DATA",
+  "mendeley": {
+    "dataset": "Mendeley IT Project Risk Dataset",
+    "target": "target_project_risk_class",
+    "class_labels": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "selected_best_cv_model": "GradientBoosting",
+    "models": {
+      "MajorityBaseline": {
+        "cv_summary": {
+          "accuracy_mean": 0.6923,
+          "accuracy_std": 0.0005,
+          "balanced_accuracy_mean": 0.3333,
+          "f1_macro_mean": 0.2727,
+          "f1_macro_std": 0.0001,
+          "f1_weighted_mean": 0.5664,
+          "high_risk_recall_mean": 0.0
+        },
+        "test_metrics": {
+          "test_size": 1000,
+          "accuracy": 0.693,
+          "balanced_accuracy": 0.3333,
+          "precision_macro": 0.231,
+          "recall_macro": 0.3333,
+          "f1_macro": 0.2729,
+          "precision_weighted": 0.4802,
+          "recall_weighted": 0.693,
+          "f1_weighted": 0.5673,
+          "roc_auc": 0.5,
+          "confusion_matrix": [
+            [
+              693,
+              0,
+              0
+            ],
+            [
+              277,
+              0,
+              0
+            ],
+            [
+              30,
+              0,
+              0
+            ]
+          ],
+          "per_class": {
+            "low": {
+              "precision": 0.693,
+              "recall": 1.0,
+              "f1_score": 0.8187,
+              "support": 693
+            },
+            "medium": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1_score": 0.0,
+              "support": 277
+            },
+            "high": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1_score": 0.0,
+              "support": 30
+            }
+          },
+          "top_10_features": []
+        }
+      },
+      "RandomForest": {
+        "cv_summary": {
+          "accuracy_mean": 0.706,
+          "accuracy_std": 0.0112,
+          "balanced_accuracy_mean": 0.4054,
+          "f1_macro_mean": 0.4035,
+          "f1_macro_std": 0.0099,
+          "f1_weighted_mean": 0.6736,
+          "high_risk_recall_mean": 0.0
+        },
+        "test_metrics": {
+          "test_size": 1000,
+          "accuracy": 0.696,
+          "balanced_accuracy": 0.4077,
+          "precision_macro": 0.4097,
+          "recall_macro": 0.4077,
+          "f1_macro": 0.4053,
+          "precision_weighted": 0.6553,
+          "recall_weighted": 0.696,
+          "f1_weighted": 0.6715,
+          "roc_auc": 0.6661,
+          "confusion_matrix": [
+            [
+              595,
+              98,
+              0
+            ],
+            [
+              176,
+              101,
+              0
+            ],
+            [
+              15,
+              15,
+              0
+            ]
+          ],
+          "per_class": {
+            "low": {
+              "precision": 0.757,
+              "recall": 0.8586,
+              "f1_score": 0.8046,
+              "support": 693
+            },
+            "medium": {
+              "precision": 0.472,
+              "recall": 0.3646,
+              "f1_score": 0.4114,
+              "support": 277
+            },
+            "high": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1_score": 0.0,
+              "support": 30
+            }
+          },
+          "top_10_features": [
+            {
+              "feature": "numeric__requirements_volatility_pct",
+              "importance": 0.09877
+            },
+            {
+              "feature": "numeric__resource_utilization_pct",
+              "importance": 0.06567
+            },
+            {
+              "feature": "numeric__planned_effort_hours",
+              "importance": 0.06461
+            },
+            {
+              "feature": "numeric__expected_team_turnover_pct",
+              "importance": 0.06376
+            },
+            {
+              "feature": "numeric__planned_duration_months",
+              "importance": 0.06042
+            },
+            {
+              "feature": "numeric__team_avg_experience_years",
+              "importance": 0.05847
+            },
+            {
+              "feature": "ordinal__complexity",
+              "importance": 0.05836
+            },
+            {
+              "feature": "numeric__risk_mitigation_maturity_1_5",
+              "importance": 0.05726
+            },
+            {
+              "feature": "numeric__planned_budget_uah",
+              "importance": 0.0526
+            },
+            {
+              "feature": "numeric__team_size",
+              "importance": 0.04097
+            }
+          ]
+        }
+      },
+      "GradientBoosting": {
+        "cv_summary": {
+          "accuracy_mean": 0.6102,
+          "accuracy_std": 0.0208,
+          "balanced_accuracy_mean": 0.4616,
+          "f1_macro_mean": 0.4342,
+          "f1_macro_std": 0.0138,
+          "f1_weighted_mean": 0.6332,
+          "high_risk_recall_mean": 0.2063
+        },
+        "test_metrics": {
+          "test_size": 1000,
+          "accuracy": 0.592,
+          "balanced_accuracy": 0.4062,
+          "precision_macro": 0.4052,
+          "recall_macro": 0.4062,
+          "f1_macro": 0.3965,
+          "precision_weighted": 0.6658,
+          "recall_weighted": 0.592,
+          "f1_weighted": 0.6229,
+          "roc_auc": 0.6527,
+          "confusion_matrix": [
+            [
+              465,
+              191,
+              37
+            ],
+            [
+              99,
+              124,
+              54
+            ],
+            [
+              10,
+              17,
+              3
+            ]
+          ],
+          "per_class": {
+            "low": {
+              "precision": 0.8101,
+              "recall": 0.671,
+              "f1_score": 0.734,
+              "support": 693
+            },
+            "medium": {
+              "precision": 0.3735,
+              "recall": 0.4477,
+              "f1_score": 0.4072,
+              "support": 277
+            },
+            "high": {
+              "precision": 0.0319,
+              "recall": 0.1,
+              "f1_score": 0.0484,
+              "support": 30
+            }
+          },
+          "top_10_features": [
+            {
+              "feature": "numeric__requirements_volatility_pct",
+              "importance": 0.17853
+            },
+            {
+              "feature": "ordinal__complexity",
+              "importance": 0.10785
+            },
+            {
+              "feature": "numeric__risk_mitigation_maturity_1_5",
+              "importance": 0.10268
+            },
+            {
+              "feature": "numeric__resource_utilization_pct",
+              "importance": 0.08533
+            },
+            {
+              "feature": "numeric__planned_effort_hours",
+              "importance": 0.07102
+            },
+            {
+              "feature": "numeric__expected_team_turnover_pct",
+              "importance": 0.06211
+            },
+            {
+              "feature": "numeric__planned_duration_months",
+              "importance": 0.05787
+            },
+            {
+              "feature": "numeric__team_avg_experience_years",
+              "importance": 0.05576
+            },
+            {
+              "feature": "numeric__planned_budget_uah",
+              "importance": 0.04113
+            },
+            {
+              "feature": "numeric__vendor_count",
+              "importance": 0.03028
+            }
+          ]
+        }
+      }
+    }
+  },
+  "setap": {
+    "T1": {
+      "interval": "T1",
+      "experiment_role": "primary_early_stage",
+      "target": "SE_Process_grade",
+      "class_labels": [
+        "F",
+        "A"
+      ],
+      "selected_best_cv_model": "RandomForest",
+      "limitations": [
+        "Small sample size (n=64): holdout test split has only 13 rows; pair with RepeatedStratifiedKFold CV during modeling.",
+        "Team/semester identifiers (teamNumber, year, semesterId) are absent from downloaded CSVs; cross-interval team-level validation cannot be verified.",
+        "15 of 74 SFSU teams are global teams whose features capture only the SFSU student portion (per README.txt)."
+      ],
+      "models": {
+        "MajorityBaseline": {
+          "cv_summary": {
+            "accuracy_mean": 0.6873,
+            "accuracy_std": 0.0255,
+            "balanced_accuracy_mean": 0.5,
+            "f1_macro_mean": 0.4072,
+            "f1_macro_std": 0.0092,
+            "f1_weighted_mean": 0.5602,
+            "minority_F_recall_mean": 0.0
+          },
+          "test_metrics": {
+            "test_size": 13,
+            "accuracy": 0.6923,
+            "balanced_accuracy": 0.5,
+            "precision_macro": 0.3462,
+            "recall_macro": 0.5,
+            "f1_macro": 0.4091,
+            "precision_weighted": 0.4793,
+            "recall_weighted": 0.6923,
+            "f1_weighted": 0.5664,
+            "roc_auc": 0.5,
+            "confusion_matrix": [
+              [
+                0,
+                4
+              ],
+              [
+                0,
+                9
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1_score": 0.0,
+                "support": 4
+              },
+              "A": {
+                "precision": 0.6923,
+                "recall": 1.0,
+                "f1_score": 0.8182,
+                "support": 9
+              }
+            },
+            "top_10_features": []
+          }
+        },
+        "RandomForest": {
+          "cv_summary": {
+            "accuracy_mean": 0.7182,
+            "accuracy_std": 0.1283,
+            "balanced_accuracy_mean": 0.6312,
+            "f1_macro_mean": 0.6246,
+            "f1_macro_std": 0.1733,
+            "f1_weighted_mean": 0.6928,
+            "minority_F_recall_mean": 0.3967
+          },
+          "test_metrics": {
+            "test_size": 13,
+            "accuracy": 0.7692,
+            "balanced_accuracy": 0.7639,
+            "precision_macro": 0.7375,
+            "recall_macro": 0.7639,
+            "f1_macro": 0.7451,
+            "precision_weighted": 0.7904,
+            "recall_weighted": 0.7692,
+            "f1_weighted": 0.7753,
+            "roc_auc": 0.8889,
+            "confusion_matrix": [
+              [
+                3,
+                1
+              ],
+              [
+                2,
+                7
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 0.6,
+                "recall": 0.75,
+                "f1_score": 0.6667,
+                "support": 4
+              },
+              "A": {
+                "precision": 0.875,
+                "recall": 0.7778,
+                "f1_score": 0.8235,
+                "support": 9
+              }
+            },
+            "top_10_features": [
+              {
+                "feature": "teamMemberResponseCount",
+                "importance": 0.04941
+              },
+              {
+                "feature": "inPersonMeetingHoursTotal",
+                "importance": 0.04608
+              },
+              {
+                "feature": "meetingHoursTotal",
+                "importance": 0.04236
+              },
+              {
+                "feature": "averageInPersonMeetingHoursTotalByStudent",
+                "importance": 0.03316
+              },
+              {
+                "feature": "averageResponsesByWeek",
+                "importance": 0.0327
+              },
+              {
+                "feature": "averageMeetingHoursTotalByWeek",
+                "importance": 0.0289
+              },
+              {
+                "feature": "averageInPersonMeetingHoursAverageByWeek",
+                "importance": 0.02872
+              },
+              {
+                "feature": "averageInPersonMeetingHoursAverageByStudent",
+                "importance": 0.02769
+              },
+              {
+                "feature": "averageCodingDeliverablesHoursTotalByWeek",
+                "importance": 0.02706
+              },
+              {
+                "feature": "standardDeviationInPersonMeetingHoursAverageByStudent",
+                "importance": 0.02631
+              }
+            ]
+          }
+        },
+        "GradientBoosting": {
+          "cv_summary": {
+            "accuracy_mean": 0.6187,
+            "accuracy_std": 0.1288,
+            "balanced_accuracy_mean": 0.535,
+            "f1_macro_mean": 0.5217,
+            "f1_macro_std": 0.1429,
+            "f1_weighted_mean": 0.5985,
+            "minority_F_recall_mean": 0.31
+          },
+          "test_metrics": {
+            "test_size": 13,
+            "accuracy": 0.6923,
+            "balanced_accuracy": 0.7083,
+            "precision_macro": 0.6786,
+            "recall_macro": 0.7083,
+            "f1_macro": 0.675,
+            "precision_weighted": 0.7473,
+            "recall_weighted": 0.6923,
+            "f1_weighted": 0.7038,
+            "roc_auc": 0.8333,
+            "confusion_matrix": [
+              [
+                3,
+                1
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 0.5,
+                "recall": 0.75,
+                "f1_score": 0.6,
+                "support": 4
+              },
+              "A": {
+                "precision": 0.8571,
+                "recall": 0.6667,
+                "f1_score": 0.75,
+                "support": 9
+              }
+            },
+            "top_10_features": [
+              {
+                "feature": "teamMemberResponseCount",
+                "importance": 0.24758
+              },
+              {
+                "feature": "commitMessageLengthAverage",
+                "importance": 0.06511
+              },
+              {
+                "feature": "averageCodingDeliverablesHoursTotalByWeek",
+                "importance": 0.06132
+              },
+              {
+                "feature": "averageMeetingHoursTotalByStudent",
+                "importance": 0.059
+              },
+              {
+                "feature": "standardDeviationMeetingHoursAverageByStudent",
+                "importance": 0.05149
+              },
+              {
+                "feature": "standardDeviationHelpHoursTotalByWeek",
+                "importance": 0.04404
+              },
+              {
+                "feature": "inPersonMeetingHoursAverage",
+                "importance": 0.03919
+              },
+              {
+                "feature": "standardDeviationInPersonMeetingHoursAverageByStudent",
+                "importance": 0.03805
+              },
+              {
+                "feature": "inPersonMeetingHoursTotal",
+                "importance": 0.03473
+              },
+              {
+                "feature": "averageInPersonMeetingHoursAverageByWeek",
+                "importance": 0.02928
+              }
+            ]
+          }
+        }
+      }
+    },
+    "T2": {
+      "interval": "T2",
+      "experiment_role": "separate_early_stage_experiment",
+      "target": "SE_Process_grade",
+      "class_labels": [
+        "F",
+        "A"
+      ],
+      "selected_best_cv_model": "GradientBoosting",
+      "limitations": [
+        "Small sample size (n=74): holdout test split has only 15 rows; pair with RepeatedStratifiedKFold CV during modeling.",
+        "Team/semester identifiers (teamNumber, year, semesterId) are absent from downloaded CSVs; cross-interval team-level validation cannot be verified.",
+        "15 of 74 SFSU teams are global teams whose features capture only the SFSU student portion (per README.txt)."
+      ],
+      "models": {
+        "MajorityBaseline": {
+          "cv_summary": {
+            "accuracy_mean": 0.6606,
+            "accuracy_std": 0.0121,
+            "balanced_accuracy_mean": 0.5,
+            "f1_macro_mean": 0.3978,
+            "f1_macro_std": 0.0044,
+            "f1_weighted_mean": 0.5257,
+            "minority_F_recall_mean": 0.0
+          },
+          "test_metrics": {
+            "test_size": 15,
+            "accuracy": 0.6667,
+            "balanced_accuracy": 0.5,
+            "precision_macro": 0.3333,
+            "recall_macro": 0.5,
+            "f1_macro": 0.4,
+            "precision_weighted": 0.4444,
+            "recall_weighted": 0.6667,
+            "f1_weighted": 0.5333,
+            "roc_auc": 0.5,
+            "confusion_matrix": [
+              [
+                0,
+                5
+              ],
+              [
+                0,
+                10
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1_score": 0.0,
+                "support": 5
+              },
+              "A": {
+                "precision": 0.6667,
+                "recall": 1.0,
+                "f1_score": 0.8,
+                "support": 10
+              }
+            },
+            "top_10_features": []
+          }
+        },
+        "RandomForest": {
+          "cv_summary": {
+            "accuracy_mean": 0.6532,
+            "accuracy_std": 0.1116,
+            "balanced_accuracy_mean": 0.5737,
+            "f1_macro_mean": 0.5593,
+            "f1_macro_std": 0.1363,
+            "f1_weighted_mean": 0.6215,
+            "minority_F_recall_mean": 0.325
+          },
+          "test_metrics": {
+            "test_size": 15,
+            "accuracy": 0.6667,
+            "balanced_accuracy": 0.6,
+            "precision_macro": 0.6136,
+            "recall_macro": 0.6,
+            "f1_macro": 0.6032,
+            "precision_weighted": 0.6515,
+            "recall_weighted": 0.6667,
+            "f1_weighted": 0.6561,
+            "roc_auc": 0.64,
+            "confusion_matrix": [
+              [
+                2,
+                3
+              ],
+              [
+                2,
+                8
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 0.5,
+                "recall": 0.4,
+                "f1_score": 0.4444,
+                "support": 5
+              },
+              "A": {
+                "precision": 0.7273,
+                "recall": 0.8,
+                "f1_score": 0.7619,
+                "support": 10
+              }
+            },
+            "top_10_features": [
+              {
+                "feature": "lateIssueCount",
+                "importance": 0.04403
+              },
+              {
+                "feature": "codingDeliverablesHoursAverage",
+                "importance": 0.03589
+              },
+              {
+                "feature": "averageCodingDeliverablesHoursAverageByWeek",
+                "importance": 0.03515
+              },
+              {
+                "feature": "standardDeviationHelpHoursAverageByWeek",
+                "importance": 0.03309
+              },
+              {
+                "feature": "codingDeliverablesHoursTotal",
+                "importance": 0.03211
+              },
+              {
+                "feature": "averageHelpHoursTotalByStudent",
+                "importance": 0.03164
+              },
+              {
+                "feature": "standardDeviationHelpHoursTotalByWeek",
+                "importance": 0.02793
+              },
+              {
+                "feature": "standardDeviationCommitCountByWeek",
+                "importance": 0.02674
+              },
+              {
+                "feature": "uniqueCommitMessageCount",
+                "importance": 0.02349
+              },
+              {
+                "feature": "averageHelpHoursTotalByWeek",
+                "importance": 0.02318
+              }
+            ]
+          }
+        },
+        "GradientBoosting": {
+          "cv_summary": {
+            "accuracy_mean": 0.6927,
+            "accuracy_std": 0.0997,
+            "balanced_accuracy_mean": 0.6434,
+            "f1_macro_mean": 0.6359,
+            "f1_macro_std": 0.1185,
+            "f1_weighted_mean": 0.6788,
+            "minority_F_recall_mean": 0.49
+          },
+          "test_metrics": {
+            "test_size": 15,
+            "accuracy": 0.8,
+            "balanced_accuracy": 0.8,
+            "precision_macro": 0.7778,
+            "recall_macro": 0.8,
+            "f1_macro": 0.7847,
+            "precision_weighted": 0.8148,
+            "recall_weighted": 0.8,
+            "f1_weighted": 0.8038,
+            "roc_auc": 0.8,
+            "confusion_matrix": [
+              [
+                4,
+                1
+              ],
+              [
+                2,
+                8
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 0.6667,
+                "recall": 0.8,
+                "f1_score": 0.7273,
+                "support": 5
+              },
+              "A": {
+                "precision": 0.8889,
+                "recall": 0.8,
+                "f1_score": 0.8421,
+                "support": 10
+              }
+            },
+            "top_10_features": [
+              {
+                "feature": "lateIssueCount",
+                "importance": 0.20113
+              },
+              {
+                "feature": "averageCodingDeliverablesHoursAverageByWeek",
+                "importance": 0.09073
+              },
+              {
+                "feature": "standardDeviationHelpHoursAverageByWeek",
+                "importance": 0.07284
+              },
+              {
+                "feature": "standardDeviationHelpHoursTotalByWeek",
+                "importance": 0.06262
+              },
+              {
+                "feature": "averageHelpHoursTotalByWeek",
+                "importance": 0.04414
+              },
+              {
+                "feature": "commitMessageLengthStandardDeviation",
+                "importance": 0.0375
+              },
+              {
+                "feature": "averageInPersonMeetingHoursTotalByWeek",
+                "importance": 0.03714
+              },
+              {
+                "feature": "averageHelpHoursTotalByStudent",
+                "importance": 0.03664
+              },
+              {
+                "feature": "helpHoursStandardDeviation",
+                "importance": 0.02893
+              },
+              {
+                "feature": "standardDeviationMeetingHoursTotalByWeek",
+                "importance": 0.02776
+              }
+            ]
+          }
+        }
+      }
+    },
+    "T6": {
+      "interval": "T6",
+      "experiment_role": "separate_early_stage_experiment",
+      "target": "SE_Process_grade",
+      "class_labels": [
+        "F",
+        "A"
+      ],
+      "selected_best_cv_model": "GradientBoosting",
+      "limitations": [
+        "Small sample size (n=74): holdout test split has only 15 rows; pair with RepeatedStratifiedKFold CV during modeling.",
+        "Team/semester identifiers (teamNumber, year, semesterId) are absent from downloaded CSVs; cross-interval team-level validation cannot be verified.",
+        "15 of 74 SFSU teams are global teams whose features capture only the SFSU student portion (per README.txt)."
+      ],
+      "models": {
+        "MajorityBaseline": {
+          "cv_summary": {
+            "accuracy_mean": 0.6606,
+            "accuracy_std": 0.0121,
+            "balanced_accuracy_mean": 0.5,
+            "f1_macro_mean": 0.3978,
+            "f1_macro_std": 0.0044,
+            "f1_weighted_mean": 0.5257,
+            "minority_F_recall_mean": 0.0
+          },
+          "test_metrics": {
+            "test_size": 15,
+            "accuracy": 0.6667,
+            "balanced_accuracy": 0.5,
+            "precision_macro": 0.3333,
+            "recall_macro": 0.5,
+            "f1_macro": 0.4,
+            "precision_weighted": 0.4444,
+            "recall_weighted": 0.6667,
+            "f1_weighted": 0.5333,
+            "roc_auc": 0.5,
+            "confusion_matrix": [
+              [
+                0,
+                5
+              ],
+              [
+                0,
+                10
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1_score": 0.0,
+                "support": 5
+              },
+              "A": {
+                "precision": 0.6667,
+                "recall": 1.0,
+                "f1_score": 0.8,
+                "support": 10
+              }
+            },
+            "top_10_features": []
+          }
+        },
+        "RandomForest": {
+          "cv_summary": {
+            "accuracy_mean": 0.6397,
+            "accuracy_std": 0.1038,
+            "balanced_accuracy_mean": 0.5464,
+            "f1_macro_mean": 0.5285,
+            "f1_macro_std": 0.1315,
+            "f1_weighted_mean": 0.5998,
+            "minority_F_recall_mean": 0.255
+          },
+          "test_metrics": {
+            "test_size": 15,
+            "accuracy": 0.8,
+            "balanced_accuracy": 0.7,
+            "precision_macro": 0.8846,
+            "recall_macro": 0.7,
+            "f1_macro": 0.7205,
+            "precision_weighted": 0.8462,
+            "recall_weighted": 0.8,
+            "f1_weighted": 0.7702,
+            "roc_auc": 0.84,
+            "confusion_matrix": [
+              [
+                2,
+                3
+              ],
+              [
+                0,
+                10
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 1.0,
+                "recall": 0.4,
+                "f1_score": 0.5714,
+                "support": 5
+              },
+              "A": {
+                "precision": 0.7692,
+                "recall": 1.0,
+                "f1_score": 0.8696,
+                "support": 10
+              }
+            },
+            "top_10_features": [
+              {
+                "feature": "averageHelpHoursTotalByStudent",
+                "importance": 0.04217
+              },
+              {
+                "feature": "lateIssueCount",
+                "importance": 0.0407
+              },
+              {
+                "feature": "standardDeviationHelpHoursTotalByWeek",
+                "importance": 0.03652
+              },
+              {
+                "feature": "helpHoursTotal",
+                "importance": 0.03076
+              },
+              {
+                "feature": "codingDeliverablesHoursTotal",
+                "importance": 0.02979
+              },
+              {
+                "feature": "helpHoursStandardDeviation",
+                "importance": 0.02899
+              },
+              {
+                "feature": "standardDeviationHelpHoursAverageByWeek",
+                "importance": 0.02808
+              },
+              {
+                "feature": "averageCodingDeliverablesHoursAverageByWeek",
+                "importance": 0.0276
+              },
+              {
+                "feature": "teamMemberResponseCount",
+                "importance": 0.02298
+              },
+              {
+                "feature": "averageCodingDeliverablesHoursAverageByStudent",
+                "importance": 0.02198
+              }
+            ]
+          }
+        },
+        "GradientBoosting": {
+          "cv_summary": {
+            "accuracy_mean": 0.6427,
+            "accuracy_std": 0.1121,
+            "balanced_accuracy_mean": 0.5761,
+            "f1_macro_mean": 0.5669,
+            "f1_macro_std": 0.1337,
+            "f1_weighted_mean": 0.6227,
+            "minority_F_recall_mean": 0.37
+          },
+          "test_metrics": {
+            "test_size": 15,
+            "accuracy": 0.8,
+            "balanced_accuracy": 0.8,
+            "precision_macro": 0.7778,
+            "recall_macro": 0.8,
+            "f1_macro": 0.7847,
+            "precision_weighted": 0.8148,
+            "recall_weighted": 0.8,
+            "f1_weighted": 0.8038,
+            "roc_auc": 0.96,
+            "confusion_matrix": [
+              [
+                4,
+                1
+              ],
+              [
+                2,
+                8
+              ]
+            ],
+            "per_class": {
+              "F": {
+                "precision": 0.6667,
+                "recall": 0.8,
+                "f1_score": 0.7273,
+                "support": 5
+              },
+              "A": {
+                "precision": 0.8889,
+                "recall": 0.8,
+                "f1_score": 0.8421,
+                "support": 10
+              }
+            },
+            "top_10_features": [
+              {
+                "feature": "lateIssueCount",
+                "importance": 0.13528
+              },
+              {
+                "feature": "standardDeviationHelpHoursAverageByWeek",
+                "importance": 0.11758
+              },
+              {
+                "feature": "helpHoursTotal",
+                "importance": 0.05602
+              },
+              {
+                "feature": "standardDeviationUniqueCommitMessageCountByWeek",
+                "importance": 0.05351
+              },
+              {
+                "feature": "codingDeliverablesHoursAverage",
+                "importance": 0.05253
+              },
+              {
+                "feature": "standardDeviationHelpHoursTotalByWeek",
+                "importance": 0.0339
+              },
+              {
+                "feature": "standardDeviationCommitMessageLengthTotalByWeek",
+                "importance": 0.03008
+              },
+              {
+                "feature": "meetingHoursAverage",
+                "importance": 0.02836
+              },
+              {
+                "feature": "averageCodingDeliverablesHoursTotalByWeek",
+                "importance": 0.02833
+              },
+              {
+                "feature": "averageCodingDeliverablesHoursAverageByStudent",
+                "importance": 0.02691
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "product_dataset": {
+    "dataset": "UCI SETAP SE Product Grade Dataset",
+    "status": "BLOCKED",
+    "product_files_found": [],
+    "product_columns_found_in_process_csvs": [],
+    "reason": "Neither setapProductT1..T11.csv nor productLetterGrade columns exist in the downloaded files. Per README.txt, SE Process and SE Product are distinct evaluations and must NOT be derived from one another."
+  }
+}

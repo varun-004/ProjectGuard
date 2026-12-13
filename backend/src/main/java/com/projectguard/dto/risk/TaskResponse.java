@@ -18,6 +18,7 @@ public class TaskResponse {
     private TaskStatus status;
     private LocalDate startDate;
     private LocalDate dueDate;
+    private String dueDateStatus;
     private Double estimatedHours;
     private Double actualHours;
     private Boolean isBlocked;
@@ -64,6 +65,9 @@ public class TaskResponse {
 
     public LocalDate getDueDate() { return dueDate; }
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
+
+    public String getDueDateStatus() { return dueDateStatus; }
+    public void setDueDateStatus(String dueDateStatus) { this.dueDateStatus = dueDateStatus; }
 
     public Double getEstimatedHours() { return estimatedHours; }
     public void setEstimatedHours(Double estimatedHours) { this.estimatedHours = estimatedHours; }

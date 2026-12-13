@@ -66,7 +66,8 @@ public class QualityEvaluationService {
 
     @Transactional(readOnly = true)
     public QualityScoringConfigDto getActiveConfig() {
-        return toConfigDto(getOrSeedDefaultConfig());
+        return toConfigDto(configRepository.findTopByIsActiveTrueOrderByUpdatedAtDesc()
+                .orElseGet(this::buildDefaultConfig));
     }
 
     public QualityScoringConfigDto updateConfig(String adminUsername, QualityScoringConfigDto dto) {
@@ -348,19 +349,22 @@ public class QualityEvaluationService {
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
     private QualityScoringConfig getOrSeedDefaultConfig() {
-        return configRepository.findTopByIsActiveTrueOrderByUpdatedAtDesc().orElseGet(() -> {
-            QualityScoringConfig c = new QualityScoringConfig();
-            c.setConfigName("DEFAULT_QUALITY_WEIGHTS");
-            c.setReqCoverageWeight(20.0);
-            c.setTestingWeight(20.0);
-            c.setDocumentationWeight(15.0);
-            c.setArchitectureWeight(20.0);
-            c.setSecurityWeight(15.0);
-            c.setCodeQualityWeight(10.0);
-            c.setIsActive(true);
-            c.setUpdatedByUsername("SYSTEM");
-            return configRepository.save(c);
-        });
+        return configRepository.findTopByIsActiveTrueOrderByUpdatedAtDesc()
+                .orElseGet(() -> configRepository.save(buildDefaultConfig()));
+    }
+
+    private QualityScoringConfig buildDefaultConfig() {
+        QualityScoringConfig c = new QualityScoringConfig();
+        c.setConfigName("DEFAULT_QUALITY_WEIGHTS");
+        c.setReqCoverageWeight(20.0);
+        c.setTestingWeight(20.0);
+        c.setDocumentationWeight(15.0);
+        c.setArchitectureWeight(20.0);
+        c.setSecurityWeight(15.0);
+        c.setCodeQualityWeight(10.0);
+        c.setIsActive(true);
+        c.setUpdatedByUsername("SYSTEM");
+        return c;
     }
 
     private double addIfPresent(Double score, Double weight, String name, List<String> excluded) {

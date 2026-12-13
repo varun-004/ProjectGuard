@@ -15,6 +15,7 @@ public class TraceabilitySummaryResponse {
     private int missingTestLinksCount;
     private int unverifiedLinksCount;
     private double overallTraceabilityCoveragePercentage;
+    private double verifiedTraceabilityCoveragePercentage;
     private boolean insufficientData;
     private List<TraceabilityMatrixRowDto> matrix = new ArrayList<>();
     private List<ProjectRequirementDto> requirements = new ArrayList<>();
@@ -23,6 +24,7 @@ public class TraceabilitySummaryResponse {
     private List<TestItemDto> testItems = new ArrayList<>();
     private List<TraceabilityLinkDto> links = new ArrayList<>();
     private List<String> requirementsWithoutImplementation = new ArrayList<>();
+    private List<String> orphanDesignComponents = new ArrayList<>();
     private List<String> untestedImplementationComponents = new ArrayList<>();
     private List<String> unmappedTestCases = new ArrayList<>();
 
@@ -48,6 +50,8 @@ public class TraceabilitySummaryResponse {
     public void setUnverifiedLinksCount(int unverifiedLinksCount) { this.unverifiedLinksCount = unverifiedLinksCount; }
     public double getOverallTraceabilityCoveragePercentage() { return overallTraceabilityCoveragePercentage; }
     public void setOverallTraceabilityCoveragePercentage(double overallTraceabilityCoveragePercentage) { this.overallTraceabilityCoveragePercentage = overallTraceabilityCoveragePercentage; }
+    public double getVerifiedTraceabilityCoveragePercentage() { return verifiedTraceabilityCoveragePercentage; }
+    public void setVerifiedTraceabilityCoveragePercentage(double verifiedTraceabilityCoveragePercentage) { this.verifiedTraceabilityCoveragePercentage = verifiedTraceabilityCoveragePercentage; }
     public boolean isInsufficientData() { return insufficientData; }
     public void setInsufficientData(boolean insufficientData) { this.insufficientData = insufficientData; }
     public List<TraceabilityMatrixRowDto> getMatrix() { return matrix; }
@@ -64,9 +68,10 @@ public class TraceabilitySummaryResponse {
     public void setLinks(List<TraceabilityLinkDto> links) { this.links = links; }
     public List<String> getRequirementsWithoutImplementation() { return requirementsWithoutImplementation; }
     public void setRequirementsWithoutImplementation(List<String> requirementsWithoutImplementation) { this.requirementsWithoutImplementation = requirementsWithoutImplementation; }
+    public List<String> getOrphanDesignComponents() { return orphanDesignComponents; }
+    public void setOrphanDesignComponents(List<String> orphanDesignComponents) { this.orphanDesignComponents = orphanDesignComponents; }
     public List<String> getUntestedImplementationComponents() { return untestedImplementationComponents; }
     public void setUntestedImplementationComponents(List<String> untestedImplementationComponents) { this.untestedImplementationComponents = untestedImplementationComponents; }
     public List<String> getUnmappedTestCases() { return unmappedTestCases; }
     public void setUnmappedTestCases(List<String> unmappedTestCases) { this.unmappedTestCases = unmappedTestCases; }
 }
-

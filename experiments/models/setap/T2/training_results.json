@@ -1,0 +1,202 @@
+{
+  "banner": "PUBLIC DATA EXPERIMENT \u2014 NOT PROJECTGUARD STUDENT OUTCOME DATA",
+  "interval": "T2",
+  "experiment_role": "separate_early_stage_experiment",
+  "justification": "Separate early-stage experiment (Milestone 2: detailed requirements & specs, pre-prototype).",
+  "target": "SE_Process_grade",
+  "class_labels": [
+    "F",
+    "A"
+  ],
+  "train_shape": [
+    59,
+    82
+  ],
+  "test_set_untouched": true,
+  "cv_strategy": "RepeatedStratifiedKFold(n_splits=5, n_repeats=10, random_state=42)",
+  "selection_criterion": "f1_macro_mean (tiebreak: balanced_accuracy_mean, accuracy_mean) on train CV only",
+  "selected_best_cv_model": "GradientBoosting",
+  "limitations": [
+    "Small sample size (n=74): holdout test split has only 15 rows; pair with RepeatedStratifiedKFold CV during modeling.",
+    "Team/semester identifiers (teamNumber, year, semesterId) are absent from downloaded CSVs; cross-interval team-level validation cannot be verified.",
+    "15 of 74 SFSU teams are global teams whose features capture only the SFSU student portion (per README.txt)."
+  ],
+  "saved_models": {
+    "MajorityBaseline": "E:\\ProjectGuard\\experiments\\models\\setap\\T2\\setap_t2_process_majority_baseline.joblib",
+    "RandomForest": "E:\\ProjectGuard\\experiments\\models\\setap\\T2\\setap_t2_process_random_forest.joblib",
+    "GradientBoosting": "E:\\ProjectGuard\\experiments\\models\\setap\\T2\\setap_t2_process_gradient_boosting.joblib"
+  },
+  "models": {
+    "MajorityBaseline": {
+      "params": {
+        "strategy": "most_frequent"
+      },
+      "cv_metrics": {
+        "total_cv_evaluations": 50,
+        "accuracy_mean": 0.6606,
+        "accuracy_std": 0.0121,
+        "balanced_accuracy_mean": 0.5,
+        "balanced_accuracy_std": 0.0,
+        "f1_macro_mean": 0.3978,
+        "f1_macro_std": 0.0044,
+        "f1_weighted_mean": 0.5257,
+        "minority_F_recall_mean": 0.0,
+        "first_repeat_confusion_matrix": [
+          [
+            0,
+            20
+          ],
+          [
+            0,
+            39
+          ]
+        ],
+        "first_repeat_per_class_report": {
+          "F": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 20.0
+          },
+          "A": {
+            "precision": 0.6610169491525424,
+            "recall": 1.0,
+            "f1-score": 0.7959183673469388,
+            "support": 39.0
+          },
+          "accuracy": 0.6610169491525424,
+          "macro avg": {
+            "precision": 0.3305084745762712,
+            "recall": 0.5,
+            "f1-score": 0.3979591836734694,
+            "support": 59.0
+          },
+          "weighted avg": {
+            "precision": 0.4369434070669348,
+            "recall": 0.6610169491525424,
+            "f1-score": 0.526115530958146,
+            "support": 59.0
+          }
+        }
+      }
+    },
+    "RandomForest": {
+      "params": {
+        "n_estimators": 100,
+        "max_depth": 4,
+        "min_samples_split": 4,
+        "min_samples_leaf": 3,
+        "max_features": "sqrt",
+        "class_weight": "balanced",
+        "random_state": 42
+      },
+      "cv_metrics": {
+        "total_cv_evaluations": 50,
+        "accuracy_mean": 0.6532,
+        "accuracy_std": 0.1116,
+        "balanced_accuracy_mean": 0.5737,
+        "balanced_accuracy_std": 0.1195,
+        "f1_macro_mean": 0.5593,
+        "f1_macro_std": 0.1363,
+        "f1_weighted_mean": 0.6215,
+        "minority_F_recall_mean": 0.325,
+        "first_repeat_confusion_matrix": [
+          [
+            6,
+            14
+          ],
+          [
+            7,
+            32
+          ]
+        ],
+        "first_repeat_per_class_report": {
+          "F": {
+            "precision": 0.46153846153846156,
+            "recall": 0.3,
+            "f1-score": 0.36363636363636365,
+            "support": 20.0
+          },
+          "A": {
+            "precision": 0.6956521739130435,
+            "recall": 0.8205128205128205,
+            "f1-score": 0.7529411764705882,
+            "support": 39.0
+          },
+          "accuracy": 0.6440677966101694,
+          "macro avg": {
+            "precision": 0.5785953177257526,
+            "recall": 0.5602564102564103,
+            "f1-score": 0.558288770053476,
+            "support": 59.0
+          },
+          "weighted avg": {
+            "precision": 0.6162915934470835,
+            "recall": 0.6440677966101694,
+            "f1-score": 0.6209734433064443,
+            "support": 59.0
+          }
+        }
+      }
+    },
+    "GradientBoosting": {
+      "params": {
+        "n_estimators": 60,
+        "learning_rate": 0.05,
+        "max_depth": 2,
+        "min_samples_leaf": 3,
+        "subsample": 0.8,
+        "sample_weight": "balanced_per_fold",
+        "random_state": 42
+      },
+      "cv_metrics": {
+        "total_cv_evaluations": 50,
+        "accuracy_mean": 0.6927,
+        "accuracy_std": 0.0997,
+        "balanced_accuracy_mean": 0.6434,
+        "balanced_accuracy_std": 0.1099,
+        "f1_macro_mean": 0.6359,
+        "f1_macro_std": 0.1185,
+        "f1_weighted_mean": 0.6788,
+        "minority_F_recall_mean": 0.49,
+        "first_repeat_confusion_matrix": [
+          [
+            10,
+            10
+          ],
+          [
+            8,
+            31
+          ]
+        ],
+        "first_repeat_per_class_report": {
+          "F": {
+            "precision": 0.5555555555555556,
+            "recall": 0.5,
+            "f1-score": 0.5263157894736842,
+            "support": 20.0
+          },
+          "A": {
+            "precision": 0.7560975609756098,
+            "recall": 0.7948717948717948,
+            "f1-score": 0.775,
+            "support": 39.0
+          },
+          "accuracy": 0.6949152542372882,
+          "macro avg": {
+            "precision": 0.6558265582655827,
+            "recall": 0.6474358974358974,
+            "f1-score": 0.6506578947368421,
+            "support": 59.0
+          },
+          "weighted avg": {
+            "precision": 0.6881172201552525,
+            "recall": 0.6949152542372882,
+            "f1-score": 0.690700267618198,
+            "support": 59.0
+          }
+        }
+      }
+    }
+  }
+}

@@ -20,6 +20,15 @@ public class RoadmapResponse {
     private LocalDate startDate;
     private LocalDate projectedCompletionDate;
     private String summary;
+    private Double effortTotalHours;
+    private Double estimatedDurationWeeks;
+    private String effortAssumptions;
+    private Boolean noRequirements;
+    private Boolean requirementCountFallbackUsed;
+    private Integer assumedRequirementCount;
+    private Integer actualRequirementCount;
+    private String domainTemplateApplied;
+    private Boolean genericFallbackUsed;
     private TaskResponse nextActionableTask;
     private List<MilestoneResponse> milestones = new ArrayList<>();
     private LocalDateTime generatedAt;
@@ -59,6 +68,33 @@ public class RoadmapResponse {
     public String getSummary() { return summary; }
     public void setSummary(String summary) { this.summary = summary; }
 
+    public Double getEffortTotalHours() { return effortTotalHours; }
+    public void setEffortTotalHours(Double effortTotalHours) { this.effortTotalHours = effortTotalHours; }
+
+    public Double getEstimatedDurationWeeks() { return estimatedDurationWeeks; }
+    public void setEstimatedDurationWeeks(Double estimatedDurationWeeks) { this.estimatedDurationWeeks = estimatedDurationWeeks; }
+
+    public String getEffortAssumptions() { return effortAssumptions; }
+    public void setEffortAssumptions(String effortAssumptions) { this.effortAssumptions = effortAssumptions; }
+
+    public Boolean getNoRequirements() { return noRequirements; }
+    public void setNoRequirements(Boolean noRequirements) { this.noRequirements = noRequirements; }
+
+    public Boolean getRequirementCountFallbackUsed() { return requirementCountFallbackUsed; }
+    public void setRequirementCountFallbackUsed(Boolean requirementCountFallbackUsed) { this.requirementCountFallbackUsed = requirementCountFallbackUsed; }
+
+    public Integer getAssumedRequirementCount() { return assumedRequirementCount; }
+    public void setAssumedRequirementCount(Integer assumedRequirementCount) { this.assumedRequirementCount = assumedRequirementCount; }
+
+    public Integer getActualRequirementCount() { return actualRequirementCount; }
+    public void setActualRequirementCount(Integer actualRequirementCount) { this.actualRequirementCount = actualRequirementCount; }
+
+    public String getDomainTemplateApplied() { return domainTemplateApplied; }
+    public void setDomainTemplateApplied(String domainTemplateApplied) { this.domainTemplateApplied = domainTemplateApplied; }
+
+    public Boolean getGenericFallbackUsed() { return genericFallbackUsed; }
+    public void setGenericFallbackUsed(Boolean genericFallbackUsed) { this.genericFallbackUsed = genericFallbackUsed; }
+
     public TaskResponse getNextActionableTask() { return nextActionableTask; }
     public void setNextActionableTask(TaskResponse nextActionableTask) { this.nextActionableTask = nextActionableTask; }
 
@@ -68,4 +104,3 @@ public class RoadmapResponse {
     public LocalDateTime getGeneratedAt() { return generatedAt; }
     public void setGeneratedAt(LocalDateTime generatedAt) { this.generatedAt = generatedAt; }
 }
-

@@ -101,6 +101,11 @@ public class GoogleAuthenticationSuccessHandler
             }
         }
 
+        if (Boolean.FALSE.equals(user.getIsActive())) {
+            getRedirectStrategy().sendRedirect(request, response, frontendUrl + "/login?error=account_disabled");
+            return;
+        }
+
         String token = jwtService.generateToken(
                 user.getUsername(),
                 user.getRole().name()

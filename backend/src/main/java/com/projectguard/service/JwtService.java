@@ -3,18 +3,32 @@ package com.projectguard.service;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Service
-public class JwtService {
+public class JwtService implements InitializingBean {
+
+    private static final int MIN_SECRET_BYTES = 32;
 
     @Value("${jwt.secret}")
     private String secretKey;
+
+    @Override
+    public void afterPropertiesSet() {
+        if (secretKey == null || secretKey.isBlank()
+                || secretKey.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT secret must be non-blank and at least " + MIN_SECRET_BYTES + " bytes (256 bits) for HS256.");
+        }
+    }
 
     private static final long EXPIRATION_TIME = 1000 * 60 * 60;// 1 hour
 

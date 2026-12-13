@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="390" viewBox="0 0 920 390" role="img" aria-label="Mendeley IT Risk — Held-Out Test Confusion Matrices (n_test = 1,000)">
+  <rect width="920" height="390" fill="#FFFFFF" rx="12" />
+  <rect x="1" y="1" width="918" height="388" fill="none" stroke="#E2E8F0" stroke-width="1.5" rx="11" />
+  <text x="28" y="34" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#0F172A">Mendeley IT Risk — Held-Out Test Confusion Matrices (n_test = 1,000)</text>
+  <rect x="28" y="44" width="864" height="24" rx="6" fill="#FEF3C7" stroke="#FDE68A" />
+  <text x="40" y="60" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#92400E">PUBLIC DATA EXPERIMENT — NOT PROJECTGUARD STUDENT OUTCOME DATA</text>
+  <text x="167.0" y="108.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">MajorityBaseline (Acc 0.693)</text>
+  <text x="167.0" y="124.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="57.0" y="168.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">low</text>
+  <rect x="65.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="99.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">693</text>
+  <text x="99.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(69.3%)</text>
+  <rect x="133.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="167.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="167.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="201.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="235.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="235.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <text x="57.0" y="236.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">med</text>
+  <rect x="65.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.39)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="99.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">277</text>
+  <text x="99.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(27.7%)</text>
+  <rect x="133.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="167.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="167.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="201.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="235.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="235.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <text x="57.0" y="304.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">high</text>
+  <rect x="65.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.11)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="99.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">30</text>
+  <text x="99.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(3.0%)</text>
+  <rect x="133.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="167.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="167.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="201.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="235.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="235.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <text x="99.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">low</text>
+  <text x="167.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">med</text>
+  <text x="235.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">high</text>
+  <text x="27.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 27.0 232.0)">Actual Label</text>
+  <text x="467.0" y="108.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">RandomForest (Acc 0.696)</text>
+  <text x="467.0" y="124.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="357.0" y="168.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">low</text>
+  <rect x="365.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="399.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">595</text>
+  <text x="399.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(59.5%)</text>
+  <rect x="433.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.21)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="467.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">98</text>
+  <text x="467.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(9.8%)</text>
+  <rect x="501.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="535.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="535.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <text x="357.0" y="236.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">med</text>
+  <rect x="365.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.31)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="399.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">176</text>
+  <text x="399.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(17.6%)</text>
+  <rect x="433.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.21)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="467.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">101</text>
+  <text x="467.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(10.1%)</text>
+  <rect x="501.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="535.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="535.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <text x="357.0" y="304.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">high</text>
+  <rect x="365.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.10)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="399.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">15</text>
+  <text x="399.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(1.5%)</text>
+  <rect x="433.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.10)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="467.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">15</text>
+  <text x="467.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(1.5%)</text>
+  <rect x="501.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="535.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="535.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <text x="399.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">low</text>
+  <text x="467.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">med</text>
+  <text x="535.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">high</text>
+  <text x="327.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 327.0 232.0)">Actual Label</text>
+  <text x="767.0" y="108.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">GradientBoosting (Macro F1 0.440)</text>
+  <text x="767.0" y="124.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="657.0" y="168.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">low</text>
+  <rect x="665.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="699.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">465</text>
+  <text x="699.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(46.5%)</text>
+  <rect x="733.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.40)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="767.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">191</text>
+  <text x="767.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(19.1%)</text>
+  <rect x="801.0" y="130.0" width="68" height="68" fill="rgba(79, 70, 229, 0.14)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="835.0" y="163.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">37</text>
+  <text x="835.0" y="178.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(3.7%)</text>
+  <text x="657.0" y="236.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">med</text>
+  <rect x="665.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.24)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="699.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">99</text>
+  <text x="699.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(9.9%)</text>
+  <rect x="733.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.29)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="767.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">124</text>
+  <text x="767.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(12.4%)</text>
+  <rect x="801.0" y="198.0" width="68" height="68" fill="rgba(79, 70, 229, 0.17)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="835.0" y="231.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">54</text>
+  <text x="835.0" y="246.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(5.4%)</text>
+  <text x="657.0" y="304.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">high</text>
+  <rect x="665.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.10)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="699.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">10</text>
+  <text x="699.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(1.0%)</text>
+  <rect x="733.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.11)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="767.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">17</text>
+  <text x="767.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(1.7%)</text>
+  <rect x="801.0" y="266.0" width="68" height="68" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="835.0" y="299.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">3</text>
+  <text x="835.0" y="314.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.3%)</text>
+  <text x="699.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">low</text>
+  <text x="767.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">med</text>
+  <text x="835.0" y="350.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">high</text>
+  <text x="627.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 627.0 232.0)">Actual Label</text>
+</svg>

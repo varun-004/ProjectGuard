@@ -20,6 +20,10 @@ public class EffortEstimationResponse {
     private Double complexityMultiplier;
     private Double teamCapacityFactor;
     private String assumptions;
+    private Boolean noRequirements;
+    private Boolean requirementCountFallbackUsed;
+    private Integer assumedRequirementCount;
+    private Integer actualRequirementCount;
     private List<PhaseEffortItemDto> phases = new ArrayList<>();
     private List<DelayFactorDto> delayFactors = new ArrayList<>();
     private LocalDateTime estimatedAt;
@@ -68,6 +72,18 @@ public class EffortEstimationResponse {
     public String getAssumptions() { return assumptions; }
     public void setAssumptions(String assumptions) { this.assumptions = assumptions; }
 
+    public Boolean getNoRequirements() { return noRequirements; }
+    public void setNoRequirements(Boolean noRequirements) { this.noRequirements = noRequirements; }
+
+    public Boolean getRequirementCountFallbackUsed() { return requirementCountFallbackUsed; }
+    public void setRequirementCountFallbackUsed(Boolean requirementCountFallbackUsed) { this.requirementCountFallbackUsed = requirementCountFallbackUsed; }
+
+    public Integer getAssumedRequirementCount() { return assumedRequirementCount; }
+    public void setAssumedRequirementCount(Integer assumedRequirementCount) { this.assumedRequirementCount = assumedRequirementCount; }
+
+    public Integer getActualRequirementCount() { return actualRequirementCount; }
+    public void setActualRequirementCount(Integer actualRequirementCount) { this.actualRequirementCount = actualRequirementCount; }
+
     public List<PhaseEffortItemDto> getPhases() { return phases; }
     public void setPhases(List<PhaseEffortItemDto> phases) { this.phases = phases; }
 
@@ -77,4 +93,3 @@ public class EffortEstimationResponse {
     public LocalDateTime getEstimatedAt() { return estimatedAt; }
     public void setEstimatedAt(LocalDateTime estimatedAt) { this.estimatedAt = estimatedAt; }
 }
-

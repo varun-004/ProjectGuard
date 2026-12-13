@@ -1,0 +1,23 @@
+{
+  "banner": "PUBLIC DATA EXPERIMENT \u2014 NOT PROJECTGUARD STUDENT OUTCOME DATA",
+  "reproducibility_exact_match": true,
+  "verify_preprocessing": "ALL STEP 2 PREPROCESSING VERIFICATION CHECKS PASSED.",
+  "verify_models": "ALL 12 EXPERIMENTAL MODELS LOADED AND INFERRED CLEANLY. PRODUCTION REGISTRY UNTOUCHED (0 MODELS).",
+  "charts_verified": [
+    "dataset_target_distributions.svg",
+    "mendeley_confusion_matrices.svg",
+    "mendeley_model_comparison.svg",
+    "mendeley_per_class_metrics.svg",
+    "setap_confusion_matrices.svg",
+    "setap_model_comparison.svg",
+    "top_feature_importances.svg"
+  ],
+  "git_status_lines": [
+    "?? docs/public-dataset-inspection.md",
+    "?? experiments/"
+  ],
+  "non_experiment_changes": [],
+  "production_models_count": 0,
+  "production_gate_intact": true,
+  "product_dataset_status": "BLOCKED"
+}

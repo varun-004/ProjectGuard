@@ -7,6 +7,7 @@ import com.projectguard.entity.enums.RiskStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -33,7 +34,8 @@ public interface ProjectRiskRepository extends JpaRepository<ProjectRisk, Long> 
 
     Optional<ProjectRisk> findByIdAndStudentProfileId(Long id, Long studentProfileId);
 
-    long countByProjectIdAndStatus(Long projectId, RiskStatus status);
+    @Query("SELECT COUNT(r) FROM ProjectRisk r WHERE (:projectId IS NULL OR r.project.id = :projectId) AND r.status = :status")
+    long countByProjectIdAndStatus(@Param("projectId") Long projectId, @Param("status") RiskStatus status);
 
     long countByStatusAndSeverity(RiskStatus status, RiskSeverity severity);
 

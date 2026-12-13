@@ -52,6 +52,9 @@ public class AiProjectGeneratorService {
     private static final Logger log = LoggerFactory.getLogger(AiProjectGeneratorService.class);
 
     // ─── Configuration ───────────────────────────────────────────────────────
+    @Value("${projectguard.ai.provider:}")
+    private String aiProvider;
+
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
@@ -83,6 +86,12 @@ public class AiProjectGeneratorService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private MlDatasetService mlDatasetService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ProjectRequirementRepository projectRequirementRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ProjectQualityGateService projectQualityGateService;
 
     @org.springframework.beans.factory.annotation.Autowired
     public AiProjectGeneratorService(
@@ -147,9 +156,14 @@ public class AiProjectGeneratorService {
         return null;
     }
 
-    /** Returns {@code true} when a non-blank Gemini API key is configured. */
+    /** Returns {@code true} when AI_PROVIDER is explicitly set to 'none'. */
+    public boolean isAiExplicitlyDisabled() {
+        return aiProvider != null && "none".equalsIgnoreCase(aiProvider.trim());
+    }
+
+    /** Returns {@code true} when AI provider is enabled and a non-blank Gemini API key is configured. */
     public boolean isGeminiConfigured() {
-        return getResolvedApiKey() != null;
+        return !isAiExplicitlyDisabled() && getResolvedApiKey() != null;
     }
 
     /**
@@ -196,9 +210,15 @@ public class AiProjectGeneratorService {
 
         // ── 6. Check Gemini configuration ───────────────────────────────────
         if (!isGeminiConfigured()) {
-            log.warn("Gemini API key not configured; generate-fresh requires GEMINI_API_KEY environment variable.");
-            response.setMessage("Gemini API key is not configured on the server. " +
-                    "Please set the GEMINI_API_KEY environment variable to enable fresh project generation.");
+            if (isAiExplicitlyDisabled()) {
+                log.info("AI generation skipped: AI_PROVIDER=none.");
+                response.setMessage("AI project generation is disabled because AI_PROVIDER is set to 'none'. " +
+                        "Set AI_PROVIDER=gemini and configure GEMINI_API_KEY to enable fresh AI project generation.");
+            } else {
+                log.warn("Gemini API key not configured; generate-fresh requires GEMINI_API_KEY environment variable.");
+                response.setMessage("Gemini API key is not configured on the server. " +
+                        "Please set the GEMINI_API_KEY environment variable and AI_PROVIDER=gemini to enable fresh project generation.");
+            }
             response.setGeminiContributed(false);
             response.setGeneratedCount(0);
             response.setSavedCount(0);
@@ -255,9 +275,12 @@ public class AiProjectGeneratorService {
         response.setGeminiContributed(true);
         response.setGeneratedCount(rawIdeas.size());
 
-        // ── 8. Validate, de-duplicate, and persist ──────────────────────────
-        List<Project> savedProjects = persistValidatedIdeas(rawIdeas, profile);
+        // ── 8. Validate with quality gate, de-duplicate, and persist ───────
+        List<GenerateFreshProjectsResponse.RejectedIdeaDto> rejectedIdeas = new ArrayList<>();
+        List<Project> savedProjects = persistValidatedIdeas(rawIdeas, profile, rejectedIdeas);
         response.setSavedCount(savedProjects.size());
+        response.setRejectedCount(rejectedIdeas.size());
+        response.setRejectedIdeas(rejectedIdeas);
 
         // ── 9. Score with the existing recommendation engine (unmodified) ───
         List<ProjectRecommendationResponse> scoredResponses = new ArrayList<>();
@@ -353,10 +376,30 @@ public class AiProjectGeneratorService {
         }
 
         // ── 12. Assemble honest status message ───────────────────────────────
-        if (savedProjects.isEmpty()) {
+        if (savedProjects.isEmpty() && !rejectedIdeas.isEmpty()) {
+            boolean gateUnavailable = rejectedIdeas.stream().allMatch(r ->
+                    r.getReasons().stream().anyMatch(reason -> reason != null && reason.toLowerCase().contains("unavailable")));
+            if (gateUnavailable) {
+                response.setMessage("Quality gate service is unavailable; generated ideas were not approved or saved.");
+            } else {
+                response.setMessage(String.format(
+                        "Quality gate rejected %d generated idea%s (%d evaluated). Review the gate reasons below.",
+                        rejectedIdeas.size(), rejectedIdeas.size() == 1 ? "" : "s", rawIdeas.size()));
+            }
+            response.setErrorDetail(rejectedIdeas.stream()
+                    .map(r -> r.getTitle() + ": " + String.join("; ", r.getReasons()))
+                    .collect(Collectors.joining(" | ")));
+        } else if (savedProjects.isEmpty()) {
             response.setMessage(String.format(
                     "Gemini returned %d idea%s, but all had duplicate titles matching existing projects. Please try generating again.",
                     rawIdeas.size(), rawIdeas.size() == 1 ? "" : "s"));
+        } else if (!rejectedIdeas.isEmpty()) {
+            response.setMessage(String.format(
+                    "Generated %d project ideas: %d passed quality gate and saved, %d rejected by quality gate.",
+                    rawIdeas.size(), savedProjects.size(), rejectedIdeas.size()));
+            response.setErrorDetail(rejectedIdeas.stream()
+                    .map(r -> r.getTitle() + ": " + String.join("; ", r.getReasons()))
+                    .collect(Collectors.joining(" | ")));
         } else if (savedProjects.size() < clampedCount) {
             response.setMessage(String.format(
                     "Generated %d project ideas (%d new project%s saved, %d duplicate title%s skipped), scored by your academic profile.",
@@ -364,7 +407,7 @@ public class AiProjectGeneratorService {
                     rawIdeas.size() - savedProjects.size(), (rawIdeas.size() - savedProjects.size()) == 1 ? "" : "s"));
         } else {
             response.setMessage(String.format(
-                    "Successfully generated %d fresh industry-level project idea%s, scored by your academic profile.",
+                    "Successfully generated %d fresh industry-level project idea%s passing quality checks, scored by your academic profile.",
                     savedProjects.size(), savedProjects.size() == 1 ? "" : "s"));
         }
 
@@ -530,6 +573,9 @@ public class AiProjectGeneratorService {
         sb.append("    \"technologies\": [\"").append(profile.getTechnology() != null ? profile.getTechnology().getName() : "Python").append("\"],\n");
         sb.append("    \"requiredSkills\": [\"<skill1>\", \"<skill2>\"],\n");
         sb.append("    \"optionalSkills\": [\"<optionalSkill>\"],\n");
+        sb.append("    \"requirements\": [\"<requirement 1>\", \"<requirement 2>\", \"<requirement 3>\"],\n");
+        sb.append("    \"targetStakeholders\": \"<specific real-world roles/users impacted>\",\n");
+        sb.append("    \"testingValidation\": \"<concrete verification and benchmarking methodology>\",\n");
         sb.append("    \"mvpScope\": \"<concrete deliverables for MVP within timeline>\",\n");
         sb.append("    \"dataToolsHardware\": \"<datasets, APIs, hardware, or tools required>\",\n");
         sb.append("    \"evaluationMetrics\": \"<quantitative KPIs e.g. latency, accuracy, throughput>\",\n");
@@ -777,7 +823,10 @@ public class AiProjectGeneratorService {
      * technologies and skills, and saves them within the current {@code @Transactional} boundary.
      * Duplicate titles (case-insensitive and intra-batch) are safely skipped. Catalog projects are untouched.
      */
-    private List<Project> persistValidatedIdeas(List<Map<String, Object>> ideas, StudentProfile profile) {
+    private List<Project> persistValidatedIdeas(
+            List<Map<String, Object>> ideas,
+            StudentProfile profile,
+            List<GenerateFreshProjectsResponse.RejectedIdeaDto> rejectedOut) {
         List<Project> saved = new ArrayList<>();
         Set<String> seenTitlesInBatch = new HashSet<>();
 
@@ -804,8 +853,8 @@ public class AiProjectGeneratorService {
                 project.setTitle(trimmedTitle);
                 project.setIsCatalog(false);           // Generated idea, not pre-seeded catalog
                 project.setStudentProfile(profile);
-                project.setQualityApproved(true);
-                project.setQualityScore(80.0);          // Baseline for verified Gemini ideas
+                project.setQualityApproved(false);
+                project.setQualityScore(null);
 
                 // Map Gemini JSON fields to Project entity fields
                 project.setProblemStatement(getString(idea, "problemStatement"));
@@ -814,9 +863,15 @@ public class AiProjectGeneratorService {
                 project.setIndustryValue(getString(idea, "industryValue"));
                 project.setInnovationDifferentiator(getString(idea, "innovationDifferentiator"));
                 project.setExpectedOutcomeKpis(getString(idea, "evaluationMetrics"));
+                project.setTargetStakeholders(getString(idea, "targetStakeholders"));
+                project.setTestingValidation(getString(idea, "testingValidation"));
                 project.setDataRequirements(getString(idea, "dataToolsHardware"));
                 project.setConstraintsDependencies(getString(idea, "risks"));
-                project.setFunctionalRequirements(getString(idea, "mvpScope"));
+                List<String> ideaRequirements = getStringList(idea, "requirements");
+                String mvpScope = getString(idea, "mvpScope");
+                project.setFunctionalRequirements(
+                        !ideaRequirements.isEmpty() ? String.join("; ", ideaRequirements) : mvpScope
+                );
                 project.setDeploymentAcademicDepth(getString(idea, "personalizationRationale"));
 
                 String complexity = getString(idea, "complexityLevel");
@@ -827,7 +882,7 @@ public class AiProjectGeneratorService {
                 project.setMaxTeamSize(getInt(idea, "maxTeamSize", 4));
                 project.setEstimatedWeeks(getInt(idea, "estimatedWeeks", 12));
 
-                // Assign student's domain so the scoring engine computes domain fit
+                // Assign student's domain so both quality gate and scoring inspect real domain
                 if (profile.getDomain() != null) {
                     project.setDomain(profile.getDomain());
                 }
@@ -835,6 +890,53 @@ public class AiProjectGeneratorService {
                 // Resolve target branches from DB; fall back to student's branch
                 List<String> branchNames = getStringList(idea, "targetBranches");
                 project.setTargetBranches(resolveBranches(branchNames, profile));
+
+                // Evaluate with existing ProjectQualityGateService BEFORE saving or showing
+                if (projectQualityGateService == null) {
+                    rejectedOut.add(new GenerateFreshProjectsResponse.RejectedIdeaDto(
+                            trimmedTitle, 0.0, "Quality gate unavailable",
+                            List.of("Quality gate service is unavailable; generated project was not saved.")));
+                    log.warn("Quality gate unavailable; skipping saving generated idea '{}'", trimmedTitle);
+                    continue;
+                }
+
+                ProjectQualityGateService.QualityGateResult gateResult;
+                try {
+                    gateResult = projectQualityGateService.evaluate(project);
+                } catch (Exception gateEx) {
+                    rejectedOut.add(new GenerateFreshProjectsResponse.RejectedIdeaDto(
+                            trimmedTitle, 0.0, "Quality gate evaluation failed",
+                            List.of("Quality gate evaluation failed or is unavailable (" + gateEx.getMessage() + "); generated project was not saved.")));
+                    log.warn("Quality gate threw for '{}': {}", trimmedTitle, gateEx.getMessage());
+                    continue;
+                }
+
+                if (gateResult == null) {
+                    rejectedOut.add(new GenerateFreshProjectsResponse.RejectedIdeaDto(
+                            trimmedTitle, 0.0, "Quality gate returned no result",
+                            List.of("Quality gate returned no result; generated project was not saved.")));
+                    continue;
+                }
+
+                if (!gateResult.isPassed()) {
+                    List<String> reasons = (gateResult.getFlags() != null && !gateResult.getFlags().isEmpty())
+                            ? gateResult.getFlags()
+                            : List.of(gateResult.getEvaluationSummary() != null
+                                    ? gateResult.getEvaluationSummary()
+                                    : "Did not meet minimum quality threshold.");
+                    rejectedOut.add(new GenerateFreshProjectsResponse.RejectedIdeaDto(
+                            trimmedTitle,
+                            gateResult.getQualityScore(),
+                            gateResult.getEvaluationSummary(),
+                            reasons));
+                    log.info("Quality gate rejected generated idea '{}' (score={}): {}",
+                            trimmedTitle, gateResult.getQualityScore(), reasons);
+                    continue;
+                }
+
+                project.setQualityApproved(true);
+                project.setQualityScore(gateResult.getQualityScore());
+                project.setQualityEvaluation(gateResult.getEvaluationSummary());
 
                 // Initial save to establish project ID
                 Project initialSaved = projectRepository.save(project);
@@ -848,6 +950,7 @@ public class AiProjectGeneratorService {
                 initialSaved.setRequiredSkills(resolveSkills(skillNames, profile));
 
                 Project finalSaved = projectRepository.save(initialSaved);
+                persistGeneratedRequirements(finalSaved, profile, idea);
                 saved.add(finalSaved);
                 log.info("Saved Gemini-generated project: '{}' (id={})", finalSaved.getTitle(), finalSaved.getId());
 
@@ -954,10 +1057,49 @@ public class AiProjectGeneratorService {
         return result;
     }
 
+    private void persistGeneratedRequirements(Project project, StudentProfile profile, Map<String, Object> idea) {
+        if (projectRequirementRepository == null || project == null || project.getId() == null) {
+            return;
+        }
+        List<String> rawReqs = new ArrayList<>(getStringList(idea, "requirements"));
+        if (rawReqs.isEmpty()) {
+            String mvpScope = getString(idea, "mvpScope");
+            if (mvpScope != null && !mvpScope.isBlank()) {
+                for (String part : mvpScope.split("[;\\n.]+")) {
+                    String clean = part.trim();
+                    if (clean.length() >= 8) {
+                        rawReqs.add(clean);
+                    }
+                }
+            }
+        }
+        if (rawReqs.isEmpty()) {
+            return;
+        }
+
+        int idx = 1;
+        Set<String> seen = new HashSet<>();
+        for (String reqText : rawReqs) {
+            if (reqText == null) continue;
+            String trimmed = reqText.trim();
+            if (trimmed.length() < 4 || !seen.add(trimmed.toLowerCase())) continue;
+
+            ProjectRequirement req = new ProjectRequirement();
+            req.setProject(project);
+            req.setStudentProfile(profile);
+            req.setReqCode(String.format("REQ-GEN-%02d", idx++));
+            req.setTitle(trimmed.length() > 200 ? trimmed.substring(0, 197) + "..." : trimmed);
+            req.setRequirementText(trimmed);
+            req.setCategory("FUNCTIONAL");
+            ProjectRequirement savedReq = projectRequirementRepository.save(req);
+            project.getRequirements().add(savedReq);
+        }
+    }
+
     /**
-     * Resolves skill names to existing Skill entities in the database.
-     * Uses exact and substring matching. If none match, includes the student's declared skills
-     * so the recommendation engine can compute competency fit based on actual quiz scores.
+     * Resolves skill names to existing Skill entities in the database using exact,
+     * alias, and boundary-safe matching (preventing short skills like 'C' or 'R' from
+     * false-matching unrelated tokens like 'CSS' or 'React').
      */
     private List<Skill> resolveSkills(List<String> names, StudentProfile profile) {
         List<Skill> result = new ArrayList<>();
@@ -968,17 +1110,7 @@ public class AiProjectGeneratorService {
             for (String name : names) {
                 if (name == null || name.isBlank()) continue;
                 String trimmed = name.trim();
-                Skill matched = allSkills.stream()
-                        .filter(s -> s.getName().equalsIgnoreCase(trimmed))
-                        .findFirst()
-                        .orElse(null);
-                if (matched == null) {
-                    matched = allSkills.stream()
-                            .filter(s -> trimmed.toLowerCase().contains(s.getName().toLowerCase()) ||
-                                         s.getName().toLowerCase().contains(trimmed.toLowerCase()))
-                            .findFirst()
-                            .orElse(null);
-                }
+                Skill matched = matchSkillBestEffort(trimmed, allSkills);
                 if (matched != null && addedSkillIds.add(matched.getId())) {
                     result.add(matched);
                 }
@@ -997,6 +1129,59 @@ public class AiProjectGeneratorService {
         return result;
     }
 
+    private static final Map<String, String> SKILL_ALIASES = Map.ofEntries(
+            Map.entry("js", "javascript"),
+            Map.entry("ts", "typescript"),
+            Map.entry("py", "python"),
+            Map.entry("ml", "machine learning"),
+            Map.entry("dl", "deep learning"),
+            Map.entry("postgres", "postgresql"),
+            Map.entry("reactjs", "react"),
+            Map.entry("react.js", "react"),
+            Map.entry("nodejs", "node.js"),
+            Map.entry("springboot", "spring boot"),
+            Map.entry("tailwind", "tailwind css"),
+            Map.entry("cpp", "c++"),
+            Map.entry("csharp", "c#")
+    );
+
+    private Skill matchSkillBestEffort(String rawName, List<Skill> allSkills) {
+        String normalized = rawName.trim().toLowerCase();
+        String aliased = SKILL_ALIASES.getOrDefault(normalized, normalized);
+
+        for (Skill s : allSkills) {
+            if (s.getName() == null) continue;
+            String dbLower = s.getName().trim().toLowerCase();
+            if (dbLower.equals(normalized) || dbLower.equals(aliased)) {
+                return s;
+            }
+        }
+
+        String[] tokens = normalized.split("[/,()\\s]+");
+        for (String tok : tokens) {
+            String tokAlias = SKILL_ALIASES.getOrDefault(tok, tok);
+            for (Skill s : allSkills) {
+                if (s.getName() == null) continue;
+                String dbLower = s.getName().trim().toLowerCase();
+                if (dbLower.equals(tok) || dbLower.equals(tokAlias)) {
+                    return s;
+                }
+            }
+        }
+
+        for (Skill s : allSkills) {
+            if (s.getName() == null) continue;
+            String dbLower = s.getName().trim().toLowerCase();
+            if (dbLower.length() < 3) continue;
+            java.util.regex.Pattern boundary = java.util.regex.Pattern.compile(
+                    "(?<![a-z0-9+#])" + java.util.regex.Pattern.quote(dbLower) + "(?![a-z0-9+#])");
+            if (boundary.matcher(normalized).find()) {
+                return s;
+            }
+        }
+        return null;
+    }
+
     // ─── Scoring Helpers ──────────────────────────────────────────────────────
 
     private Map<Long, AssessmentResult> buildLatestSkillAssessments(List<AssessmentResult> results) {
@@ -1004,12 +1189,32 @@ public class AiProjectGeneratorService {
         for (AssessmentResult ar : results) {
             if (ar.getSkill() != null) {
                 Long skillId = ar.getSkill().getId();
-                if (!map.containsKey(skillId) || ar.getPercentage() > map.get(skillId).getPercentage()) {
+                AssessmentResult existing = map.get(skillId);
+                if (existing == null || isLaterAssessment(existing, ar)) {
                     map.put(skillId, ar);
                 }
             }
         }
         return map;
+    }
+
+    private boolean isLaterAssessment(AssessmentResult current, AssessmentResult candidate) {
+        if (candidate == null) return false;
+        if (current == null) return true;
+        if (candidate.getCreatedAt() != null && current.getCreatedAt() != null) {
+            int cmp = candidate.getCreatedAt().compareTo(current.getCreatedAt());
+            if (cmp != 0) return cmp > 0;
+        } else if (candidate.getCreatedAt() != null) {
+            return true;
+        } else if (current.getCreatedAt() != null) {
+            return false;
+        }
+        Long candId = candidate.getId();
+        Long currId = current.getId();
+        if (candId != null && currId != null) {
+            return candId > currId;
+        }
+        return false;
     }
 
     private Map<Long, StudentSkill> buildDeclaredSkillsMap(StudentProfile profile) {

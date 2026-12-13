@@ -29,6 +29,9 @@ import java.util.stream.Collectors;
 @Transactional
 public class TeamCollaborationService {
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TaskEffortLogRepository effortLogRepository;
+
     private final ProjectTeamRepository teamRepository;
     private final TeamMemberRepository memberRepository;
     private final TeamDiscussionRepository discussionRepository;
@@ -585,8 +588,17 @@ public class TeamCollaborationService {
                 .toList();
         dto.setAssignedTasksCount(assigned.size());
         dto.setCompletedTasksCount(assigned.stream().filter(t -> t.getStatus() == TaskStatus.COMPLETED).count());
-        dto.setLoggedHours(round1(assigned.stream()
-                .mapToDouble(t -> t.getActualHours() != null ? t.getActualHours() : 0.0).sum()));
+        double memberLoggedHours;
+        if (effortLogRepository != null && m.getStudentProfile() != null && !tasks.isEmpty()) {
+            List<Long> taskIds = tasks.stream().map(ProjectTask::getId).filter(Objects::nonNull).toList();
+            Double sum = taskIds.isEmpty() ? 0.0
+                    : effortLogRepository.sumHoursSpentByTaskIdsAndStudentProfileId(taskIds, m.getStudentProfile().getId());
+            memberLoggedHours = sum != null ? sum : 0.0;
+        } else {
+            memberLoggedHours = assigned.stream()
+                    .mapToDouble(t -> t.getActualHours() != null ? t.getActualHours() : 0.0).sum();
+        }
+        dto.setLoggedHours(round1(memberLoggedHours));
         return dto;
     }
 
@@ -682,4 +694,3 @@ public class TeamCollaborationService {
         return Math.round(v * 10.0) / 10.0;
     }
 }
-

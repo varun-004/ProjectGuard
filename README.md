@@ -165,7 +165,7 @@ Never hardcode or commit real secrets. Set environment variables for your shell 
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth2 credentials | Test placeholders locally |
 | `GEMINI_API_KEY` / `AI_PROVIDER` / `AI_API_KEY` | Optional external LLM configuration | Unconfigured (`none` / blank) |
 
-Frontend configuration lives in `frontend/.env.development` (`VITE_API_BASE_URL=/api`, proxied to `http://localhost:8080` by `frontend/vite.config.js`).
+Frontend configuration lives in `frontend/.env.development` (`VITE_API_BASE_URL=/api`, proxied to `http://localhost:8080` by `frontend/vite.config.js`). You can optionally set `VITE_OAUTH_BASE_URL` (defaults to `http://localhost:8080`, or derives from a full `VITE_API_BASE_URL`) so Google OAuth sign-in redirects to the configured backend URL rather than a hard-coded port.
 
 ### 3. Start the Three Services
 

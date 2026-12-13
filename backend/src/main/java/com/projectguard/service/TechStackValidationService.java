@@ -37,6 +37,9 @@ public class TechStackValidationService {
     private final ProjectTechValidationRepository techValidationRepository;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TeamMemberRepository teamMemberRepository;
+
     public TechStackValidationService(ProjectRepository projectRepository,
                                       StudentProfileRepository studentProfileRepository,
                                       UserRepository userRepository,
@@ -68,17 +71,24 @@ public class TechStackValidationService {
         // Resolve technologies: either from custom IDs or from project_technologies / project domain
         List<Technology> selectedTechnologies = resolveTechnologies(project, request);
 
-        // Student's assessed skills and profile skills
+        // Student's assessed skills and profile skills (latest attempt per skill)
         List<StudentSkill> studentSkills = studentSkillRepository.findByStudentProfileId(profile.getId());
-        List<AssessmentResult> assessments = assessmentResultRepository.findByStudentProfileId(profile.getId());
+        List<AssessmentResult> assessments = assessmentResultRepository.findByStudentProfileIdOrderByCreatedAtDesc(profile.getId());
 
         Map<String, StudentSkill> skillMap = studentSkills.stream()
                 .filter(ss -> ss.getSkill() != null && ss.getSkill().getName() != null)
                 .collect(Collectors.toMap(ss -> ss.getSkill().getName().trim().toLowerCase(), ss -> ss, (a, b) -> a));
 
-        Map<String, AssessmentResult> assessmentMap = assessments.stream()
-                .filter(ar -> ar.getSkill() != null && ar.getSkill().getName() != null)
-                .collect(Collectors.toMap(ar -> ar.getSkill().getName().trim().toLowerCase(), ar -> ar, (a, b) -> a));
+        Map<String, AssessmentResult> assessmentMap = new HashMap<>();
+        for (AssessmentResult ar : assessments) {
+            if (ar.getSkill() != null && ar.getSkill().getName() != null) {
+                String key = ar.getSkill().getName().trim().toLowerCase();
+                AssessmentResult existing = assessmentMap.get(key);
+                if (existing == null || isLaterAssessment(existing, ar)) {
+                    assessmentMap.put(key, ar);
+                }
+            }
+        }
 
         // Validate each technology
         List<TechItemValidationDto> itemValidations = new ArrayList<>();
@@ -242,6 +252,16 @@ public class TechStackValidationService {
                 }
             }
         }
+        if (matchingAssessment == null && tech.getSkills() != null) {
+            for (Skill s : tech.getSkills()) {
+                if (s.getName() != null && assessmentMap.containsKey(s.getName().trim().toLowerCase())) {
+                    AssessmentResult cand = assessmentMap.get(s.getName().trim().toLowerCase());
+                    if (matchingAssessment == null || isLaterAssessment(matchingAssessment, cand)) {
+                        matchingAssessment = cand;
+                    }
+                }
+            }
+        }
 
         // Determine suitability based on student's verified assessments and proficiency
         double compScore;
@@ -267,6 +287,12 @@ public class TechStackValidationService {
             suitability = TechSuitability.SUITABLE;
             fitReason = String.format("Verified INTERMEDIATE proficiency (%d%% in assessment). Ready for production implementation.", Math.round(matchingAssessment.getPercentage()));
             learningHours = 5.0;
+        } else if (matchingAssessment != null && matchingAssessment.getLevel() == ProficiencyLevel.BEGINNER) {
+            compScore = 55.0;
+            suitability = TechSuitability.SUITABLE_WITH_IMPROVEMENT;
+            fitReason = String.format("Latest formal assessment shows BEGINNER proficiency (%d%%). Requires prerequisite practice before core delivery.", Math.round(matchingAssessment.getPercentage()));
+            learningHours = 20.0;
+            learningRecs.add(String.format("Complete 20h prerequisite module on %s fundamentals to close recent assessment gap.", tech.getName()));
         } else if (matchingSkill != null && (matchingSkill.getProficiencyLevel() == ProficiencyLevel.ADVANCED || matchingSkill.getProficiencyLevel() == ProficiencyLevel.INTERMEDIATE)) {
             compScore = 80.0;
             suitability = TechSuitability.SUITABLE;
@@ -488,8 +514,27 @@ public class TechStackValidationService {
         if (user.getRole() == Role.ADMIN) return project;
         if (Boolean.TRUE.equals(project.getIsCatalog())) return project;
         if (project.getStudentProfile() != null && project.getStudentProfile().getId().equals(profile.getId())) return project;
+        if (teamMemberRepository != null && teamMemberRepository
+                .existsByTeamProjectIdAndUserIdAndInvitationStatus(projectId, user.getId(), com.projectguard.entity.enums.TeamInviteStatus.ACTIVE)) {
+            return project;
+        }
 
         throw new AccessDeniedException("Access denied: You do not own project " + projectId);
     }
-}
 
+    private boolean isLaterAssessment(AssessmentResult current, AssessmentResult candidate) {
+        if (candidate == null) return false;
+        if (current == null) return true;
+        if (candidate.getCreatedAt() != null && current.getCreatedAt() != null) {
+            int cmp = candidate.getCreatedAt().compareTo(current.getCreatedAt());
+            if (cmp != 0) return cmp > 0;
+        } else if (candidate.getCreatedAt() != null) {
+            return true;
+        } else if (current.getCreatedAt() != null) {
+            return false;
+        }
+        Long candId = candidate.getId();
+        Long currId = current.getId();
+        return candId != null && currId != null && candId > currId;
+    }
+}

@@ -16,6 +16,7 @@ public class MilestoneResponse {
     private Integer orderIndex;
     private LocalDate startDate;
     private LocalDate dueDate;
+    private String dueDateStatus;
     private Double completionPercentage;
     private MilestoneStatus status;
     private String deliverables;
@@ -54,6 +55,9 @@ public class MilestoneResponse {
 
     public LocalDate getDueDate() { return dueDate; }
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
+
+    public String getDueDateStatus() { return dueDateStatus; }
+    public void setDueDateStatus(String dueDateStatus) { this.dueDateStatus = dueDateStatus; }
 
     public Double getCompletionPercentage() { return completionPercentage; }
     public void setCompletionPercentage(Double completionPercentage) { this.completionPercentage = completionPercentage; }

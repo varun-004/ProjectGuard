@@ -3,6 +3,7 @@ package com.projectguard.config;
 import com.projectguard.entity.*;
 import com.projectguard.repository.*;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 @Component
+@Order(1)
 public class DataSeeder implements CommandLineRunner {
 
     private final EngineeringBranchRepository branchRepository;

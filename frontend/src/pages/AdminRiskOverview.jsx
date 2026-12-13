@@ -11,6 +11,17 @@ const severityBadge = (severity) => {
     }
 };
 
+export function computeSeverityPercentage(count, total) {
+    if (!total || total <= 0 || !count || count <= 0) return 0;
+    return Math.min(100, Math.round((count / total) * 100));
+}
+
+export function formatNoDueDateSummary(milestonesCount = 0, tasksCount = 0) {
+    const m = Number(milestonesCount) || 0;
+    const t = Number(tasksCount) || 0;
+    return `${m} milestone(s) and ${t} task(s) have no due date`;
+}
+
 const AdminRiskOverview = () => {
     const [overview, setOverview] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -113,18 +124,17 @@ const AdminRiskOverview = () => {
                     <div className="space-y-3">
                         {['SCHEDULE', 'TECHNICAL', 'RESOURCE', 'REQUIREMENT', 'QUALITY'].map((cat) => {
                             const count = overview?.risksByCategory?.[cat] || 0;
-                            const total = overview?.totalActiveRisks || 1;
-                            const pct = Math.round((count / total) * 100);
+                            const pct = computeSeverityPercentage(count, overview?.totalActiveRisks || 0);
                             return (
                                 <div key={cat} className="space-y-1">
                                     <div className="flex justify-between text-xs font-semibold text-gray-700">
                                         <span>{cat}</span>
-                                        <span>{count} risk(s)</span>
+                                        <span>{count} risk(s) ({pct}%)</span>
                                     </div>
                                     <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                                         <div
                                             className="h-full bg-indigo-600 rounded-full"
-                                            style={{ width: `${Math.max(4, pct)}%` }}
+                                            style={{ width: `${pct}%` }}
                                         />
                                     </div>
                                 </div>
@@ -178,11 +188,22 @@ const AdminRiskOverview = () => {
                     </div>
                 </div>
 
-                {overview?.highRiskProjects?.length === 0 ? (
+                {overview?.statusMessage && (
+                    <div className="px-6 py-2.5 bg-slate-50 border-b border-gray-100 text-xs text-gray-600 flex items-center justify-between">
+                        <span>{overview.statusMessage}</span>
+                        {(overview.totalNoDueDateMilestones > 0 || overview.totalNoDueDateTasks > 0) && (
+                            <span className="font-semibold text-amber-700">
+                                {formatNoDueDateSummary(overview.totalNoDueDateMilestones, overview.totalNoDueDateTasks)}
+                            </span>
+                        )}
+                    </div>
+                )}
+
+                {!overview?.highRiskProjects || overview.highRiskProjects.length === 0 ? (
                     <div className="p-12 text-center text-gray-400">
                         <span className="text-3xl">✅</span>
                         <p className="text-sm font-semibold text-gray-600 mt-2">Zero High-Risk Projects</p>
-                        <p className="text-xs">All monitored student projects are tracking within safe limits.</p>
+                        <p className="text-xs">{overview?.statusMessage || 'All monitored student projects are tracking within safe limits.'}</p>
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
@@ -194,6 +215,7 @@ const AdminRiskOverview = () => {
                                     <th className="py-3 px-6">Risk Score</th>
                                     <th className="py-3 px-6">Delayed Milestones</th>
                                     <th className="py-3 px-6">Overdue Tasks</th>
+                                    <th className="py-3 px-6">No Due Date</th>
                                     <th className="py-3 px-6 text-right">Action</th>
                                 </tr>
                             </thead>
@@ -220,6 +242,11 @@ const AdminRiskOverview = () => {
                                             <span className={`font-bold ${p.overdueTasksCount > 0 ? 'text-amber-600' : 'text-gray-500'}`}>
                                                 {p.overdueTasksCount}
                                             </span>
+                                        </td>
+                                        <td className="py-3.5 px-6 text-gray-600">
+                                            {(p.noDueDateMilestonesCount || 0) + (p.noDueDateTasksCount || 0) > 0
+                                                ? `${p.noDueDateMilestonesCount || 0} MS / ${p.noDueDateTasksCount || 0} Task (no due date)`
+                                                : '0'}
                                         </td>
                                         <td className="py-3.5 px-6 text-right">
                                             <Link

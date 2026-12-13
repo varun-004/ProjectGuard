@@ -16,7 +16,7 @@ const PRIORITY_COLORS = {
   LOW: 'bg-green-100 text-green-700',
 };
 
-export default function LearningAssistant() {
+export default function LearningAssistant({ embedded = false }) {
   const { activeProjectId } = useActiveProject();
   const [paths, setPaths] = useState([]);
   const [selectedPath, setSelectedPath] = useState(null);
@@ -100,13 +100,15 @@ export default function LearningAssistant() {
   const progressPct = selectedPath?.completionPercentage ?? (totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0);
 
   return (
-    <div className="max-w-7xl mx-auto p-4">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">📚 Intelligent Learning Assistant</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          Personalized learning paths derived from your student profile, assessments, skill gaps, and project technology stack.
-        </p>
-      </div>
+    <div className={embedded ? '' : 'max-w-7xl mx-auto p-4'}>
+      {!embedded && (
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-gray-900">📚 Intelligent Learning Assistant</h1>
+          <p className="text-gray-500 text-sm mt-1">
+            Personalized learning paths derived from your student profile, assessments, skill gaps, and project technology stack.
+          </p>
+        </div>
+      )}
 
       {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>}
       {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{success}</div>}

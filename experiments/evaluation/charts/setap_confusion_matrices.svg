@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="910" height="720" viewBox="0 0 910 720" role="img" aria-label="UCI SETAP Process Grade — Held-Out Test Confusion Matrices (T1, T2, T6)">
+  <rect width="910" height="720" fill="#FFFFFF" rx="12" />
+  <rect x="1" y="1" width="908" height="718" fill="none" stroke="#E2E8F0" stroke-width="1.5" rx="11" />
+  <text x="28" y="34" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#0F172A">UCI SETAP Process Grade — Held-Out Test Confusion Matrices (T1, T2, T6)</text>
+  <rect x="28" y="44" width="854" height="24" rx="6" fill="#FEF3C7" stroke="#FDE68A" />
+  <text x="40" y="60" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#92400E">PUBLIC DATA EXPERIMENT — NOT PROJECTGUARD STUDENT OUTCOME DATA</text>
+  <text x="24" y="200" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" fill="#4F46E5">T1</text>
+  <text x="167.0" y="103.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T1 MajorityBaseline (F1=0.41)</text>
+  <text x="167.0" y="119.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="87.0" y="165.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="95.0" y="125.0" width="72" height="72" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="131.0" y="160.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="131.0" y="175.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="167.0" y="125.0" width="72" height="72" fill="rgba(79, 70, 229, 0.42)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="203.0" y="160.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">4</text>
+  <text x="203.0" y="175.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(30.8%)</text>
+  <text x="87.0" y="237.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="95.0" y="197.0" width="72" height="72" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="131.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="131.0" y="247.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="167.0" y="197.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="203.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">9</text>
+  <text x="203.0" y="247.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(69.2%)</text>
+  <text x="131.0" y="285.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="203.0" y="285.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="57.0" y="197.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 57.0 197.0)">Actual Label</text>
+  <text x="457.0" y="103.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T1 RandomForest (F1=0.75)</text>
+  <text x="457.0" y="119.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="377.0" y="165.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="385.0" y="125.0" width="72" height="72" fill="rgba(79, 70, 229, 0.41)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="421.0" y="160.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">3</text>
+  <text x="421.0" y="175.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(23.1%)</text>
+  <rect x="457.0" y="125.0" width="72" height="72" fill="rgba(79, 70, 229, 0.19)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="493.0" y="160.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">1</text>
+  <text x="493.0" y="175.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(7.7%)</text>
+  <text x="377.0" y="237.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="385.0" y="197.0" width="72" height="72" fill="rgba(79, 70, 229, 0.30)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="421.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">2</text>
+  <text x="421.0" y="247.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(15.4%)</text>
+  <rect x="457.0" y="197.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="493.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">7</text>
+  <text x="493.0" y="247.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(53.8%)</text>
+  <text x="421.0" y="285.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="493.0" y="285.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="347.0" y="197.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 347.0 197.0)">Actual Label</text>
+  <text x="747.0" y="103.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T1 GradientBoosting (F1=0.68)</text>
+  <text x="747.0" y="119.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="667.0" y="165.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="675.0" y="125.0" width="72" height="72" fill="rgba(79, 70, 229, 0.47)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="711.0" y="160.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">3</text>
+  <text x="711.0" y="175.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(23.1%)</text>
+  <rect x="747.0" y="125.0" width="72" height="72" fill="rgba(79, 70, 229, 0.21)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="783.0" y="160.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">1</text>
+  <text x="783.0" y="175.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(7.7%)</text>
+  <text x="667.0" y="237.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="675.0" y="197.0" width="72" height="72" fill="rgba(79, 70, 229, 0.47)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="711.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">3</text>
+  <text x="711.0" y="247.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(23.1%)</text>
+  <rect x="747.0" y="197.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="783.0" y="232.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">6</text>
+  <text x="783.0" y="247.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(46.2%)</text>
+  <text x="711.0" y="285.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="783.0" y="285.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="637.0" y="197.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 637.0 197.0)">Actual Label</text>
+  <text x="24" y="400" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" fill="#4F46E5">T2</text>
+  <text x="167.0" y="303.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T2 MajorityBaseline (F1=0.40)</text>
+  <text x="167.0" y="319.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="87.0" y="365.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="95.0" y="325.0" width="72" height="72" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="131.0" y="360.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="131.0" y="375.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="167.0" y="325.0" width="72" height="72" fill="rgba(79, 70, 229, 0.47)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="203.0" y="360.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">5</text>
+  <text x="203.0" y="375.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(33.3%)</text>
+  <text x="87.0" y="437.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="95.0" y="397.0" width="72" height="72" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="131.0" y="432.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="131.0" y="447.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="167.0" y="397.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="203.0" y="432.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">10</text>
+  <text x="203.0" y="447.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(66.7%)</text>
+  <text x="131.0" y="485.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="203.0" y="485.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="57.0" y="397.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 57.0 397.0)">Actual Label</text>
+  <text x="457.0" y="303.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T2 RandomForest (F1=0.60)</text>
+  <text x="457.0" y="319.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="377.0" y="365.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="385.0" y="325.0" width="72" height="72" fill="rgba(79, 70, 229, 0.27)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="421.0" y="360.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">2</text>
+  <text x="421.0" y="375.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(13.3%)</text>
+  <rect x="457.0" y="325.0" width="72" height="72" fill="rgba(79, 70, 229, 0.37)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="493.0" y="360.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">3</text>
+  <text x="493.0" y="375.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(20.0%)</text>
+  <text x="377.0" y="437.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="385.0" y="397.0" width="72" height="72" fill="rgba(79, 70, 229, 0.27)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="421.0" y="432.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">2</text>
+  <text x="421.0" y="447.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(13.3%)</text>
+  <rect x="457.0" y="397.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="493.0" y="432.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">8</text>
+  <text x="493.0" y="447.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(53.3%)</text>
+  <text x="421.0" y="485.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="493.0" y="485.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="347.0" y="397.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 347.0 397.0)">Actual Label</text>
+  <text x="747.0" y="303.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T2 GradientBoosting (F1=0.78)</text>
+  <text x="747.0" y="319.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="667.0" y="365.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="675.0" y="325.0" width="72" height="72" fill="rgba(79, 70, 229, 0.47)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="711.0" y="360.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">4</text>
+  <text x="711.0" y="375.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(26.7%)</text>
+  <rect x="747.0" y="325.0" width="72" height="72" fill="rgba(79, 70, 229, 0.18)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="783.0" y="360.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">1</text>
+  <text x="783.0" y="375.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(6.7%)</text>
+  <text x="667.0" y="437.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="675.0" y="397.0" width="72" height="72" fill="rgba(79, 70, 229, 0.27)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="711.0" y="432.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">2</text>
+  <text x="711.0" y="447.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(13.3%)</text>
+  <rect x="747.0" y="397.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="783.0" y="432.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">8</text>
+  <text x="783.0" y="447.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(53.3%)</text>
+  <text x="711.0" y="485.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="783.0" y="485.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="637.0" y="397.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 637.0 397.0)">Actual Label</text>
+  <text x="24" y="600" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="800" fill="#4F46E5">T6</text>
+  <text x="167.0" y="503.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T6 MajorityBaseline (F1=0.40)</text>
+  <text x="167.0" y="519.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="87.0" y="565.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="95.0" y="525.0" width="72" height="72" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="131.0" y="560.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="131.0" y="575.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="167.0" y="525.0" width="72" height="72" fill="rgba(79, 70, 229, 0.47)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="203.0" y="560.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">5</text>
+  <text x="203.0" y="575.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(33.3%)</text>
+  <text x="87.0" y="637.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="95.0" y="597.0" width="72" height="72" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="131.0" y="632.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="131.0" y="647.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="167.0" y="597.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="203.0" y="632.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">10</text>
+  <text x="203.0" y="647.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(66.7%)</text>
+  <text x="131.0" y="685.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="203.0" y="685.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="57.0" y="597.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 57.0 597.0)">Actual Label</text>
+  <text x="457.0" y="503.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T6 RandomForest (F1=0.72)</text>
+  <text x="457.0" y="519.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="377.0" y="565.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="385.0" y="525.0" width="72" height="72" fill="rgba(79, 70, 229, 0.23)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="421.0" y="560.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">2</text>
+  <text x="421.0" y="575.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(13.3%)</text>
+  <rect x="457.0" y="525.0" width="72" height="72" fill="rgba(79, 70, 229, 0.31)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="493.0" y="560.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">3</text>
+  <text x="493.0" y="575.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(20.0%)</text>
+  <text x="377.0" y="637.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="385.0" y="597.0" width="72" height="72" fill="rgba(79, 70, 229, 0.08)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="421.0" y="632.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">0</text>
+  <text x="421.0" y="647.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(0.0%)</text>
+  <rect x="457.0" y="597.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="493.0" y="632.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">10</text>
+  <text x="493.0" y="647.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(66.7%)</text>
+  <text x="421.0" y="685.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="493.0" y="685.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="347.0" y="597.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 347.0 597.0)">Actual Label</text>
+  <text x="747.0" y="503.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">T6 GradientBoosting (F1=0.78)</text>
+  <text x="747.0" y="519.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B">Predicted Label</text>
+  <text x="667.0" y="565.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <rect x="675.0" y="525.0" width="72" height="72" fill="rgba(79, 70, 229, 0.47)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="711.0" y="560.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">4</text>
+  <text x="711.0" y="575.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(26.7%)</text>
+  <rect x="747.0" y="525.0" width="72" height="72" fill="rgba(79, 70, 229, 0.18)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="783.0" y="560.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">1</text>
+  <text x="783.0" y="575.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(6.7%)</text>
+  <text x="667.0" y="637.0" text-anchor="end" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <rect x="675.0" y="597.0" width="72" height="72" fill="rgba(79, 70, 229, 0.27)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="711.0" y="632.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">2</text>
+  <text x="711.0" y="647.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#0F172A">(13.3%)</text>
+  <rect x="747.0" y="597.0" width="72" height="72" fill="rgba(79, 70, 229, 0.85)" stroke="#CBD5E1" stroke-width="1" />
+  <text x="783.0" y="632.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">8</text>
+  <text x="783.0" y="647.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" fill="#FFFFFF">(53.3%)</text>
+  <text x="711.0" y="685.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">F</text>
+  <text x="783.0" y="685.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">A</text>
+  <text x="637.0" y="597.0" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10.5" fill="#64748B" transform="rotate(-90 637.0 597.0)">Actual Label</text>
+</svg>

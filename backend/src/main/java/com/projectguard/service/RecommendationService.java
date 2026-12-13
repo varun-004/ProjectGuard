@@ -146,7 +146,7 @@ public class RecommendationService {
     /**
      * Get detailed recommendation for a single project for the current user.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public ProjectRecommendationResponse getProjectRecommendationDetail(String usernameOrEmail, Long projectId) {
         User user = userRepository.findByEmail(usernameOrEmail)
                 .or(() -> userRepository.findByUsername(usernameOrEmail))

@@ -11,6 +11,9 @@ public class TaskEffortLogResponse {
     private Double hoursSpent;
     private LocalDate logDate;
     private String description;
+    private Long loggedByUserId;
+    private String loggedByUsername;
+    private String loggedByName;
     private LocalDateTime createdAt;
 
     public TaskEffortLogResponse() {}
@@ -33,7 +36,15 @@ public class TaskEffortLogResponse {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
+    public Long getLoggedByUserId() { return loggedByUserId; }
+    public void setLoggedByUserId(Long loggedByUserId) { this.loggedByUserId = loggedByUserId; }
+
+    public String getLoggedByUsername() { return loggedByUsername; }
+    public void setLoggedByUsername(String loggedByUsername) { this.loggedByUsername = loggedByUsername; }
+
+    public String getLoggedByName() { return loggedByName; }
+    public void setLoggedByName(String loggedByName) { this.loggedByName = loggedByName; }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }
-

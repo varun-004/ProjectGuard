@@ -319,7 +319,19 @@ export default function TeamCollaboration() {
                     <h2 className="text-lg font-bold text-gray-900">{activeTeam.name}</h2>
                     {activeTeam.description && <p className="text-sm text-gray-500 mt-1">{activeTeam.description}</p>}
                     {activeTeam.projectTitle && (
-                      <div className="text-xs text-indigo-700 font-medium mt-1">Linked Project: {activeTeam.projectTitle}</div>
+                      <div className="text-xs text-indigo-700 font-medium mt-1 flex flex-wrap items-center gap-2">
+                        <span>Linked Project: {activeTeam.projectTitle}</span>
+                        {activeTeam.projectId && (
+                          <>
+                            <Link to={`/risks/${activeTeam.projectId}`} className="underline hover:text-indigo-900">
+                              Execution & Risks
+                            </Link>
+                            <Link to={`/roadmap/${activeTeam.projectId}`} className="underline hover:text-indigo-900">
+                              Roadmap
+                            </Link>
+                          </>
+                        )}
+                      </div>
                     )}
                     {activeTeam.inviteCode && (
                       <div className="mt-2 inline-flex items-center gap-2 bg-gray-100 px-3 py-1 rounded-lg text-xs text-gray-600">

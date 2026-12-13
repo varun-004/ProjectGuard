@@ -1,0 +1,57 @@
+{
+  "interval": "T1",
+  "experiment_role": "primary_early_stage",
+  "justification": "Primary early-stage baseline (Milestone 1: high-level requirements & specs, prior to coding peak).",
+  "original_shape": [
+    64,
+    85
+  ],
+  "cleaned_shape": [
+    64,
+    83
+  ],
+  "transformed_feature_count": 81,
+  "missing_values_total": 0,
+  "within_file_exact_duplicates": 0,
+  "within_file_feature_duplicates": 0,
+  "target_distribution_full": {
+    "F": {
+      "count": 20,
+      "pct": 31.25
+    },
+    "A": {
+      "count": 44,
+      "pct": 68.75
+    }
+  },
+  "target_distribution_train": {
+    "F": {
+      "count": 16,
+      "pct": 31.37
+    },
+    "A": {
+      "count": 35,
+      "pct": 68.63
+    }
+  },
+  "target_distribution_test": {
+    "F": {
+      "count": 4,
+      "pct": 30.77
+    },
+    "A": {
+      "count": 9,
+      "pct": 69.23
+    }
+  },
+  "imbalance_strategy": "No synthetic oversampling; balanced class/sample weights computed on y_train only.",
+  "train_class_weights_balanced": {
+    "F": 1.59375,
+    "A": 0.728571
+  },
+  "limitations": [
+    "Small sample size (n=64): holdout test split has only 13 rows; pair with RepeatedStratifiedKFold CV during modeling.",
+    "Team/semester identifiers (teamNumber, year, semesterId) are absent from downloaded CSVs; cross-interval team-level validation cannot be verified.",
+    "15 of 74 SFSU teams are global teams whose features capture only the SFSU student portion (per README.txt)."
+  ]
+}

@@ -44,7 +44,7 @@ export default function ChangeImpactAnalysis() {
   });
   const [reviewComments, setReviewComments] = useState('');
 
-  const isAdmin = user?.role === 'ROLE_ADMIN';
+  const isAdmin = user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN';
 
   const loadProjectData = useCallback(async (pid) => {
     if (!pid) return;

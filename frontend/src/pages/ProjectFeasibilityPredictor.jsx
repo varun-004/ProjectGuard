@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useActiveProject } from '../context/ActiveProjectContext';
 import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
@@ -6,8 +7,24 @@ import mlModelService from '../services/mlModelService';
 import studentService from '../services/studentService';
 import mlDatasetService from '../services/mlDatasetService';
 
+const VALID_FEASIBILITY_TABS = new Set(['profile', 'submit_outcome', 'my_submissions', 'simulator']);
+
 const ProjectFeasibilityPredictor = () => {
-    const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'submit_outcome' | 'my_submissions' | 'simulator'
+    const [searchParams, setSearchParams] = useSearchParams();
+    const initialTab = VALID_FEASIBILITY_TABS.has(searchParams.get('tab')) ? searchParams.get('tab') : 'profile';
+    const [activeTab, setActiveTabState] = useState(initialTab); // 'profile' | 'submit_outcome' | 'my_submissions' | 'simulator'
+
+    useEffect(() => {
+        const paramTab = searchParams.get('tab');
+        if (paramTab && VALID_FEASIBILITY_TABS.has(paramTab) && paramTab !== activeTab) {
+            setActiveTabState(paramTab);
+        }
+    }, [searchParams, activeTab]);
+
+    const setActiveTab = (tab) => {
+        setActiveTabState(tab);
+        setSearchParams({ tab }, { replace: true });
+    };
 
     // ── Simulation / What-If Form State ──
     const [formData, setFormData] = useState({
@@ -64,12 +81,25 @@ const ProjectFeasibilityPredictor = () => {
     useEffect(() => {
         const initData = async () => {
             setStatusLoading(true);
+        try {
+            const statusRes = await mlModelService.getModelStatus();
+            setModelStatus(statusRes.data);
+        } catch {
+            let fallbackStatus = { modelAvailable: false, message: 'Model status unavailable (ML service unreachable)' };
             try {
-                const statusRes = await mlModelService.getModelStatus();
-                setModelStatus(statusRes.data);
+                const statsRes = await mlDatasetService.getStatistics();
+                if (typeof statsRes.data?.trainingReadyRecords === 'number') {
+                    fallbackStatus = {
+                        ...fallbackStatus,
+                        verifiedRecordsCount: statsRes.data.trainingReadyRecords,
+                        requiredRecordsCount: 50
+                    };
+                }
             } catch {
-                setModelStatus({ modelAvailable: false });
+                // Keep unreachable message without inventing a count
             }
+            setModelStatus(fallbackStatus);
+        }
 
             try {
                 const profileRes = await studentService.getMyProfile();
@@ -286,7 +316,13 @@ const ProjectFeasibilityPredictor = () => {
                 <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-medium w-fit">
                     <span className={`w-2 h-2 rounded-full ${modelStatus?.modelAvailable ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
                     <span className="text-slate-700">
-                        {statusLoading ? 'Checking model...' : modelStatus?.modelAvailable ? `Active: ${modelStatus.activeVersion} (${modelStatus.algorithm})` : 'Model training pending (needs 50 verified outcomes)'}
+                        {statusLoading
+                            ? 'Checking model...'
+                            : modelStatus?.modelAvailable
+                                ? `Active: ${modelStatus.activeVersion} (${modelStatus.algorithm})`
+                                : typeof modelStatus?.verifiedRecordsCount === 'number'
+                                    ? `Model training pending (${modelStatus.verifiedRecordsCount}/${modelStatus.requiredRecordsCount || 50} verified outcomes)`
+                                    : (modelStatus?.message || 'Model training pending (needs 50 verified outcomes)')}
                     </span>
                 </div>
             </div>

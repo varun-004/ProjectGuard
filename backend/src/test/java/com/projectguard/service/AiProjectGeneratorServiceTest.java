@@ -82,6 +82,7 @@ class AiProjectGeneratorServiceTest {
         ReflectionTestUtils.setField(service, "geminiModel", "gemini-3.5-flash");
         ReflectionTestUtils.setField(service, "timeoutSeconds", 60);
         ReflectionTestUtils.setField(service, "maxGenerateCount", 5);
+        ReflectionTestUtils.setField(service, "projectQualityGateService", new ProjectQualityGateService());
 
         testUser = new User();
         testUser.setId(100L);
@@ -220,7 +221,7 @@ class AiProjectGeneratorServiceTest {
                       "content": {
                         "parts": [
                           {
-                            "text": "```json\\n[\\n  {\\n    \\"title\\": \\"Existing Project\\",\\n    \\"problemStatement\\": \\"Hospital acquired infections risk assessment.\\",\\n    \\"proposedSolution\\": \\"Real-time vital analytics pipeline.\\",\\n    \\"targetBranches\\": [\\"Computer Science & Engineering\\"],\\n    \\"technologies\\": [\\"Python\\"],\\n    \\"requiredSkills\\": [\\"Machine Learning\\"],\\n    \\"complexityLevel\\": \\"INTERMEDIATE\\"\\n  },\\n  {\\n    \\"title\\": \\"Novel AI Sepsis Detector\\",\\n    \\"problemStatement\\": \\"Sepsis claims 11 million lives annually with delayed ICU detection.\\",\\n    \\"proposedSolution\\": \\"Gradient boosted multi-channel time-series telemetry monitoring.\\",\\n    \\"targetBranches\\": [\\"Computer Science & Engineering\\"],\\n    \\"technologies\\": [\\"Python\\"],\\n    \\"requiredSkills\\": [\\"Machine Learning\\"],\\n    \\"mvpScope\\": \\"Stream ingestion and hourly risk probability dashboard.\\",\\n    \\"personalizationRationale\\": \\"Tailored to student's background in Python and ML.\\",\\n    \\"complexityLevel\\": \\"ADVANCED\\",\\n    \\"estimatedWeeks\\": 14,\\n    \\"minTeamSize\\": 2,\\n    \\"maxTeamSize\\": 4\\n  }\\n]\\n```"
+                            "text": "```json\\n[\\n  {\\n    \\"title\\": \\"Existing Project\\",\\n    \\"problemStatement\\": \\"Hospital acquired infections risk assessment.\\",\\n    \\"proposedSolution\\": \\"Real-time vital analytics pipeline.\\",\\n    \\"targetBranches\\": [\\"Computer Science & Engineering\\"],\\n    \\"technologies\\": [\\"Python\\"],\\n    \\"requiredSkills\\": [\\"Machine Learning\\"],\\n    \\"complexityLevel\\": \\"INTERMEDIATE\\"\\n  },\\n  {\\n    \\"title\\": \\"Novel AI Sepsis Detector\\",\\n    \\"problemStatement\\": \\"Sepsis claims 11 million lives annually with delayed ICU detection, diagnostic latency, and preventable patient failure risk.\\",\\n    \\"proposedSolution\\": \\"Gradient boosted multi-channel time-series telemetry monitoring.\\",\\n    \\"targetBranches\\": [\\"Computer Science & Engineering\\"],\\n    \\"technologies\\": [\\"Python\\"],\\n    \\"requiredSkills\\": [\\"Machine Learning\\"],\\n    \\"mvpScope\\": \\"Stream ingestion and hourly risk probability dashboard with clinical warning thresholds.\\",\\n    \\"targetStakeholders\\": \\"ICU clinicians, hospital rapid-response nurses, and clinical data analysts.\\",\\n    \\"evaluationMetrics\\": \\"F1-score >= 0.85 and 25% earlier alert latency improvement over baseline monitoring.\\",\\n    \\"testingValidation\\": \\"Temporal cross-validation on ICU telemetry benchmark, integration tests, and precision-recall calibration.\\",\\n    \\"personalizationRationale\\": \\"Tailored to student's background in Python and ML.\\",\\n    \\"complexityLevel\\": \\"ADVANCED\\",\\n    \\"estimatedWeeks\\": 14,\\n    \\"minTeamSize\\": 2,\\n    \\"maxTeamSize\\": 4\\n  }\\n]\\n```"
                           }
                         ]
                       }
@@ -475,7 +476,7 @@ class AiProjectGeneratorServiceTest {
                       "content": {
                         "parts": [
                           {
-                            "text": "[{\\"title\\": \\"History Tracked Project\\", \\"problemStatement\\": \\"Problem X\\", \\"proposedSolution\\": \\"Solution Y\\"}]"
+                            "text": "[{\\"title\\": \\"History Tracked Project\\", \\"problemStatement\\": \\"Industrial telemetry drift leads to undetected sensor failures, operational loss, and manual inspection bottlenecks.\\", \\"proposedSolution\\": \\"Automated anomaly tracking pipeline with drift alerts and traceability dashboards.\\", \\"targetStakeholders\\": \\"Plant reliability engineers, maintenance technicians, and QA analysts.\\", \\"evaluationMetrics\\": \\"Alert latency under 500ms with >=90% anomaly precision and lower maintenance cost.\\", \\"testingValidation\\": \\"Bench simulation tests, cross-validation benchmarking, and API integration tests.\\", \\"mvpScope\\": \\"Telemetry ingestion service, alerting workflow, and historical audit view.\\", \\"estimatedWeeks\\": 12, \\"minTeamSize\\": 2, \\"maxTeamSize\\": 4}]"
                           }
                         ]
                       }

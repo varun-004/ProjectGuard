@@ -89,13 +89,13 @@ public class RecommendationEngineService {
         List<AssessmentResult> assessmentResults =
                 assessmentResultRepository.findByStudentProfileIdOrderByCreatedAtDesc(studentProfile.getId());
 
-        // Map best assessed result per skill
+        // Map LATEST assessed result per skill (by createdAt descending, id tiebreaker)
         Map<Long, AssessmentResult> latestSkillAssessments = new HashMap<>();
         for (AssessmentResult ar : assessmentResults) {
             if (ar.getSkill() != null) {
                 Long skillId = ar.getSkill().getId();
-                if (!latestSkillAssessments.containsKey(skillId) ||
-                        ar.getPercentage() > latestSkillAssessments.get(skillId).getPercentage()) {
+                AssessmentResult existing = latestSkillAssessments.get(skillId);
+                if (existing == null || isLaterAssessment(existing, ar)) {
                     latestSkillAssessments.put(skillId, ar);
                 }
             }
@@ -269,6 +269,25 @@ public class RecommendationEngineService {
         return resp;
     }
 
+    private boolean isLaterAssessment(AssessmentResult current, AssessmentResult candidate) {
+        if (candidate == null) return false;
+        if (current == null) return true;
+        if (candidate.getCreatedAt() != null && current.getCreatedAt() != null) {
+            int cmp = candidate.getCreatedAt().compareTo(current.getCreatedAt());
+            if (cmp != 0) return cmp > 0;
+        } else if (candidate.getCreatedAt() != null) {
+            return true;
+        } else if (current.getCreatedAt() != null) {
+            return false;
+        }
+        Long candId = candidate.getId();
+        Long currId = current.getId();
+        if (candId != null && currId != null) {
+            return candId > currId;
+        }
+        return false;
+    }
+
     private boolean isBranchCompatible(EngineeringBranch studentBranch, Project project) {
         if (studentBranch == null) return true;
         if (project.getTargetBranches() == null || project.getTargetBranches().isEmpty()) {
@@ -362,6 +381,9 @@ public class RecommendationEngineService {
 
                 if (passed && ar.getPercentage() >= 75.0) {
                     reasons.add("High assessed proficiency in required skill: " + s.getName() + " (" + round1(ar.getPercentage()) + "%)");
+                } else if (!passed) {
+                    identifiedGaps.add(String.format("Assessed score in '%s' is %.1f%% (%s) — below 50%% benchmark",
+                            s.getName(), ar.getPercentage(), ar.getLevel() != null ? ar.getLevel().name() : "ASSESSED"));
                 }
             } else if (ss != null) {
                 // Declared in profile with proficiency level
