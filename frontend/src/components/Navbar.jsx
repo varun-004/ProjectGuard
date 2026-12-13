@@ -18,50 +18,80 @@ const Navbar = () => {
         navigate('/login');
     };
 
-    const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
+    const isActive = (path) => {
+        const [pathnameOnly, searchOnly] = path.split('?');
+        if (searchOnly) {
+            return location.pathname === pathnameOnly && location.search === `?${searchOnly}`;
+        }
+        return location.pathname === pathnameOnly || location.pathname.startsWith(pathnameOnly + '/');
+    };
+
+    const isGroupActive = (stage) => {
+        if (stage.matchPaths?.some((p) => location.pathname === p || location.pathname.startsWith(p + '/'))) {
+            return true;
+        }
+        return stage.items?.some((item) => isActive(item.to));
+    };
 
     const isAdmin = user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN';
 
     const studentStages = [
-        { key: 'dashboard', to: '/dashboard', label: 'Dashboard', icon: '⊞' },
         {
             key: 'get-started',
             label: 'Get Started',
             icon: '🧭',
+            matchPaths: ['/profile', '/assessments'],
             items: [
-                { to: '/profile', label: 'Profile', icon: '◎' },
-                { to: '/assessments', label: 'Assessments', icon: '✦' },
+                { to: '/profile', label: 'Student Profile', icon: '◎' },
+                { to: '/assessments', label: 'Skill Assessment', icon: '✦' },
             ],
         },
         {
             key: 'projects',
             label: 'Projects',
             icon: '✨',
+            matchPaths: ['/recommendations', '/predict'],
             items: [
-                { to: '/recommendations', label: 'Recommendations', icon: '✨' },
-                { to: '/predict', label: 'Feasibility', icon: '📈' },
+                { to: '/recommendations', label: 'Personalized Recommendations', icon: '✨' },
+                { to: '/predict', label: 'Feasibility & Outcomes', icon: '📈' },
             ],
         },
-        { key: 'plan', to: '/roadmap', label: 'Plan', icon: '🗺️' },
+        {
+            key: 'plan',
+            label: 'Plan',
+            icon: '🗺️',
+            matchPaths: ['/plan', '/roadmap', '/projects', '/learning'],
+            items: [
+                { to: '/plan?tab=tech', label: 'Tech Stack Validation', icon: '🛠️' },
+                { to: '/plan?tab=skill-gap', label: 'Skill Gap Analysis', icon: '🎯' },
+                { to: '/plan?tab=effort', label: 'Effort Estimation', icon: '⏱️' },
+                { to: '/plan?tab=roadmap', label: 'Project Roadmap', icon: '🗺️' },
+                { to: '/plan?tab=learning', label: 'Learning Assistant', icon: '📚' },
+            ],
+        },
         {
             key: 'build',
             label: 'Build',
-            icon: '🛠️',
+            icon: '⚙️',
+            matchPaths: ['/workspace', '/risks', '/teams', '/changes'],
             items: [
-                { to: '/risks', label: 'Execution & Risks', icon: '🛡️' },
-                { to: '/teams', label: 'Team', icon: '👥' },
-                { to: '/learning', label: 'Learning', icon: '📚' },
+                { to: '/workspace', label: 'Active Project Workspace', icon: '📌' },
+                { to: '/risks', label: 'Execution, Effort & Risks', icon: '🛡️' },
+                { to: '/teams', label: 'Team Collaboration', icon: '👥' },
+                { to: '/changes', label: 'Change & Impact', icon: '🔄' },
             ],
         },
         {
             key: 'finish',
             label: 'Finish',
             icon: '🏁',
+            matchPaths: ['/finish', '/traceability', '/quality', '/readiness'],
             items: [
-                { to: '/changes', label: 'Changes', icon: '🔄' },
-                { to: '/traceability', label: 'Traceability', icon: '🔗' },
-                { to: '/quality', label: 'Quality & Viva', icon: '⚖️' },
-                { to: '/readiness', label: 'Readiness', icon: '📜' },
+                { to: '/finish?tab=traceability', label: 'Traceability Matrix', icon: '🔗' },
+                { to: '/finish?tab=quality', label: 'Quality Checks', icon: '✅' },
+                { to: '/finish?tab=evaluation', label: 'Quality Score', icon: '⚖️' },
+                { to: '/finish?tab=defense', label: 'Viva Prep & Defense', icon: '🎓' },
+                { to: '/finish?tab=readiness', label: 'Readiness Report', icon: '📜' },
             ],
         },
     ];
@@ -78,7 +108,7 @@ const Navbar = () => {
     useEffect(() => {
         setOpenGroup(null);
         setIsMenuOpen(false);
-    }, [location.pathname]);
+    }, [location.pathname, location.search]);
 
     useEffect(() => {
         const handleOutside = (event) => {
@@ -106,7 +136,7 @@ const Navbar = () => {
                 <div className="flex items-center justify-between gap-2 h-16">
                     {/* Logo */}
                     <div className="flex items-center flex-shrink-0">
-                        <Link to="/" className="flex items-center gap-1.5 lg:gap-2 group">
+                        <Link to={user ? (isAdmin ? '/admin' : '/dashboard') : '/'} className="flex items-center gap-1.5 lg:gap-2 group">
                             <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-200 group-hover:shadow-indigo-300 transition-shadow shrink-0">
                                 <span className="text-white font-bold text-sm">PG</span>
                             </div>
@@ -164,7 +194,7 @@ const Navbar = () => {
                                                 );
                                             }
 
-                                            const groupActive = stage.items.some((item) => isActive(item.to));
+                                            const groupActive = isGroupActive(stage);
                                             const isOpen = openGroup === stage.key;
                                             return (
                                                 <div key={stage.key} className="relative">

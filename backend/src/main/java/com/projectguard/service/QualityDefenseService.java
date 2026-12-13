@@ -219,14 +219,54 @@ public class QualityDefenseService {
             throw new BadRequestException("Automated checks reflect live database state and cannot be manually overridden.");
         }
 
+        QualityCheckStatus targetStatus = request.getStatus() != null ? request.getStatus() : item.getStatus();
+        String effectiveNotes = request.getEvidenceNotes() != null ? request.getEvidenceNotes() : item.getEvidenceNotes();
+        String effectiveRef = request.getArtifactReference() != null ? request.getArtifactReference() : item.getArtifactReference();
+
+        if (targetStatus == QualityCheckStatus.PASSED && !hasMeaningfulManualEvidence(effectiveNotes, effectiveRef)) {
+            throw new BadRequestException("Manual PASSED status requires substantive inspection evidence (at least 12 non-placeholder characters describing what was verified).");
+        }
+
         if (request.getStatus() != null) item.setStatus(request.getStatus());
-        if (request.getEvidenceNotes() != null) item.setEvidenceNotes(request.getEvidenceNotes());
-        if (request.getArtifactReference() != null) item.setArtifactReference(request.getArtifactReference());
+        if (request.getEvidenceNotes() != null) item.setEvidenceNotes(request.getEvidenceNotes().trim());
+        if (request.getArtifactReference() != null) item.setArtifactReference(request.getArtifactReference().trim());
         item.setVerifiedBy(user);
         item.setVerifiedAt(LocalDateTime.now());
         checkItemRepository.save(item);
 
         return recalculateAuditScoresAndMap(audit);
+    }
+
+    private static final Set<String> PLACEHOLDER_EVIDENCE = Set.of(
+            "ok", "okay", "done", "yes", "y", "pass", "passed", "good", "fine",
+            "checked", "verified", "verify", "complete", "completed", "na", "n/a",
+            "none", "todo", "tbd", "nil", "null", "test", "tested", "working", "works", "..."
+    );
+
+    private boolean hasMeaningfulManualEvidence(String notes, String artifactRef) {
+        String trimmedNotes = notes != null ? notes.trim() : "";
+        String lowerNotes = trimmedNotes.toLowerCase(Locale.ROOT);
+        if (trimmedNotes.isBlank() || PLACEHOLDER_EVIDENCE.contains(lowerNotes)) {
+            return false;
+        }
+        String trimmedRef = artifactRef != null ? artifactRef.trim() : "";
+        boolean hasValidRef = trimmedRef.length() >= 4 && !PLACEHOLDER_EVIDENCE.contains(trimmedRef.toLowerCase(Locale.ROOT));
+        if (trimmedNotes.length() >= 12 && !lowerNotes.matches("^(.)\\1+$")) {
+            return true;
+        }
+        return hasValidRef && trimmedNotes.length() >= 8;
+    }
+
+    @Transactional(readOnly = true)
+    public DefensePrepResponse getDefensePrep(String username, Long projectId) {
+        User user = executionService.getUser(username);
+        StudentProfile profile = executionService.resolveStudentProfile(user);
+        executionService.getAuthorizedProject(projectId, profile, user);
+
+        ProjectDefensePrep existing = defensePrepRepository
+                .findTopByProjectIdAndStudentProfileIdOrderByGeneratedAtDesc(projectId, profile.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("No defense preparation generated yet for project " + projectId));
+        return mapDefensePrep(existing);
     }
 
     public DefensePrepResponse generateOrGetDefensePrep(String username, Long projectId) {
@@ -586,6 +626,7 @@ public class QualityDefenseService {
 
     private List<ProjectVivaQuestion> buildProjectVivaQuestions(ProjectDefensePrep prep, Project project,
                                                               String stackSummary, String effortSummary, int riskCount) {
+        String title = project.getTitle() != null ? project.getTitle() : "Your Project";
         String domain = project.getDomain() != null ? project.getDomain().getName() : "Software Engineering";
         Long pid = project.getId();
         Long spid = prep.getStudentProfile().getId();
@@ -595,121 +636,170 @@ public class QualityDefenseService {
                     .filter(pt -> pt.getTechnology() != null)
                     .map(pt -> pt.getTechnology().getName())
                     .collect(Collectors.joining(", "))
-                : "Spring Boot, React, MySQL";
+                : "your chosen technology stack";
 
-        long reqCount = requirementRepository.findEffectiveRequirements(pid, spid).size();
+        List<ProjectRequirement> requirements = requirementRepository.findEffectiveRequirements(pid, spid);
+        int reqCount = requirements.size();
+        String highlightedReqs = requirements.stream()
+                .map(r -> r.getTitle() != null && !r.getTitle().isBlank() ? r.getTitle().trim() : r.getRequirementText())
+                .filter(s -> s != null && !s.isBlank())
+                .limit(3)
+                .collect(Collectors.joining("; "));
+        String primaryReqFocus = highlightedReqs.isBlank()
+                ? (project.getFunctionalRequirements() != null && !project.getFunctionalRequirements().isBlank()
+                        ? summarizeText(project.getFunctionalRequirements(), 120)
+                        : "core functional requirements for " + title)
+                : highlightedReqs;
+
+        List<ProjectMilestone> milestones = milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(pid, spid);
+        List<ProjectTask> tasks = taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(pid, spid);
+        List<ProjectRisk> projectRisks = riskRepository.findByProjectIdOrderBySeverityDesc(pid);
+        String topRiskTitle = !projectRisks.isEmpty() && projectRisks.get(0).getTitle() != null
+                ? projectRisks.get(0).getTitle()
+                : "schedule variance and integration bottlenecks";
+
         long changeCount = changeRequestRepository != null
                 ? changeRequestRepository.findByProjectIdAndStudentProfileIdOrderByCreatedAtDesc(pid, spid).size() : 0;
         long traceLinkCount = traceabilityLinkRepository != null
                 ? traceabilityLinkRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(pid, spid).size() : 0;
 
-        String mlFacts = "ML model availability status is unverified or not trained until >= 50 verified records across two outcome classes exist.";
+        String problemFocus = project.getProblemStatement() != null && !project.getProblemStatement().isBlank()
+                ? summarizeText(project.getProblemStatement(), 140)
+                : "the core operational pain points targeted by " + title;
+        String solutionFocus = project.getProposedSolution() != null && !project.getProposedSolution().isBlank()
+                ? summarizeText(project.getProposedSolution(), 150)
+                : "the end-to-end engineering workflow implemented for " + title;
+        String dataFocus = project.getDataRequirements() != null && !project.getDataRequirements().isBlank()
+                ? summarizeText(project.getDataRequirements(), 130)
+                : "domain entities, validation keys, foreign-key relationships, and versioned audit history for " + title;
+        String securityFocus = project.getSecurityPrivacySafety() != null && !project.getSecurityPrivacySafety().isBlank()
+                ? summarizeText(project.getSecurityPrivacySafety(), 150)
+                : "Role-based access boundaries, token/credential authentication, input sanitization, and tenant/ownership isolation for " + title + ".";
+        String testingFocus = project.getTestingValidation() != null && !project.getTestingValidation().isBlank()
+                ? summarizeText(project.getTestingValidation(), 150)
+                : "Unit tests, API/service integration checks, and traceability verification across " + reqCount + " tracked requirements.";
+        String scalabilityFocus = project.getScalabilityIntegration() != null && !project.getScalabilityIntegration().isBlank()
+                ? summarizeText(project.getScalabilityIntegration(), 140)
+                : "Connection pooling, indexed queries, caching, and latency monitoring under peak load.";
+        String constraintsFocus = project.getConstraintsDependencies() != null && !project.getConstraintsDependencies().isBlank()
+                ? summarizeText(project.getConstraintsDependencies(), 140)
+                : "Hardware/runtime dependencies, data volume limits until labeled production cohorts mature, and manual peer-review boundaries.";
+
+        String mlFacts = "For " + title + ", analytical or predictive outputs must rely on validated real telemetry; predictive models are gated on verified two-class outcomes before activation.";
         if (mlModelService != null) {
             try {
                 var status = mlModelService.getModelStatus();
                 mlFacts = status.isModelAvailable()
-                        ? "Active feasibility classifier (" + status.getAlgorithm() + " " + status.getActiveVersion() + ") trained on verified two-class outcomes."
-                        : "ML training gate enforces >= 50 validated records across FEASIBLE and NOT_FEASIBLE classes; currently no trained model is active, so no fake predictions are fabricated.";
+                        ? "Active predictive classifier (" + status.getAlgorithm() + " " + status.getActiveVersion() + ") evaluates feature signals with held-out validation checks for " + title + "."
+                        : "Any supervised feasibility/predictive workflow applies strict data-gate thresholds (at least 50 verified two-class outcomes) and uses deterministic heuristics rather than fabricating predictions.";
             } catch (Exception ignored) {}
         }
 
-        String genSource = (aiProvider != null && !"none".equalsIgnoreCase(aiProvider) && geminiApiKey != null && !geminiApiKey.isBlank())
-                ? "RULE_BASED" : "RULE_BASED";
+        String genSource = "RULE_BASED";
 
         return new ArrayList<>(List.of(
                 vivaFull(prep, "INTRODUCTION", "BEGINNER",
-                        "Introduce '" + project.getTitle() + "' and explain its primary domain value in " + domain + ".",
-                        project.getDescription() != null ? project.getDescription()
-                                : "Summarize the core objective, target users, and real-world engineering workflow of the project.",
+                        "Introduce '" + title + "' and explain its primary real-world value in " + domain + ".",
+                        (project.getDescription() != null && !project.getDescription().isBlank() ? project.getDescription() + " " : "")
+                                + "Highlight target stakeholders and how " + solutionFocus + " addresses " + problemFocus + ".",
                         List.of("Project scope", "Target domain (" + domain + ")", "Primary stakeholders"),
-                        "Project Overview", "Project Entity #" + pid, genSource),
+                        title + " Overview", "Project overview & domain metadata", genSource),
 
                 vivaFull(prep, "PROBLEM_STATEMENT", "BEGINNER",
-                        "What concrete problem does '" + project.getTitle() + "' solve, and why is an engineering solution needed?",
-                        project.getProblemStatement() != null ? project.getProblemStatement()
-                                : "Explain the pain points, limitations of manual workflows, and measurable KPIs.",
+                        "What concrete problem in " + domain + " does '" + title + "' solve, and how are expected outcomes measured?",
+                        "Address: " + problemFocus + ". Expected KPIs: "
+                                + (project.getExpectedOutcomeKpis() != null && !project.getExpectedOutcomeKpis().isBlank()
+                                ? project.getExpectedOutcomeKpis()
+                                : "measurable reliability, response time, and accuracy targets."),
                         List.of("Pain point", "Target stakeholders", "Measurable KPIs"),
-                        "Problem Definition", "Project.problemStatement", genSource),
+                        "Problem & Objectives", "Problem definition & KPIs", genSource),
 
                 vivaFull(prep, "ARCHITECTURE", "INTERMEDIATE",
-                        "Explain the end-to-end system architecture of '" + project.getTitle() + "' across client, backend, database, and analytics layers.",
-                        "Layered architecture connecting React/Vite UI -> Spring Boot REST/Security API -> MySQL 8 persistence -> FastAPI ML service (when enabled). " + stackSummary,
-                        List.of("Layered architecture", "REST API contract", "MySQL persistence"),
-                        "System Architecture", "ProjectTechValidation & Stack", genSource),
+                        "Walk through the end-to-end system architecture of '" + title + "' using " + techNames + ".",
+                        "Explain component interactions across data acquisition/UI, backend application services, persistence storage, and analytics modules. " + solutionFocus + " " + stackSummary,
+                        List.of("Component architecture", "API/protocol boundaries", "Persistence and telemetry"),
+                        "System Architecture (" + domain + ")", "Architecture & technology design", genSource),
 
                 vivaFull(prep, "TECHNOLOGY_SELECTION", "INTERMEDIATE",
-                        "Why were these technologies (" + techNames + ") selected over alternatives for this project?",
-                        stackSummary + " Trade-offs include strong ecosystem maturity, type safety, relational integrity, and team skill compatibility.",
-                        List.of("Stack fit", "Skill alignment", "Architectural trade-offs"),
-                        "Technology Stack", "ProjectTechnologies & Phase 13 Validation", genSource),
+                        "Why did you select " + techNames + " for '" + title + "' instead of alternative stacks?",
+                        stackSummary + " Justify team familiarity, library ecosystem support in " + domain + ", operational cost, and integration trade-offs.",
+                        List.of("Stack fit (" + techNames + ")", "Skill alignment", "Architectural trade-offs"),
+                        "Technology Stack: " + techNames, "Project technology stack & compatibility review", genSource),
 
                 vivaFull(prep, "DATABASE_DESIGN", "INTERMEDIATE",
-                        "Describe the database schema design, normalization, foreign keys, and how requirement changes or traceability links are persisted.",
-                        "Normalized InnoDB relational tables linking projects, student_profiles, project_requirements (" + reqCount + " effective reqs), milestones/tasks, traceability_links (" + traceLinkCount + " links), and audit logs.",
-                        List.of("Foreign key constraints", "Normalization", "Audit and version history"),
-                        "MySQL Schema", "MySQL projectguard Schema", genSource),
+                        "How is data modeled and persisted for '" + title + "' (focusing on: " + primaryReqFocus + ")?",
+                        "Data model & integrity plan: " + dataFocus + " Currently tracking " + reqCount + " formal requirement(s) and " + traceLinkCount + " traceability link(s).",
+                        List.of("Schema normalization", "Foreign key integrity", "Audit and history tracking"),
+                        "Data & Storage Design", "Data requirements & relational model", genSource),
 
                 vivaFull(prep, "BACKEND_IMPLEMENTATION", "INTERMEDIATE",
-                        "Why was Spring Boot chosen for the backend, and how are service boundaries and transactions organized?",
-                        "Spring Boot 3.5 / Java 21 enforces modular Controller -> Service -> Repository separation, declarative @Transactional boundaries, Bean Validation, and global exception handling.",
-                        List.of("Service layer boundaries", "Transactional integrity", "Global exception handling"),
-                        "Spring Boot Backend", "Backend Services & Controllers", genSource),
+                        "How are core workflows and service boundaries structured in '" + title + "' to implement " + primaryReqFocus + "?",
+                        "Explain clean separation between API handlers, business rules, transaction boundaries, input validation, and structured error handling for " + title + ".",
+                        List.of("Service layer boundaries", "Transactional integrity", "Input validation and error handling"),
+                        "Core Application Modules", "Functional requirements & solution design", genSource),
 
                 vivaFull(prep, "FRONTEND_IMPLEMENTATION", "BEGINNER",
-                        "How is the frontend structured and integrated with authenticated backend APIs?",
-                        "React + Vite single-page application using protected routes, centralized Axios interceptors for JWT headers, explicit loading/empty/error states, and real backend telemetry.",
-                        List.of("Protected routes", "Axios JWT interceptor", "Loading and error states"),
-                        "React Frontend", "App.jsx & Axios Services", genSource),
+                        "How does the operator/user interface for '" + title + "' present real status without hiding errors or empty states?",
+                        "Discuss UI state management, protected views, form validation, clear loading/empty/error states, and live integration with " + title + " endpoints.",
+                        List.of("Protected routes", "Form validation", "Loading and error states"),
+                        "User Interface & Dashboard", "Frontend integration & UX design", genSource),
 
                 vivaFull(prep, "AUTH_SECURITY", "INTERMEDIATE",
-                        "How are JWT authentication, role-based access control (ADMIN vs STUDENT), and multi-user ownership isolation enforced?",
-                        "Stateless JWT verification filter (BCrypt password hashes), Spring Security RBAC guards, and service-level studentProfile ownership checks throwing AccessDeniedException on cross-user access.",
+                        "For '" + title + "', how do you protect data and enforce authentication, RBAC roles, and ownership isolation?",
+                        "Applied security controls: " + securityFocus + " Pair stateless JWT authentication / token validation with RBAC roles and strict user ownership isolation.",
                         List.of("JWT authentication", "RBAC roles", "Ownership isolation"),
-                        "SecurityConfig & JwtAuthenticationFilter", "Security Architecture", genSource),
+                        "Security & Access Boundaries", "Security, privacy & safety specification", genSource),
 
                 vivaFull(prep, "MACHINE_LEARNING", "ADVANCED",
-                        "How does the feasibility prediction pipeline work, and what safeguards prevent fabricated ML predictions?",
+                        "What data quality, validation, and guardrail rules govern analytical or predictive components in '" + title + "'?",
                         mlFacts,
-                        List.of("10 project features", "Two-class 50-record gate", "No fabricated predictions"),
-                        "ML Feasibility Service", "MlModelService / FastAPI Status", genSource),
+                        List.of("Feature quality", "Two-class validation gate", "No fabricated predictions"),
+                        "Analytics & Predictive Logic", "Data pipeline & validation rules", genSource),
 
                 vivaFull(prep, "ALGORITHMS_METHODOLOGY", "ADVANCED",
-                        "How does ProjectGuard's 5D risk analysis engine identify delays and schedule threats?",
-                        "Combines deterministic Schedule (30%), Technical (25%), Resource (15%), Requirement (15%), and Quality (15%) dimensions against actual overdue tasks, blockers, effort logs, and " + riskCount + " tracked risk(s). " + effortSummary,
-                        List.of("Five risk dimensions", "Overdue tasks and blockers", "Effort variance"),
-                        "ProjectRiskAnalysisService", "Phase 11 & 14 Telemetry", genSource),
+                        "What planning, estimation, and risk-mitigation strategies keep '" + title + "' on schedule (" + milestones.size() + " milestones, " + tasks.size() + " tasks, top risk: " + summarizeText(topRiskTitle, 60) + ")?",
+                        "Connect " + effortSummary + " with tracked execution blockers and " + riskCount + " identified risk item(s), explaining contingency plans for " + summarizeText(topRiskTitle, 80) + ".",
+                        List.of("Effort and schedule tracking", "Overdue tasks and blockers", "Risk mitigation (" + riskCount + " risks)"),
+                        "Execution & Risk Control", "Milestones, tasks & risk register", genSource),
 
                 vivaFull(prep, "TESTING", "INTERMEDIATE",
-                        "How is requirement traceability maintained (Phase 21), and how do you verify testing completeness?",
-                        "Explicit Requirement -> Design -> Implementation -> Test links (" + traceLinkCount + " recorded) identify missing coverage, untested code, and unmapped tests without auto-assuming completion.",
-                        List.of("Bidirectional links", "Missing link detection", "Test execution evidence"),
-                        "Traceability & Test Suite", "Phase 21 Traceability & JUnit/Pytest", genSource),
+                        "How do you verify '" + title + "' against its requirements (" + primaryReqFocus + ") and validate edge cases?",
+                        "Verification strategy: " + testingFocus + " Backed by " + traceLinkCount + " requirement-to-test traceability link(s).",
+                        List.of("Test strategy", "Traceability coverage", "Edge-case validation"),
+                        "Testing & Traceability", "Testing & validation strategy", genSource),
 
                 vivaFull(prep, "PERFORMANCE", "ADVANCED",
-                        "How does your architecture measure API performance and handle sudden concurrency growth?",
-                        "ApiMonitoringFilter tracks real per-endpoint latency and error rates in production, while database indexing, HikariCP connection pooling, caching, and load testing mitigate concurrency spikes.",
-                        List.of("ApiMonitoringFilter latency", "Connection pooling", "Caching and indexing"),
-                        "ApiMonitoringFilter & DB Layer", "Phase 19 Monitoring & Phase 20 Scaling", genSource),
+                        "How will '" + title + "' handle concurrency spikes, payload throughput, and latency targets using " + techNames + "?",
+                        "Scalability plan: " + scalabilityFocus,
+                        List.of("Latency budgets", "Connection and resource pooling", "Caching and indexing"),
+                        "Performance & Scalability", "Scalability & integration specification", genSource),
 
                 vivaFull(prep, "REQUIREMENT_CHANGES", "ADVANCED",
-                        "What happens in ProjectGuard when a major project requirement changes mid-execution (e.g., 100 to 10,000 concurrent users)?",
-                        "Phase 20 computes scale ratios, complexity/capability deltas, additional effort hours, schedule shift days, and technical risks (" + changeCount + " change request(s) tracked), enforces review permissions (no student self-approval), and propagates approved updates to Phase 11 tasks, Phase 14 estimates, and Phase 15 deadlines.",
-                        List.of("Scale and effort delta", "Review without self-approval", "Propagates to tasks and risks"),
-                        "ChangeImpactService", "Phase 20 Change History", genSource),
+                        "If a core requirement in '" + title + "' changes mid-project (e.g., around " + summarizeText(primaryReqFocus, 70) + "), how do you assess effort and schedule impact?",
+                        "Assess requirement delta, impacted architecture/tasks, additional effort hours, and peer-review approval before updating milestones and effort baselines (" + changeCount + " tracked change request(s)).",
+                        List.of("Impact assessment", "Effort and schedule delta", "Approval and baseline update"),
+                        "Change Impact Control", "Requirement baseline & change history", genSource),
 
                 vivaFull(prep, "LIMITATIONS", "INTERMEDIATE",
-                        "What are the honest engineering limitations of your current system?",
-                        "Without an external static-analysis engine configured, source-code quality relies on manual peer review (NOT_AVAILABLE otherwise); ML feasibility requires >= 50 verified two-class outcomes before training; and rule-based generators run transparently when no external LLM key is active.",
-                        List.of("Static analysis NOT_AVAILABLE", "ML 50-record gate", "Rule-based vs AI disclosure"),
-                        "System Boundaries", "Verified Architecture Constraints", genSource),
+                        "What are the technical limitations, assumptions, and unresolved constraints of '" + title + "'?",
+                        "Honest constraints & assumptions: " + constraintsFocus + ". Be explicit about manual verification scope, external dependencies, and data boundaries.",
+                        List.of("System assumptions", "External dependencies", "Unautomated verification bounds"),
+                        "Known Limitations", "Constraints, dependencies & assumptions", genSource),
 
                 vivaFull(prep, "FUTURE_ENHANCEMENTS", "BEGINNER",
-                        "What realistic future enhancements could extend this system post-capstone?",
-                        project.getDeploymentAcademicDepth() != null ? project.getDeploymentAcademicDepth()
-                                : "Automated CI/CD static code scanner webhooks, larger verified multi-institution ML training cohorts, and external calendar/Git integration.",
-                        List.of("CI static analysis webhook", "Larger verified dataset", "External integrations"),
-                        "Roadmap & Scalability", "Project.deploymentAcademicDepth", genSource)
+                        "Beyond the current MVP of '" + title + "', what realistic next-phase improvements would you prioritize?",
+                        project.getDeploymentAcademicDepth() != null && !project.getDeploymentAcademicDepth().isBlank()
+                                ? project.getDeploymentAcademicDepth()
+                                : "Expand automated CI/hardware regression pipelines, broaden " + domain + " field dataset validation, and add production observability for " + title + ".",
+                        List.of("CI automation", "Larger field validation cohort", "Production observability"),
+                        "Future Roadmap", "Deployment & scalability outlook", genSource)
         ));
+    }
+
+    private String summarizeText(String text, int maxLen) {
+        if (text == null) return "";
+        String clean = text.trim().replaceAll("\\s+", " ");
+        return clean.length() <= maxLen ? clean : clean.substring(0, maxLen - 3) + "...";
     }
 
     private ProjectVivaQuestion vivaFull(ProjectDefensePrep prep, String category, String difficulty, String q, String a,
@@ -829,4 +919,3 @@ public class QualityDefenseService {
         }
     }
 }
-

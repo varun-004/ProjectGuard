@@ -461,31 +461,42 @@ public class ProjectReadinessReportService {
         Optional<ProjectEffortEstimation> estOpt = effortEstimationRepository
                 .findTopByProjectIdAndStudentProfileIdOrderByEstimatedAtDesc(projectId, profileId);
         List<ProjectTask> tasks = taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(projectId, profileId);
-        if (estOpt.isPresent() || !tasks.isEmpty()) {
-            double score = 85.0;
+        if (!tasks.isEmpty()) {
             long overdue = tasks.stream().filter(t -> t.getStatus() != TaskStatus.COMPLETED
                     && t.getDueDate() != null && t.getDueDate().isBefore(java.time.LocalDate.now())).count();
             long blocked = tasks.stream().filter(t -> Boolean.TRUE.equals(t.getIsBlocked())).count();
             long completed = tasks.stream().filter(t -> t.getStatus() == TaskStatus.COMPLETED).count();
-            score -= Math.min(40.0, overdue * 12.0);
-            score -= Math.min(30.0, blocked * 10.0);
-            if (!tasks.isEmpty() && completed == tasks.size()) score = 100.0;
-            score = round1(Math.max(10.0, score));
+            double completionPct = ((double) completed / tasks.size()) * 100.0;
+            double healthyPct = ((double) Math.max(0, tasks.size() - overdue - blocked) / tasks.size()) * 100.0;
+            double score = round1(completionPct * 0.50 + healthyPct * 0.50);
             d.setScore(score);
             LocalDateTime updatedAt = estOpt.map(ProjectEffortEstimation::getEstimatedAt).orElse(LocalDateTime.now());
             d.setLastUpdatedAt(updatedAt);
             boolean stale = estOpt.isPresent() && latestChangeAt != null && estOpt.get().getEstimatedAt().isBefore(latestChangeAt);
             d.setStale(stale);
             d.setStatus(stale ? "STALE" : "AVAILABLE");
-            if (stale) d.setStaleReason("Approved change request occurred after latest effort estimation.");
+            if (stale) {
+                d.setStaleReason("Approved change request occurred after latest effort estimation.");
+                actions.add("Refresh Phase 14 Effort Estimation and Phase 15 Roadmap after approved requirement changes.");
+            }
             if (overdue >= 3) blockers.add(overdue + " overdue roadmap task(s) threatening schedule delivery.");
             d.setSummary(String.format("%d/%d tasks completed, %d overdue, %d blocked.", completed, tasks.size(), overdue, blocked));
         } else {
+            boolean stale = estOpt.isPresent() && latestChangeAt != null && estOpt.get().getEstimatedAt().isBefore(latestChangeAt);
+            d.setStale(stale);
             d.setStatus("INSUFFICIENT_DATA");
             d.setScore(null);
-            d.setSummary("No Phase 14 Effort Estimation or Phase 15 Roadmap tasks generated.");
-            missing.add("Phase 14 Effort Estimation & Phase 15 Roadmap missing.");
-            actions.add("Generate Phase 14 Effort Estimation and Phase 15 Engineering Roadmap.");
+            if (estOpt.isPresent()) {
+                d.setLastUpdatedAt(estOpt.get().getEstimatedAt());
+                d.setSummary("Effort estimation recorded, but no Phase 15 roadmap/execution tasks exist yet.");
+                if (stale) d.setStaleReason("Approved change request occurred after latest effort estimation.");
+                missing.add("Phase 15 Roadmap execution tasks missing.");
+                actions.add("Generate and track Phase 15 Roadmap tasks to evaluate timeline readiness.");
+            } else {
+                d.setSummary("No Phase 14 Effort Estimation or Phase 15 Roadmap tasks generated.");
+                missing.add("Phase 14 Effort Estimation & Phase 15 Roadmap missing.");
+                actions.add("Generate Phase 14 Effort Estimation and Phase 15 Engineering Roadmap.");
+            }
         }
         return d;
     }
@@ -570,7 +581,11 @@ public class ProjectReadinessReportService {
             d.setSummary(String.format("%d/%d requirements fully traced R->D->I->T (%.1f%%); %d unverified link(s).",
                     trace.getFullyTracedRequirementsCount(), trace.getTotalRequirementsCount(),
                     trace.getOverallTraceabilityCoveragePercentage(), trace.getUnverifiedLinksCount()));
-            if (d.getScore() < 80.0) actions.add("Complete missing R->D->I->T links in Phase 21 Traceability Matrix.");
+            if (d.getScore() < 80.0) {
+                actions.add("Complete missing R->D->I->T links in Phase 21 Traceability Matrix.");
+            } else if (trace.getUnverifiedLinksCount() > 0) {
+                actions.add("Verify all unverified traceability links in Phase 21 Traceability Matrix.");
+            }
         } else {
             d.setStatus("INSUFFICIENT_DATA");
             d.setScore(null);

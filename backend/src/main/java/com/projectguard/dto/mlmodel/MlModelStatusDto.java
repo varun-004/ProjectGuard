@@ -13,6 +13,8 @@ public class MlModelStatusDto {
     private String trainedAt;
     private String datasetFingerprint;
     private String message;
+    private Integer verifiedRecordsCount;
+    private Integer requiredRecordsCount;
 
     public MlModelStatusDto() {}
 
@@ -39,5 +41,10 @@ public class MlModelStatusDto {
 
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
-}
 
+    public Integer getVerifiedRecordsCount() { return verifiedRecordsCount; }
+    public void setVerifiedRecordsCount(Integer verifiedRecordsCount) { this.verifiedRecordsCount = verifiedRecordsCount; }
+
+    public Integer getRequiredRecordsCount() { return requiredRecordsCount; }
+    public void setRequiredRecordsCount(Integer requiredRecordsCount) { this.requiredRecordsCount = requiredRecordsCount; }
+}

@@ -33,6 +33,9 @@ public class EffortEstimationService {
     private final TechStackValidationService techStackValidationService;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TeamMemberRepository teamMemberRepository;
+
     public EffortEstimationService(ProjectRepository projectRepository,
                                    StudentProfileRepository studentProfileRepository,
                                    UserRepository userRepository,
@@ -59,12 +62,14 @@ public class EffortEstimationService {
 
         LocalDate startDate = (request != null && request.getStartDate() != null) ? request.getStartDate() : LocalDate.now();
 
-        // 1. Requirements and Features
+        // 1. Requirements and Features (never silently invent 6 requirements)
         List<ProjectRequirement> requirements = projectRequirementRepository.findByProjectId(project.getId());
-        int reqCount = requirements.isEmpty() ? 6 : requirements.size();
-        int featCount = Math.max(3, (int) Math.round(reqCount * 0.75));
+        boolean noRequirements = requirements.isEmpty();
+        int actualReqCount = requirements.size();
+        int reqCount = actualReqCount;
+        int featCount = noRequirements ? 0 : Math.max(1, (int) Math.round(reqCount * 0.75));
 
-        double rawBaseHours = (reqCount * 8.0) + (featCount * 16.0);
+        double rawBaseHours = noRequirements ? 0.0 : (reqCount * 8.0) + (featCount * 16.0);
         double baselineHours = Math.max(80.0, rawBaseHours);
 
         // 2. Complexity Multiplier
@@ -112,9 +117,22 @@ public class EffortEstimationService {
 
         // 6. Delay Factors
         List<DelayFactorDto> delayFactors = identifyDelayFactors(teamSize, weeklyHours, learningBufferHours, effectiveComplexity, featCount);
+        if (noRequirements) {
+            delayFactors.add(0, new DelayFactorDto(
+                    "No Project Requirements Recorded",
+                    "HIGH",
+                    0.0,
+                    "No formal project requirements exist yet (0 recorded). This estimate reflects only the minimum 80h baseline floor and technology learning buffer.",
+                    "Record project requirements in Traceability or Project Details for requirement-driven effort estimation."
+            ));
+        }
 
         // Assumptions
-        String assumptions = String.format("Assumes %d team member(s) dedicating %.0f hours/week (effective %.1fh/week after collaboration overhead). Complexity multiplier: %.2fx. Learning buffer: %.0fh.",
+        String reqPrefix = noRequirements
+                ? "No requirements recorded yet (applied minimum 80h baseline floor — no requirement count assumed). "
+                : String.format("Based on %d recorded project requirement(s). ", actualReqCount);
+        String assumptions = reqPrefix + String.format(
+                "Assumes %d team member(s) dedicating %.0f hours/week (effective %.1fh/week after collaboration overhead). Complexity multiplier: %.2fx. Learning buffer: %.0fh.",
                 teamSize, weeklyHours, effectiveWeeklyHours, complexityMultiplier, learningBufferHours);
 
         // Persist Estimation Record
@@ -153,6 +171,10 @@ public class EffortEstimationService {
         response.setComplexityMultiplier(complexityMultiplier);
         response.setTeamCapacityFactor(saved.getTeamCapacityFactor());
         response.setAssumptions(assumptions);
+        response.setNoRequirements(noRequirements);
+        response.setRequirementCountFallbackUsed(false);
+        response.setAssumedRequirementCount(null);
+        response.setActualRequirementCount(actualReqCount);
         response.setPhases(phases);
         response.setDelayFactors(delayFactors);
         response.setEstimatedAt(saved.getEstimatedAt());
@@ -164,16 +186,24 @@ public class EffortEstimationService {
      * Retrieves the latest effort estimation for a project and student.
      */
     @Transactional(readOnly = true)
-    public EffortEstimationResponse getLatestEffortEstimation(String username, Long projectId) {
+    public Optional<EffortEstimationResponse> findLatestEffortEstimation(String username, Long projectId) {
         User user = getUser(username);
         StudentProfile profile = resolveStudentProfile(user);
         Project project = getAuthorizedProject(projectId, profile, user);
 
-        ProjectEffortEstimation est = effortEstimationRepository
+        return effortEstimationRepository
                 .findTopByProjectIdAndStudentProfileIdOrderByEstimatedAtDesc(project.getId(), profile.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("No effort estimation found for project " + projectId));
+                .or(() -> (teamMemberRepository != null && teamMemberRepository.existsByTeamProjectIdAndUserIdAndInvitationStatus(
+                        project.getId(), user.getId(), com.projectguard.entity.enums.TeamInviteStatus.ACTIVE))
+                        ? effortEstimationRepository.findByProjectIdOrderByEstimatedAtDesc(project.getId()).stream().findFirst()
+                        : Optional.empty())
+                .map(this::mapToResponse);
+    }
 
-        return mapToResponse(est);
+    @Transactional(readOnly = true)
+    public EffortEstimationResponse getLatestEffortEstimation(String username, Long projectId) {
+        return findLatestEffortEstimation(username, projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("No effort estimation found for project " + projectId));
     }
 
     private double resolveComplexityMultiplier(String complexity) {
@@ -251,6 +281,14 @@ public class EffortEstimationService {
         res.setComplexityMultiplier(est.getComplexityMultiplier());
         res.setTeamCapacityFactor(est.getTeamCapacityFactor());
         res.setAssumptions(est.getAssumptions());
+        int actualCount = est.getProject() != null
+                ? projectRequirementRepository.findByProjectId(est.getProject().getId()).size()
+                : 0;
+        boolean noReqs = actualCount == 0;
+        res.setActualRequirementCount(actualCount);
+        res.setNoRequirements(noReqs);
+        res.setRequirementCountFallbackUsed(false);
+        res.setAssumedRequirementCount(null);
         res.setEstimatedAt(est.getEstimatedAt());
 
         try {
@@ -293,8 +331,11 @@ public class EffortEstimationService {
         if (user.getRole() == Role.ADMIN) return project;
         if (Boolean.TRUE.equals(project.getIsCatalog())) return project;
         if (project.getStudentProfile() != null && project.getStudentProfile().getId().equals(profile.getId())) return project;
+        if (teamMemberRepository != null && teamMemberRepository
+                .existsByTeamProjectIdAndUserIdAndInvitationStatus(projectId, user.getId(), com.projectguard.entity.enums.TeamInviteStatus.ACTIVE)) {
+            return project;
+        }
 
         throw new AccessDeniedException("Access denied: You do not own project " + projectId);
     }
 }
-

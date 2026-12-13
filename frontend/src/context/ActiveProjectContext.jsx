@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { AuthContext } from './AuthContext';
 import recommendationService from '../services/recommendationService';
+import teamService from '../services/teamService';
 
 export const ActiveProjectContext = createContext(null);
 
@@ -61,8 +62,23 @@ export const ActiveProjectProvider = ({ children }) => {
         setLoading(true);
         setError(null);
         try {
-            const res = await recommendationService.getRecommendations();
-            const list = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
+            const [res, teamsRes] = await Promise.all([
+                recommendationService.getRecommendations(),
+                teamService.getMyTeams().catch(() => ({ data: [] })),
+            ]);
+            const recsList = res.data?.recommendations || (Array.isArray(res.data) ? res.data : []);
+            const seenIds = new Set(recsList.map((p) => Number(p.projectId || p.id)));
+            const teamProjects = (Array.isArray(teamsRes?.data) ? teamsRes.data : [])
+                .filter((t) => t.projectId && t.currentUserInviteStatus === 'ACTIVE' && !seenIds.has(Number(t.projectId)))
+                .map((t) => {
+                    seenIds.add(Number(t.projectId));
+                    return {
+                        projectId: t.projectId,
+                        title: t.projectTitle || `Team Project #${t.projectId}`,
+                        status: `Team: ${t.name}`,
+                    };
+                });
+            const list = [...recsList, ...teamProjects];
             setProjects(list);
 
             const currentId = activeIdRef.current ?? readStoredProjectId();

@@ -131,7 +131,7 @@ const roadmapStatusBadge = (status) => {
     }
 };
 
-const ProjectPlanningRoadmap = () => {
+const ProjectPlanningRoadmap = ({ embedded = false, forcedTab = null }) => {
     const { projectId: urlProjectId } = useParams();
     const navigate = useNavigate();
     const { user } = useContext(AuthContext);
@@ -140,7 +140,13 @@ const ProjectPlanningRoadmap = () => {
     const { activeProjectId, setActiveProjectId, projects, loading: loadingProjects } = useActiveProject();
     const numericUrlId = urlProjectId ? Number(urlProjectId) : null;
     const selectedProjectId = numericUrlId || activeProjectId;
-    const [activeTab, setActiveTab] = useState('tech_validation'); // 'tech_validation' | 'effort_estimation' | 'roadmap' | 'pipeline_view'
+    const [activeTab, setActiveTab] = useState(forcedTab || 'tech_validation'); // 'tech_validation' | 'effort_estimation' | 'roadmap' | 'pipeline_view'
+
+    useEffect(() => {
+        if (forcedTab) {
+            setActiveTab(forcedTab);
+        }
+    }, [forcedTab]);
 
     // Loading & Error States
     const [loadingData, setLoadingData] = useState(false);
@@ -234,7 +240,9 @@ const ProjectPlanningRoadmap = () => {
 
     const handleProjectChange = (pid) => {
         setActiveProjectId(pid);
-        navigate(pid ? `/roadmap/${pid}` : '/roadmap');
+        if (!embedded) {
+            navigate(pid ? `/roadmap/${pid}` : '/roadmap');
+        }
     };
 
     // ─── Phase 13: Validate Tech Stack ─────────────────────────────────────────
@@ -356,8 +364,8 @@ const ProjectPlanningRoadmap = () => {
     const totalMilestonesTotal = roadmap?.totalMilestones ?? roadmap?.milestones?.length ?? 0;
 
     return (
-        <div className="space-y-6 pb-12">
-            {/* ─── Top Header & Project Selector ─── */}
+        <div className={embedded ? 'space-y-6' : 'space-y-6 pb-12'}>
+            {!embedded && (
             <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-violet-900 rounded-2xl p-6 md:p-8 text-white shadow-xl">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div>
@@ -420,6 +428,7 @@ const ProjectPlanningRoadmap = () => {
                     </Link>
                 </div>
             </div>
+            )}
 
             {/* ─── Feedback Alerts ─── */}
             {error && (
@@ -452,6 +461,7 @@ const ProjectPlanningRoadmap = () => {
             ) : (
             <>
             {/* ─── Navigation Tabs ─── */}
+            {!embedded && (
             <div className="flex border-b border-gray-200 overflow-x-auto gap-2 text-sm font-semibold">
                 <button
                     onClick={() => setActiveTab('tech_validation')}
@@ -518,6 +528,7 @@ const ProjectPlanningRoadmap = () => {
                     </button>
                 )}
             </div>
+            )}
 
             {/* ─── TAB 1: TECH STACK VALIDATION (PHASE 13) ─── */}
             {activeTab === 'tech_validation' && (
@@ -1004,7 +1015,12 @@ const ProjectPlanningRoadmap = () => {
                                 </div>
                             )}
 
-                            {/* Assumptions & Methodology Box */}
+                            {/* Assumptions & No-Requirements Disclosure */}
+                            {(effortEstimation.noRequirements || effortEstimation.actualRequirementCount === 0) && (
+                                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-900">
+                                    <strong>No requirements recorded:</strong> 0 formal project requirements exist yet for this project, so no requirement count was assumed. The minimum 80h capstone baseline floor and technology learning buffer apply. Add requirements in Traceability for requirement-driven sizing.
+                                </div>
+                            )}
                             {effortEstimation.assumptions && effortEstimation.assumptions.length > 0 && (
                                 <div className="bg-slate-50 rounded-xl p-5 border border-slate-200 text-xs text-slate-700 space-y-2">
                                     <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px]">
@@ -1095,6 +1111,11 @@ const ProjectPlanningRoadmap = () => {
                                         })()}
                                         <div className="text-xs text-gray-500">
                                             Target Completion: <strong className="text-gray-800">{roadmap.projectedCompletionDate || roadmap.targetCompletionDate || 'Pending'}</strong>
+                                            {roadmap.domainTemplateApplied && (
+                                                <span className={`ml-2 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${roadmap.genericFallbackUsed ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
+                                                    {roadmap.domainTemplateApplied}
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
 
@@ -1120,6 +1141,12 @@ const ProjectPlanningRoadmap = () => {
                                     </div>
                                 </div>
 
+                                {roadmap.effortAssumptions && (
+                                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-700 space-y-1">
+                                        <p>{roadmap.effortAssumptions}</p>
+                                    </div>
+                                )}
+
                                 {/* Progress Bar */}
                                 <div className="space-y-1">
                                     <div className="flex justify-between text-xs font-semibold">
@@ -1133,6 +1160,12 @@ const ProjectPlanningRoadmap = () => {
                                         />
                                     </div>
                                 </div>
+
+                                {(roadmap.noRequirements || roadmap.actualRequirementCount === 0) && (
+                                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                                        <strong>No requirements recorded:</strong> Roadmap effort aligns with the minimum baseline floor until formal requirements are added.
+                                    </div>
+                                )}
 
                                 {/* Next Actionable Task Highlight */}
                                 {roadmap.nextActionableTask && (
@@ -1401,6 +1434,7 @@ const ProjectPlanningRoadmap = () => {
             )}
 
             {/* Next Step Journey Card */}
+            {!embedded && (
             <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
@@ -1417,6 +1451,7 @@ const ProjectPlanningRoadmap = () => {
                     <span>→</span>
                 </Link>
             </div>
+            )}
         </div>
     );
 };

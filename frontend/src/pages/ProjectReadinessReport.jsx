@@ -48,7 +48,7 @@ const resolveFixLink = (text, projectId) => {
   return null;
 };
 
-export default function ProjectReadinessReport() {
+export default function ProjectReadinessReport({ embedded = false }) {
   const { user } = useContext(AuthContext);
   const isAdmin = user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN';
   const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
@@ -163,14 +163,21 @@ export default function ProjectReadinessReport() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto p-4">
+    <div className={embedded ? '' : 'max-w-7xl mx-auto p-4'}>
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6 print:hidden">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">📜 Unified Project Readiness Report</h1>
-          <p className="text-gray-500 text-sm mt-1">
-            Integrates Phases 7, 10, 11, 13, 14, 15, 20, 21, 22 & 23 into a weighted verdict without hiding missing or stale evidence.
-          </p>
-        </div>
+        {!embedded ? (
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">📜 Unified Project Readiness Report</h1>
+            <p className="text-gray-500 text-sm mt-1">
+              Integrates Phases 7, 10, 11, 13, 14, 15, 20, 21, 22 & 23 into a weighted verdict without hiding missing or stale evidence.
+            </p>
+          </div>
+        ) : (
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Unified Project Readiness Report</h2>
+            <p className="text-xs text-gray-500 mt-0.5">Generates persisted readiness snapshots and downloadable PDF reports.</p>
+          </div>
+        )}
         {report && (
           <div className="flex gap-2">
             <button onClick={() => window.print()}
@@ -189,9 +196,11 @@ export default function ProjectReadinessReport() {
       {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm print:hidden">{success}</div>}
 
       <div className="bg-white rounded-xl shadow-sm border p-4 mb-6 flex flex-wrap gap-3 items-end print:hidden">
-        <div className="flex-1 min-w-64">
-          <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
-        </div>
+        {!embedded && (
+          <div className="flex-1 min-w-64">
+            <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
+          </div>
+        )}
         {selectedProjectId && (
           <button onClick={handleGenerate} disabled={generating}
             className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-60">
@@ -406,6 +415,7 @@ export default function ProjectReadinessReport() {
       )}
 
       {/* Next Step Journey Card */}
+      {!embedded && (
       <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
@@ -422,6 +432,7 @@ export default function ProjectReadinessReport() {
           <span>→</span>
         </Link>
       </div>
+      )}
     </div>
   );
 }

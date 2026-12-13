@@ -6,6 +6,7 @@ import com.projectguard.entity.enums.MilestoneStatus;
 import com.projectguard.entity.enums.Role;
 import com.projectguard.entity.enums.TaskStatus;
 import com.projectguard.entity.enums.TeamInviteStatus;
+import com.projectguard.entity.enums.TeamRole;
 import com.projectguard.exception.BadRequestException;
 import com.projectguard.exception.ResourceNotFoundException;
 import com.projectguard.repository.*;
@@ -63,6 +64,7 @@ public class ProjectExecutionService {
         ProjectMilestone milestone = new ProjectMilestone();
         milestone.setProject(project);
         milestone.setStudentProfile(profile);
+        milestone.setTeam(resolveActiveTeamForProject(projectId, user));
         milestone.setTitle(request.getTitle().trim());
         milestone.setDescription(request.getDescription());
         milestone.setOrderIndex(request.getOrderIndex() != null ? request.getOrderIndex() : (int) milestoneRepository.countByProjectId(projectId) + 1);
@@ -83,9 +85,7 @@ public class ProjectExecutionService {
         StudentProfile profile = user.getRole() == Role.ADMIN ? null : resolveStudentProfile(user);
         Project project = getAuthorizedProject(projectId, profile, user);
 
-        List<ProjectMilestone> milestones = profile != null
-                ? milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(project.getId(), profile.getId())
-                : milestoneRepository.findByProjectIdOrderByOrderIndexAsc(project.getId());
+        List<ProjectMilestone> milestones = resolveVisibleMilestones(project.getId(), profile, user);
         return milestones.stream()
                 .map(m -> mapToMilestoneResponse(m, true))
                 .collect(Collectors.toList());
@@ -164,6 +164,9 @@ public class ProjectExecutionService {
         task.setMilestone(milestone);
         task.setProject(milestone.getProject());
         task.setStudentProfile(profile);
+        task.setTeam(milestone.getTeam() != null
+                ? milestone.getTeam()
+                : resolveActiveTeamForProject(milestone.getProject().getId(), user));
         task.setTitle(request.getTitle().trim());
         task.setDescription(request.getDescription());
         task.setPriority(request.getPriority() != null ? request.getPriority() : com.projectguard.entity.enums.TaskPriority.MEDIUM);
@@ -206,9 +209,7 @@ public class ProjectExecutionService {
         StudentProfile profile = user.getRole() == Role.ADMIN ? null : resolveStudentProfile(user);
         Project project = getAuthorizedProject(projectId, profile, user);
 
-        List<ProjectTask> tasks = profile != null
-                ? taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(project.getId(), profile.getId())
-                : taskRepository.findByProjectIdOrderByDueDateAsc(project.getId());
+        List<ProjectTask> tasks = resolveVisibleTasks(project.getId(), profile, user);
         return tasks.stream().map(this::mapToTaskResponse).collect(Collectors.toList());
     }
 
@@ -335,12 +336,8 @@ public class ProjectExecutionService {
         StudentProfile profile = user.getRole() == Role.ADMIN ? null : resolveStudentProfile(user);
         Project project = getAuthorizedProject(projectId, profile, user);
 
-        List<ProjectMilestone> milestones = profile != null
-                ? milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(projectId, profile.getId())
-                : milestoneRepository.findByProjectIdOrderByOrderIndexAsc(projectId);
-        List<ProjectTask> tasks = profile != null
-                ? taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(projectId, profile.getId())
-                : taskRepository.findByProjectIdOrderByDueDateAsc(projectId);
+        List<ProjectMilestone> milestones = resolveVisibleMilestones(projectId, profile, user);
+        List<ProjectTask> tasks = resolveVisibleTasks(projectId, profile, user);
 
         int totalMilestones = milestones.size();
         int completedMilestones = (int) milestones.stream().filter(m -> m.getStatus() == MilestoneStatus.COMPLETED).count();
@@ -416,12 +413,8 @@ public class ProjectExecutionService {
         StudentProfile profile = user.getRole() == Role.ADMIN ? null : resolveStudentProfile(user);
         Project project = getAuthorizedProject(projectId, profile, user);
 
-        List<ProjectMilestone> milestones = profile != null
-                ? milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(projectId, profile.getId())
-                : milestoneRepository.findByProjectIdOrderByOrderIndexAsc(projectId);
-        List<ProjectTask> tasks = profile != null
-                ? taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(projectId, profile.getId())
-                : taskRepository.findByProjectIdOrderByDueDateAsc(projectId);
+        List<ProjectMilestone> milestones = resolveVisibleMilestones(projectId, profile, user);
+        List<ProjectTask> tasks = resolveVisibleTasks(projectId, profile, user);
         return generateTimeline(milestones, tasks);
     }
 
@@ -533,6 +526,64 @@ public class ProjectExecutionService {
         throw new AccessDeniedException("You do not have authorization to access project " + projectId);
     }
 
+    public ProjectTeam resolveActiveTeamForProject(Long projectId, User user) {
+        if (teamMemberRepository == null || user == null) return null;
+        return teamMemberRepository.findByUserIdAndInvitationStatus(user.getId(), TeamInviteStatus.ACTIVE).stream()
+                .map(TeamMember::getTeam)
+                .filter(Objects::nonNull)
+                .filter(t -> t.getProject() != null && t.getProject().getId().equals(projectId))
+                .findFirst()
+                .orElse(null);
+    }
+
+    public List<ProjectMilestone> resolveVisibleMilestones(Long projectId, StudentProfile profile, User user) {
+        if (profile == null) {
+            return milestoneRepository.findByProjectIdOrderByOrderIndexAsc(projectId);
+        }
+        ProjectTeam activeTeam = resolveActiveTeamForProject(projectId, user);
+        if (activeTeam == null) {
+            return milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(projectId, profile.getId());
+        }
+        Set<Long> memberProfileIds = collectTeamProfileIds(activeTeam, profile);
+        return milestoneRepository.findByProjectIdOrderByOrderIndexAsc(projectId).stream()
+                .filter(m -> (m.getTeam() != null && m.getTeam().getId().equals(activeTeam.getId()))
+                        || (m.getTeam() == null && m.getStudentProfile() != null && memberProfileIds.contains(m.getStudentProfile().getId())))
+                .collect(Collectors.toList());
+    }
+
+    public List<ProjectTask> resolveVisibleTasks(Long projectId, StudentProfile profile, User user) {
+        if (profile == null) {
+            return taskRepository.findByProjectIdOrderByDueDateAsc(projectId);
+        }
+        ProjectTeam activeTeam = resolveActiveTeamForProject(projectId, user);
+        if (activeTeam == null) {
+            return taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(projectId, profile.getId());
+        }
+        Set<Long> memberProfileIds = collectTeamProfileIds(activeTeam, profile);
+        return taskRepository.findByProjectIdOrderByDueDateAsc(projectId).stream()
+                .filter(t -> (t.getTeam() != null && t.getTeam().getId().equals(activeTeam.getId()))
+                        || (t.getTeam() == null && t.getStudentProfile() != null && memberProfileIds.contains(t.getStudentProfile().getId())))
+                .collect(Collectors.toList());
+    }
+
+    private Set<Long> collectTeamProfileIds(ProjectTeam team, StudentProfile currentProfile) {
+        Set<Long> ids = new HashSet<>();
+        if (currentProfile != null && currentProfile.getId() != null) {
+            ids.add(currentProfile.getId());
+        }
+        if (team.getCreatedBy() != null && team.getCreatedBy().getStudentProfile() != null) {
+            ids.add(team.getCreatedBy().getStudentProfile().getId());
+        }
+        if (teamMemberRepository != null) {
+            for (TeamMember tm : teamMemberRepository.findByTeamIdOrderByCreatedAtAsc(team.getId())) {
+                if (tm.getInvitationStatus() == TeamInviteStatus.ACTIVE && tm.getStudentProfile() != null) {
+                    ids.add(tm.getStudentProfile().getId());
+                }
+            }
+        }
+        return ids;
+    }
+
     private boolean isActiveTeamMember(ProjectTeam team, User user) {
         if (team == null || teamMemberRepository == null) return false;
         return teamMemberRepository.findByTeamIdAndUserId(team.getId(), user.getId())
@@ -540,11 +591,40 @@ public class ProjectExecutionService {
                 .orElse(false);
     }
 
+    private Optional<TeamMember> findActiveTeamMemberForWork(ProjectTeam explicitTeam, Long projectId, StudentProfile ownerProfile, User user) {
+        if (teamMemberRepository == null || user == null) return Optional.empty();
+        if (explicitTeam != null) {
+            return teamMemberRepository.findByTeamIdAndUserId(explicitTeam.getId(), user.getId())
+                    .filter(m -> m.getInvitationStatus() == TeamInviteStatus.ACTIVE);
+        }
+        if (projectId == null) return Optional.empty();
+        ProjectTeam activeTeam = resolveActiveTeamForProject(projectId, user);
+        if (activeTeam == null) return Optional.empty();
+        Set<Long> memberProfileIds = collectTeamProfileIds(activeTeam, null);
+        if (ownerProfile != null && memberProfileIds.contains(ownerProfile.getId())) {
+            return teamMemberRepository.findByTeamIdAndUserId(activeTeam.getId(), user.getId())
+                    .filter(m -> m.getInvitationStatus() == TeamInviteStatus.ACTIVE);
+        }
+        return Optional.empty();
+    }
+
     private void validateMilestoneOwnership(ProjectMilestone milestone, User user) {
         if (user.getRole() == Role.ADMIN) return;
         StudentProfile profile = resolveStudentProfile(user);
         if (milestone.getStudentProfile().getId().equals(profile.getId())) return;
-        if (isActiveTeamMember(milestone.getTeam(), user)) return;
+        Optional<TeamMember> tm = findActiveTeamMemberForWork(
+                milestone.getTeam(),
+                milestone.getProject() != null ? milestone.getProject().getId() : null,
+                milestone.getStudentProfile(),
+                user);
+        if (tm.isPresent()) {
+            TeamRole role = tm.get().getTeamRole();
+            if (role == TeamRole.LEAD || role == TeamRole.DEVELOPER || role == TeamRole.TESTER
+                    || (milestone.getAssignedTo() != null && milestone.getAssignedTo().getId().equals(user.getId()))) {
+                return;
+            }
+            throw new AccessDeniedException("Your team role is read-only for unassigned milestone updates.");
+        }
         throw new AccessDeniedException("Access denied: You do not own milestone " + milestone.getId());
     }
 
@@ -552,8 +632,12 @@ public class ProjectExecutionService {
         if (user.getRole() == Role.ADMIN) return;
         StudentProfile profile = resolveStudentProfile(user);
         if (milestone.getStudentProfile().getId().equals(profile.getId())) return;
-        if (isActiveTeamMember(milestone.getTeam(), user)) return;
-        if (Boolean.TRUE.equals(milestone.getProject().getIsCatalog())) return;
+        if (findActiveTeamMemberForWork(
+                milestone.getTeam(),
+                milestone.getProject() != null ? milestone.getProject().getId() : null,
+                milestone.getStudentProfile(),
+                user).isPresent()) return;
+        if (milestone.getProject() != null && Boolean.TRUE.equals(milestone.getProject().getIsCatalog())) return;
         throw new AccessDeniedException("Access denied: You do not have access to milestone " + milestone.getId());
     }
 
@@ -562,7 +646,18 @@ public class ProjectExecutionService {
         StudentProfile profile = resolveStudentProfile(user);
         if (task.getStudentProfile().getId().equals(profile.getId())) return;
         if (task.getAssignedTo() != null && task.getAssignedTo().getId().equals(user.getId())) return;
-        if (isActiveTeamMember(task.getTeam(), user)) return;
+        Optional<TeamMember> tm = findActiveTeamMemberForWork(
+                task.getTeam(),
+                task.getProject() != null ? task.getProject().getId() : null,
+                task.getStudentProfile(),
+                user);
+        if (tm.isPresent()) {
+            TeamRole role = tm.get().getTeamRole();
+            if (role == TeamRole.LEAD || role == TeamRole.DEVELOPER || role == TeamRole.TESTER) {
+                return;
+            }
+            throw new AccessDeniedException("Your team role is read-only for unassigned task updates.");
+        }
         throw new AccessDeniedException("Access denied: You do not own task " + task.getId());
     }
 
@@ -570,8 +665,12 @@ public class ProjectExecutionService {
         if (user.getRole() == Role.ADMIN) return;
         StudentProfile profile = resolveStudentProfile(user);
         if (task.getStudentProfile().getId().equals(profile.getId())) return;
-        if (isActiveTeamMember(task.getTeam(), user)) return;
-        if (Boolean.TRUE.equals(task.getProject().getIsCatalog())) return;
+        if (findActiveTeamMemberForWork(
+                task.getTeam(),
+                task.getProject() != null ? task.getProject().getId() : null,
+                task.getStudentProfile(),
+                user).isPresent()) return;
+        if (task.getProject() != null && Boolean.TRUE.equals(task.getProject().getIsCatalog())) return;
         throw new AccessDeniedException("Access denied: You do not have access to task " + task.getId());
     }
 
@@ -675,8 +774,13 @@ public class ProjectExecutionService {
         res.setHoursSpent(l.getHoursSpent());
         res.setLogDate(l.getLogDate());
         res.setDescription(l.getDescription());
+        if (l.getStudentProfile() != null && l.getStudentProfile().getUser() != null) {
+            User logger = l.getStudentProfile().getUser();
+            res.setLoggedByUserId(logger.getId());
+            res.setLoggedByUsername(logger.getUsername());
+            res.setLoggedByName(logger.getName() != null ? logger.getName() : logger.getUsername());
+        }
         res.setCreatedAt(l.getCreatedAt());
         return res;
     }
 }
-

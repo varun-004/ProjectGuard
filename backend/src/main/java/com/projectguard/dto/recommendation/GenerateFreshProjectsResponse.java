@@ -19,6 +19,7 @@ public class GenerateFreshProjectsResponse {
     private int requestedCount;
     private int generatedCount;
     private int savedCount;
+    private int rejectedCount;
 
     /** Human-readable note about this generation run. */
     private String message;
@@ -33,6 +34,37 @@ public class GenerateFreshProjectsResponse {
 
     /** Scored recommendation responses, ranked by the existing RecommendationEngineService. */
     private List<ProjectRecommendationResponse> recommendations = new ArrayList<>();
+
+    /** Generated project ideas rejected by the quality gate (with reasons). */
+    private List<RejectedIdeaDto> rejectedIdeas = new ArrayList<>();
+
+    public static class RejectedIdeaDto {
+        private String title;
+        private double qualityScore;
+        private String summary;
+        private List<String> reasons = new ArrayList<>();
+
+        public RejectedIdeaDto() {}
+
+        public RejectedIdeaDto(String title, double qualityScore, String summary, List<String> reasons) {
+            this.title = title;
+            this.qualityScore = qualityScore;
+            this.summary = summary;
+            this.reasons = reasons != null ? new ArrayList<>(reasons) : new ArrayList<>();
+        }
+
+        public String getTitle() { return title; }
+        public void setTitle(String title) { this.title = title; }
+
+        public double getQualityScore() { return qualityScore; }
+        public void setQualityScore(double qualityScore) { this.qualityScore = qualityScore; }
+
+        public String getSummary() { return summary; }
+        public void setSummary(String summary) { this.summary = summary; }
+
+        public List<String> getReasons() { return reasons; }
+        public void setReasons(List<String> reasons) { this.reasons = reasons; }
+    }
 
     public GenerateFreshProjectsResponse() {
     }
@@ -61,6 +93,9 @@ public class GenerateFreshProjectsResponse {
     public int getSavedCount() { return savedCount; }
     public void setSavedCount(int savedCount) { this.savedCount = savedCount; }
 
+    public int getRejectedCount() { return rejectedCount; }
+    public void setRejectedCount(int rejectedCount) { this.rejectedCount = rejectedCount; }
+
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
 
@@ -76,5 +111,10 @@ public class GenerateFreshProjectsResponse {
     public List<ProjectRecommendationResponse> getRecommendations() { return recommendations; }
     public void setRecommendations(List<ProjectRecommendationResponse> recommendations) {
         this.recommendations = recommendations;
+    }
+
+    public List<RejectedIdeaDto> getRejectedIdeas() { return rejectedIdeas; }
+    public void setRejectedIdeas(List<RejectedIdeaDto> rejectedIdeas) {
+        this.rejectedIdeas = rejectedIdeas != null ? rejectedIdeas : new ArrayList<>();
     }
 }

@@ -76,12 +76,17 @@ public class ProjectRiskAnalysisService {
         StudentProfile profile = resolveProfileForProject(projectId, user);
         Project project = executionService.getAuthorizedProject(projectId, profile, user);
 
-        List<ProjectMilestone> milestones = profile != null
-                ? milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(projectId, profile.getId())
-                : milestoneRepository.findByProjectIdOrderByOrderIndexAsc(projectId);
-        List<ProjectTask> tasks = profile != null
-                ? taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(projectId, profile.getId())
-                : taskRepository.findByProjectIdOrderByDueDateAsc(projectId);
+        boolean hasActiveTeam = executionService.resolveActiveTeamForProject(projectId, user) != null;
+        List<ProjectMilestone> milestones = hasActiveTeam
+                ? executionService.resolveVisibleMilestones(projectId, profile, user)
+                : (profile != null
+                        ? milestoneRepository.findByProjectIdAndStudentProfileIdOrderByOrderIndexAsc(projectId, profile.getId())
+                        : milestoneRepository.findByProjectIdOrderByOrderIndexAsc(projectId));
+        List<ProjectTask> tasks = hasActiveTeam
+                ? executionService.resolveVisibleTasks(projectId, profile, user)
+                : (profile != null
+                        ? taskRepository.findByProjectIdAndStudentProfileIdOrderByDueDateAsc(projectId, profile.getId())
+                        : taskRepository.findByProjectIdOrderByDueDateAsc(projectId));
 
         // 1. Gather Project & Student Context
         Double skillGap = mlDatasetService.calculateSkillGap(profile, project);

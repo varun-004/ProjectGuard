@@ -76,7 +76,7 @@ const ProjectDetailModal = ({ project, onClose }) => {
 
     return (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 animate-fadeIn">
-            <div 
+            <div
                 className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden transform transition-all"
                 role="dialog"
                 aria-modal="true"
@@ -104,7 +104,7 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
                                     : 'bg-gray-700/60 text-gray-300 border-gray-500/40'
                             }`}>
-                                Quality Score: {project.qualityScore != null ? `${Math.round(project.qualityScore)}/100` : 'Not evaluated'}
+                                Quality Score: {project.qualityScore != null ? `${Math.round(project.qualityScore)}/100` : 'Not available'}
                             </span>
                             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-white/90">
                                 {project.domainName || 'General Engineering'}
@@ -125,7 +125,7 @@ const ProjectDetailModal = ({ project, onClose }) => {
 
                 {/* Modal Body */}
                 <div className="overflow-y-auto p-6 space-y-6 text-sm text-gray-700 divide-y divide-gray-100">
-                    
+
                     {/* Compatibility & Score Explanation Banner */}
                     <div className="bg-indigo-50/80 border border-indigo-100 rounded-xl p-4 space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -139,7 +139,7 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                         ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
                                         : 'bg-gray-100 text-gray-600 border-gray-200'
                                 }`}>
-                                    Feasibility: {project.feasibilityScore != null ? `${Math.round(project.feasibilityScore)}%` : 'Not evaluated'}
+                                    Feasibility: {project.feasibilityScore != null ? `${Math.round(project.feasibilityScore)}%` : 'Not available'}
                                 </span>
                                 <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-900 text-white shadow-sm">
                                     Overall: {Math.round(project.matchScore)}% Match
@@ -323,7 +323,7 @@ const ProjectDetailModal = ({ project, onClose }) => {
                                     {project.identifiedGaps.map((gap, i) => (
                                         <li key={i} className="flex items-start justify-between gap-2">
                                             <Link
-                                                to="/learning"
+                                                to="/plan?tab=learning"
                                                 onClick={onClose}
                                                 className="flex items-start gap-2 text-amber-950 hover:text-indigo-700 hover:underline font-medium transition-colors"
                                             >
@@ -646,7 +646,7 @@ const ProjectRecommendations = () => {
                     };
                 });
 
-                if (freshData.savedCount === freshData.requestedCount) {
+                if (freshData.savedCount === freshData.requestedCount && !(freshData.rejectedIdeas?.length > 0)) {
                     setGenerationStatus({
                         type: 'SUCCESS',
                         title: 'Recommendations Generated Successfully',
@@ -656,9 +656,19 @@ const ProjectRecommendations = () => {
                     setGenerationStatus({
                         type: 'PARTIAL',
                         title: 'Partial Generation Success',
-                        message: freshData.message
+                        message: freshData.message,
+                        errorDetail: freshData.errorDetail,
+                        rejectedIdeas: freshData.rejectedIdeas || []
                     });
                 }
+            } else if (freshData.geminiContributed && freshData.rejectedIdeas?.length > 0) {
+                setGenerationStatus({
+                    type: 'ERROR',
+                    title: 'Generated Ideas Did Not Pass Quality Gate',
+                    message: freshData.message || 'Generated ideas did not meet quality gate checks.',
+                    errorDetail: freshData.errorDetail,
+                    rejectedIdeas: freshData.rejectedIdeas
+                });
             } else if (freshData.geminiContributed && freshData.recommendations?.length === 0) {
                 setGenerationStatus({
                     type: 'DUPLICATE',
@@ -789,8 +799,15 @@ const ProjectRecommendations = () => {
                         <span className="text-sm sm:text-base font-bold text-white">
                             Fresh AI Project Generation
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                            {isExternalAiAvailable ? 'AI-assisted generation' : 'Domain-grounded synthesis'}
+                        <span
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30"
+                            title={data?.aiConfigurationStatus || ''}
+                        >
+                            {data?.aiConfigurationStatus
+                                ? (isExternalAiAvailable
+                                    ? data.aiConfigurationStatus
+                                    : 'AI provider disabled — external LLM unavailable')
+                                : 'AI provider status loading'}
                         </span>
                     </div>
                     <p className="text-xs text-violet-200/70">
@@ -884,6 +901,28 @@ const ProjectRecommendations = () => {
                                 <p className="font-mono text-[11px] opacity-75 bg-black/20 p-2 rounded-lg mt-1">
                                     Detail: {generationStatus.errorDetail}
                                 </p>
+                            )}
+                            {generationStatus.rejectedIdeas && generationStatus.rejectedIdeas.length > 0 && (
+                                <div className="mt-2 space-y-1.5 bg-black/20 p-2.5 rounded-lg">
+                                    <p className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
+                                        Quality Gate Feedback ({generationStatus.rejectedIdeas.length} rejected)
+                                    </p>
+                                    {generationStatus.rejectedIdeas.map((rej, idx) => (
+                                        <div key={idx} className="text-[11px] border-t border-white/10 pt-1 first:border-t-0 first:pt-0">
+                                            <span className="font-semibold text-white">{rej.title}</span>
+                                            {typeof rej.qualityScore === 'number' && rej.qualityScore > 0 && (
+                                                <span className="text-amber-300 ml-1.5">({Math.round(rej.qualityScore)}/100)</span>
+                                            )}
+                                            {rej.reasons && rej.reasons.length > 0 && (
+                                                <ul className="list-disc pl-4 mt-0.5 space-y-0.5 opacity-85">
+                                                    {rej.reasons.map((r, rIdx) => (
+                                                        <li key={rIdx}>{r}</li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
                             )}
                         </div>
                     </div>
@@ -1049,7 +1088,7 @@ const ProjectRecommendations = () => {
                 <div className="space-y-6">
                     <div className="flex items-center justify-between text-xs text-gray-500 px-1">
                         <span>Showing <strong>{filteredList.length}</strong> vetted real-world project recommendations</span>
-                        <span>Quality Gate: 100% Passed</span>
+                        <span>{filteredList.every(p => p.qualityApproved) ? 'Quality gate verified for shown results' : 'Quality status shown per project'}</span>
                     </div>
 
                     {filteredList.map((item) => (
@@ -1101,11 +1140,11 @@ const ProjectRecommendations = () => {
                                     }`}>
                                         <span>Feasibility:</span>
                                         <span className="font-extrabold">
-                                            {item.feasibilityScore != null ? `${Math.round(item.feasibilityScore)}%` : 'Not evaluated'}
+                                            {item.feasibilityScore != null ? `${Math.round(item.feasibilityScore)}%` : 'Not available'}
                                         </span>
                                     </div>
                                     <span className="inline-block w-full text-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-gray-100 text-gray-600">
-                                        Quality: {item.qualityScore != null ? `${Math.round(item.qualityScore)}/100` : 'Not evaluated'}
+                                        Quality: {item.qualityScore != null ? `${Math.round(item.qualityScore)}/100` : 'Not available'}
                                     </span>
                                 </div>
                             </div>

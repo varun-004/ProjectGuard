@@ -325,6 +325,8 @@ const ProfileForm = ({
     const [allSkills,          setAllSkills]          = useState([]);
     const [isLoadingTechs,     setIsLoadingTechs]     = useState(false);
     const [isLoadingSkills,    setIsLoadingSkills]    = useState(false);
+    const [techLoadError,      setTechLoadError]      = useState(null);
+    const [skillsLoadError,    setSkillsLoadError]    = useState(null);
 
     // Photo state
     const [photoPreview, setPhotoPreview] = useState(initialData?.photoUrl || null);
@@ -333,26 +335,42 @@ const ProfileForm = ({
 
     // On mount (edit mode): if domain is already set, load its technologies.
     useEffect(() => {
-        if (initialDomainId) {
-            setIsLoadingTechs(true);
-            studentService.getTechnologiesByDomain(initialDomainId)
-                .then(res => setTechnologies(res.data || []))
-                .catch(() => setTechnologies([]))
-                .finally(() => setIsLoadingTechs(false));
-        }
+        if (!initialDomainId) return;
+        let cancelled = false;
+        setIsLoadingTechs(true);
+        setTechLoadError(null);
+        studentService.getTechnologiesByDomain(initialDomainId)
+            .then(res => { if (!cancelled) setTechnologies(res.data || []); })
+            .catch(err => {
+                if (!cancelled) {
+                    setTechnologies([]);
+                    setTechLoadError(err.response?.data?.message || 'Failed to load technologies for selected domain.');
+                }
+            })
+            .finally(() => { if (!cancelled) setIsLoadingTechs(false); });
+        return () => { cancelled = true; };
     }, []);
 
     // Load skills when technology changes
     useEffect(() => {
-        if (selectedTechnologyId) {
-            setIsLoadingSkills(true);
-            studentService.getSkillsByTechnology(selectedTechnologyId)
-                .then(res => setAllSkills(res.data || []))
-                .catch(() => setAllSkills([]))
-                .finally(() => setIsLoadingSkills(false));
-        } else {
+        if (!selectedTechnologyId) {
             setAllSkills([]);
+            setSkillsLoadError(null);
+            return;
         }
+        let cancelled = false;
+        setIsLoadingSkills(true);
+        setSkillsLoadError(null);
+        studentService.getSkillsByTechnology(selectedTechnologyId)
+            .then(res => { if (!cancelled) setAllSkills(res.data || []); })
+            .catch(err => {
+                if (!cancelled) {
+                    setAllSkills([]);
+                    setSkillsLoadError(err.response?.data?.message || 'Failed to load skills for selected technology.');
+                }
+            })
+            .finally(() => { if (!cancelled) setIsLoadingSkills(false); });
+        return () => { cancelled = true; };
     }, [selectedTechnologyId]);
 
     const handlePhotoSelect = (e) => {
@@ -583,6 +601,11 @@ const ProfileForm = ({
                             <option key={tech.id} value={tech.id}>{tech.name}</option>
                         ))}
                     </FormSelect>
+                    {(techLoadError || skillsLoadError) && (
+                        <div className="sm:col-span-2 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" role="alert">
+                            {techLoadError || skillsLoadError}
+                        </div>
+                    )}
                 </div>
             </SectionCard>
 
@@ -806,55 +829,62 @@ const StudentProfilePage = () => {
     const [toast,            setToast]            = useState(null);
     const [isSubmitting,     setIsSubmitting]     = useState(false);
     const [isLoadingDomains, setIsLoadingDomains] = useState(false);
+    const [loadError,        setLoadError]        = useState(null);
 
     const showToast = (message, type = 'success') => setToast({ message, type });
 
     // ─── Load branches + profile ───────────────────────────────────────────────
 
-    useEffect(() => {
-        const loadData = async () => {
-            // Load branches
-            try {
-                const branchRes = await studentService.getBranches();
-                setBranches(branchRes.data || []);
-            } catch (err) {
-                console.error('Failed to load branches:', err);
-                showToast('Failed to load engineering branches', 'error');
-            }
+    const loadProfilePageData = React.useCallback(async (isCancelled = () => false) => {
+        setMode('loading');
+        setLoadError(null);
+        // Load branches
+        try {
+            const branchRes = await studentService.getBranches();
+            if (!isCancelled()) setBranches(branchRes.data || []);
+        } catch (err) {
+            console.error('Failed to load branches:', err);
+            if (!isCancelled()) showToast('Failed to load engineering branches', 'error');
+        }
 
-            // Load current profile
-            try {
-                const profileRes = await studentService.getMyProfile();
-                const existingProfile = profileRes.data;
-                setProfile(existingProfile);
+        // Load current profile
+        try {
+            const profileRes = await studentService.getMyProfile();
+            if (isCancelled()) return;
+            const existingProfile = profileRes.data;
+            setProfile(existingProfile);
 
-                const branchId = existingProfile?.branchId || existingProfile?.branch?.id;
-                if (branchId) {
-                    try {
-                        setIsLoadingDomains(true);
-                        const domainRes = await studentService.getDomainsByBranch(branchId);
-                        setDomains(domainRes.data || []);
-                    } catch {
-                        showToast('Failed to load project domains', 'error');
-                    } finally {
-                        setIsLoadingDomains(false);
-                    }
-                }
-
-                setMode('view');
-            } catch (err) {
-                if (err.response?.status === 400 || err.response?.status === 404) {
-                    setMode('create');
-                } else {
-                    console.error('Failed to load profile:', err);
-                    showToast('Failed to load profile', 'error');
-                    setMode('create');
+            const branchId = existingProfile?.branchId || existingProfile?.branch?.id;
+            if (branchId) {
+                try {
+                    setIsLoadingDomains(true);
+                    const domainRes = await studentService.getDomainsByBranch(branchId);
+                    if (!isCancelled()) setDomains(domainRes.data || []);
+                } catch {
+                    if (!isCancelled()) showToast('Failed to load project domains', 'error');
+                } finally {
+                    if (!isCancelled()) setIsLoadingDomains(false);
                 }
             }
-        };
 
-        loadData();
+            if (!isCancelled()) setMode('view');
+        } catch (err) {
+            if (isCancelled()) return;
+            if (err.response?.status === 400 || err.response?.status === 404) {
+                setMode('create');
+            } else {
+                console.error('Failed to load profile:', err);
+                setLoadError(err.response?.data?.message || err.message || 'Failed to load your student profile.');
+                setMode('error');
+            }
+        }
     }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        loadProfilePageData(() => cancelled);
+        return () => { cancelled = true; };
+    }, [loadProfilePageData]);
 
     // ─── Branch → Domain ──────────────────────────────────────────────────────
 
@@ -969,6 +999,21 @@ const StudentProfilePage = () => {
                         </svg>
                         <span className="text-sm font-medium">Loading profile…</span>
                     </div>
+                </div>
+            )}
+
+            {/* Error State */}
+            {mode === 'error' && (
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-8 text-center space-y-3" role="alert">
+                    <h2 className="text-base font-bold text-red-900">Unable to load your profile</h2>
+                    <p className="text-sm text-red-700">{loadError || 'An unexpected error occurred while fetching your profile.'}</p>
+                    <button
+                        type="button"
+                        onClick={() => loadProfilePageData()}
+                        className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-lg"
+                    >
+                        Retry
+                    </button>
                 </div>
             )}
 

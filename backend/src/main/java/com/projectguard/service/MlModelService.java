@@ -61,6 +61,17 @@ public class MlModelService {
             List<String> all = (List<String>) raw.get("all_versions");
             dto.setAllVersions(all);
         }
+        if (mlDatasetService != null) {
+            try {
+                com.projectguard.dto.mldataset.MlDatasetStatisticsDto stats = mlDatasetService.getStatistics();
+                if (stats != null) {
+                    dto.setVerifiedRecordsCount((int) stats.getTrainingReadyRecords());
+                    dto.setRequiredRecordsCount(50);
+                }
+            } catch (Exception e) {
+                log.debug("Unable to enrich model status with dataset statistics: {}", e.getMessage());
+            }
+        }
         return dto;
     }
 
@@ -430,4 +441,3 @@ public class MlModelService {
         return dto;
     }
 }
-

@@ -55,7 +55,7 @@ public class QualityDefenseController {
     public ResponseEntity<DefensePrepResponse> getDefensePrep(
             @PathVariable Long projectId,
             Authentication authentication) {
-        return ResponseEntity.ok(qualityDefenseService.generateOrGetDefensePrep(authentication.getName(), projectId));
+        return ResponseEntity.ok(qualityDefenseService.getDefensePrep(authentication.getName(), projectId));
     }
 
     @PutMapping("/{projectId}/defense-prep/sections")
@@ -93,4 +93,3 @@ public class QualityDefenseController {
                 authentication.getName(), questionId, request));
     }
 }
-

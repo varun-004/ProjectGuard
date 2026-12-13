@@ -12,7 +12,7 @@ const STATUS_BADGE = {
   NOT_DESIGNED: 'bg-red-100 text-red-700',
 };
 
-export default function TraceabilityMatrix() {
+export default function TraceabilityMatrix({ embedded = false }) {
   const { user } = useContext(AuthContext);
   const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
   const selectedProjectId = activeProjectId ? String(activeProjectId) : '';
@@ -86,20 +86,26 @@ export default function TraceabilityMatrix() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto p-4">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">🔗 Requirement-Design-Implementation Traceability</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          Maintain bidirectional Requirement → Design → Implementation → Test links, compute real coverage, and detect orphan or missing artifacts.
-        </p>
-      </div>
+    <div className={embedded ? '' : 'max-w-7xl mx-auto p-4'}>
+      {!embedded && (
+        <>
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold text-gray-900">🔗 Requirement-Design-Implementation Traceability</h1>
+            <p className="text-gray-500 text-sm mt-1">
+              Maintain bidirectional Requirement → Design → Implementation → Test links, compute real coverage, and detect orphan or missing artifacts.
+            </p>
+          </div>
+        </>
+      )}
 
       {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>}
       {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{success}</div>}
 
-      <div className="bg-white rounded-xl shadow-sm border p-4 mb-6">
-        <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
-      </div>
+      {!embedded && (
+        <div className="bg-white rounded-xl shadow-sm border p-4 mb-6">
+          <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
+        </div>
+      )}
 
       {!selectedProjectId && !loadingProjects && user?.role === 'STUDENT' && (
         <EmptyProjectState />
@@ -113,10 +119,10 @@ export default function TraceabilityMatrix() {
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
             {[
               { label: 'Traceability Coverage', value: summary.insufficientData ? 'INSUFFICIENT DATA' : `${summary.overallTraceabilityCoveragePercentage}%`, cls: 'text-indigo-700' },
-              { label: 'Fully Traced', value: `${summary.fullyTracedRequirementsCount}/${summary.totalRequirementsCount}`, cls: 'text-green-700' },
-              { label: 'Missing Design', value: summary.missingDesignLinksCount, cls: 'text-orange-600' },
-              { label: 'Missing Impl', value: summary.missingImplLinksCount, cls: 'text-red-600' },
-              { label: 'Missing / Unverified Links', value: `${summary.missingTestLinksCount} / ${summary.unverifiedLinksCount}`, cls: 'text-amber-700' },
+              { label: 'Verified Coverage', value: summary.insufficientData ? 'INSUFFICIENT DATA' : `${summary.verifiedTraceabilityCoveragePercentage ?? 0}%`, cls: 'text-emerald-700' },
+              { label: 'Fully / Verified Traced', value: `${summary.fullyTracedRequirementsCount} / ${summary.verifiedTracedRequirementsCount} of ${summary.totalRequirementsCount}`, cls: 'text-green-700' },
+              { label: 'Missing D / I / T Links', value: `${summary.missingDesignLinksCount} / ${summary.missingImplLinksCount} / ${summary.missingTestLinksCount}`, cls: 'text-orange-600' },
+              { label: 'Unverified Links', value: summary.unverifiedLinksCount, cls: 'text-amber-700' },
             ].map(card => (
               <div key={card.label} className="bg-white rounded-xl shadow-sm border p-4 text-center">
                 <div className={`text-xl font-bold ${card.cls}`}>{card.value}</div>
@@ -296,12 +302,19 @@ export default function TraceabilityMatrix() {
           )}
 
           {activeTab === 'gaps' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white rounded-xl shadow-sm border p-4">
                 <h3 className="font-semibold text-sm text-red-700 mb-2">Requirements Without Implementation ({summary.requirementsWithoutImplementation?.length || 0})</h3>
                 <ul className="text-xs text-gray-600 space-y-1 list-disc list-inside">
                   {(summary.requirementsWithoutImplementation || []).length === 0 ? <li className="list-none text-green-600">None! All requirements implemented.</li>
                     : summary.requirementsWithoutImplementation.map((r, i) => <li key={i}>{r}</li>)}
+                </ul>
+              </div>
+              <div className="bg-white rounded-xl shadow-sm border p-4">
+                <h3 className="font-semibold text-sm text-purple-700 mb-2">Orphan Design Components ({summary.orphanDesignComponents?.length || 0})</h3>
+                <ul className="text-xs text-gray-600 space-y-1 list-disc list-inside">
+                  {(summary.orphanDesignComponents || []).length === 0 ? <li className="list-none text-green-600">None! All design items linked R→D→I.</li>
+                    : summary.orphanDesignComponents.map((r, i) => <li key={i}>{r}</li>)}
                 </ul>
               </div>
               <div className="bg-white rounded-xl shadow-sm border p-4">
@@ -325,4 +338,3 @@ export default function TraceabilityMatrix() {
     </div>
   );
 }
-

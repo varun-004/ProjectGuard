@@ -623,13 +623,8 @@ def test_50_record_gate_blocks_unvalidated_incomplete_and_single_class_via_endpo
     # Case 3: 30 valid FEASIBLE + 30 incomplete NOT_FEASIBLE (missing estimated_effort) -> blocked
     incomplete_rows = sample_synthetic_60_df.copy()
     incomplete_rows.loc[incomplete_rows["actual_outcome"] == "NOT_FEASIBLE", "estimated_effort"] = None
-    res_incomplete = client.post("/model/train", json={"records": incomplete_rows.to_dict(orient="records")})
+    incomplete_records = incomplete_rows.astype(object).where(incomplete_rows.notna(), None).to_dict(orient="records")
+    res_incomplete = client.post("/model/train", json={"records": incomplete_records})
     assert res_incomplete.status_code == 200
     assert res_incomplete.json()["status"] == "TRAINING_BLOCKED"
     assert test_reg.get_active_version() is None
-
-
-
-
-
-

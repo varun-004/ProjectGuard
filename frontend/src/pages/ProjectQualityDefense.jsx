@@ -19,7 +19,7 @@ const EVIDENCE_BADGE = {
   NOT_AVAILABLE: 'bg-gray-200 text-gray-700',
 };
 
-export default function ProjectQualityDefense() {
+export default function ProjectQualityDefense({ embedded = false, forcedTab = null }) {
   const { user } = useContext(AuthContext);
   const isAdmin = user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN';
   const { activeProjectId, setActiveProjectId, loading: loadingProjects } = useActiveProject();
@@ -29,7 +29,13 @@ export default function ProjectQualityDefense() {
   const [defensePrep, setDefensePrep] = useState(null);
   const [qualityHistory, setQualityHistory] = useState([]);
   const [qualityConfig, setQualityConfig] = useState(null);
-  const [activeTab, setActiveTab] = useState('quality');
+  const [activeTab, setActiveTab] = useState(forcedTab || 'quality');
+
+  useEffect(() => {
+    if (forcedTab) {
+      setActiveTab(forcedTab);
+    }
+  }, [forcedTab]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -43,6 +49,7 @@ export default function ProjectQualityDefense() {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [practiceAnswers, setPracticeAnswers] = useState({});
   const [latestFeedback, setLatestFeedback] = useState({});
+  const [itemDrafts, setItemDrafts] = useState({});
 
   const loadQualityConfig = useCallback(async () => {
     try {
@@ -76,7 +83,10 @@ export default function ProjectQualityDefense() {
     try {
       const res = await qualityService.getQualityHistory(pid);
       setQualityHistory(res.data || []);
-    } catch (_) {
+    } catch (e) {
+      if (e.response?.status && e.response.status !== 404) {
+        setError('Failed to load quality evaluation history: ' + (e.response?.data?.message || e.message));
+      }
       setQualityHistory([]);
     }
   }, []);
@@ -86,7 +96,10 @@ export default function ProjectQualityDefense() {
     try {
       const res = await qualityService.getDefensePrep(pid);
       setDefensePrep(res.data);
-    } catch (_) {
+    } catch (e) {
+      if (e.response?.status && e.response.status !== 404) {
+        setError('Failed to load defense preparation guide: ' + (e.response?.data?.message || e.message));
+      }
       setDefensePrep(null);
     }
   }, []);
@@ -178,11 +191,24 @@ export default function ProjectQualityDefense() {
     }
   };
 
-  const handleUpdateCheckItem = async (itemId, field, value) => {
+  const handleUpdateCheckItem = async (itemId, field, value, itemObj = null) => {
     setError(''); setSuccess('');
     try {
-      const res = await qualityService.updateQualityCheckItem(itemId, { [field]: value });
+      const payload = { [field]: value };
+      if (field === 'status' && itemObj) {
+        const draft = itemDrafts[itemId];
+        if (draft?.evidenceNotes !== undefined) payload.evidenceNotes = draft.evidenceNotes;
+        else if (itemObj.evidenceNotes != null) payload.evidenceNotes = itemObj.evidenceNotes;
+        if (draft?.artifactReference !== undefined) payload.artifactReference = draft.artifactReference;
+        else if (itemObj.artifactReference != null) payload.artifactReference = itemObj.artifactReference;
+      }
+      const res = await qualityService.updateQualityCheckItem(itemId, payload);
       setAudit(res.data);
+      setItemDrafts(prev => {
+        const copy = { ...prev };
+        delete copy[itemId];
+        return copy;
+      });
       setSuccess('Checklist item updated.');
     } catch (e) {
       setError(e.response?.data?.message || e.message);
@@ -236,20 +262,24 @@ export default function ProjectQualityDefense() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto p-4">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">🎯 Quality Evaluation & Technical Defense</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          Integrated Quality Checks, weighted Quality Score evaluation, and Viva Prep coach.
-        </p>
-      </div>
+    <div className={embedded ? '' : 'max-w-7xl mx-auto p-4'}>
+      {!embedded && (
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-gray-900">🎯 Quality Evaluation & Technical Defense</h1>
+          <p className="text-gray-500 text-sm mt-1">
+            Integrated Quality Checks, weighted Quality Score evaluation, and Viva Prep coach.
+          </p>
+        </div>
+      )}
 
       {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>}
       {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{success}</div>}
 
-      <div className="bg-white rounded-xl shadow-sm border p-4 mb-6">
-        <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
-      </div>
+      {!embedded && (
+        <div className="bg-white rounded-xl shadow-sm border p-4 mb-6">
+          <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
+        </div>
+      )}
 
       {!selectedProjectId && !loading && !loadingProjects && user?.role === 'STUDENT' && (
         <EmptyProjectState />
@@ -257,6 +287,7 @@ export default function ProjectQualityDefense() {
 
       {selectedProjectId && (
         <>
+          {!embedded && (
           <div className="flex border-b mb-6 overflow-x-auto">
             {[
               { key: 'quality', label: '✅ Quality Checks' },
@@ -270,6 +301,7 @@ export default function ProjectQualityDefense() {
               </button>
             ))}
           </div>
+          )}
 
           {/* Phase 18 Quality Audit Tab */}
           {activeTab === 'quality' && (
@@ -325,24 +357,37 @@ export default function ProjectQualityDefense() {
                               {isAuto ? (
                                 <p className="text-xs text-gray-700 bg-white/80 p-2 rounded border border-blue-100">{item.evidenceNotes}</p>
                               ) : (
-                                <div className="mt-2 space-y-2">
-                                  <textarea defaultValue={item.evidenceNotes || ''}
-                                    onBlur={e => handleUpdateCheckItem(item.id, 'evidenceNotes', e.target.value)}
-                                    placeholder="Add manual inspection evidence..." rows={2}
-                                    className="w-full px-3 py-2 border rounded-lg text-xs" />
-                                  <div className="flex flex-wrap gap-2">
-                                    <select value={item.status} onChange={e => handleUpdateCheckItem(item.id, 'status', e.target.value)}
-                                      className="text-xs border rounded-lg px-2 py-1 bg-white">
-                                      <option value="PENDING">PENDING</option>
-                                      <option value="PASSED">PASSED</option>
-                                      <option value="NEEDS_ATTENTION">NEEDS_ATTENTION</option>
-                                      <option value="FAILED">FAILED</option>
-                                    </select>
-                                    <input defaultValue={item.artifactReference || ''}
-                                      onBlur={e => handleUpdateCheckItem(item.id, 'artifactReference', e.target.value)}
-                                      placeholder="Artifact URL / reference..." className="flex-1 text-xs border rounded-lg px-2 py-1" />
+                                  <div className="mt-2 space-y-2">
+                                    <textarea
+                                      value={itemDrafts[item.id]?.evidenceNotes ?? item.evidenceNotes ?? ''}
+                                      onChange={e => setItemDrafts(prev => ({
+                                        ...prev,
+                                        [item.id]: { ...prev[item.id], evidenceNotes: e.target.value }
+                                      }))}
+                                      onBlur={e => handleUpdateCheckItem(item.id, 'evidenceNotes', e.target.value)}
+                                      placeholder="Add manual inspection evidence (at least 12 meaningful characters before marking PASSED)..." rows={2}
+                                      className="w-full px-3 py-2 border rounded-lg text-xs" />
+                                    <div className="flex flex-wrap gap-2">
+                                      <select value={item.status} onChange={e => handleUpdateCheckItem(item.id, 'status', e.target.value, item)}
+                                        className="text-xs border rounded-lg px-2 py-1 bg-white">
+                                        <option value="PENDING">PENDING</option>
+                                        <option value="PASSED">PASSED</option>
+                                        <option value="NEEDS_ATTENTION">NEEDS_ATTENTION</option>
+                                        <option value="FAILED">FAILED</option>
+                                      </select>
+                                      <input
+                                        value={itemDrafts[item.id]?.artifactReference ?? item.artifactReference ?? ''}
+                                        onChange={e => setItemDrafts(prev => ({
+                                          ...prev,
+                                          [item.id]: { ...prev[item.id], artifactReference: e.target.value }
+                                        }))}
+                                        onBlur={e => handleUpdateCheckItem(item.id, 'artifactReference', e.target.value)}
+                                        placeholder="Artifact URL / file reference..." className="flex-1 text-xs border rounded-lg px-2 py-1" />
+                                    </div>
+                                    <p className="text-[11px] text-gray-400">
+                                      Substantive inspection evidence (&ge;12 chars, no placeholders) is required to mark PASSED.
+                                    </p>
                                   </div>
-                                </div>
                               )}
                             </div>
                           </div>
@@ -658,6 +703,7 @@ export default function ProjectQualityDefense() {
       )}
 
       {/* Next Step Journey Card */}
+      {!embedded && (
       <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
@@ -674,6 +720,7 @@ export default function ProjectQualityDefense() {
           <span>→</span>
         </Link>
       </div>
+      )}
     </div>
   );
 }

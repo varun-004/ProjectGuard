@@ -101,6 +101,8 @@ const Dashboard = () => {
     const [profileLoading, setProfileLoading] = useState(true);
     const [assessLoading,  setAssessLoading]  = useState(true);
     const [hasProfile,    setHasProfile]    = useState(null); // null = unknown
+    const [profileError,  setProfileError]  = useState(null);
+    const [assessError,   setAssessError]   = useState(null);
 
     const [journeyLoading, setJourneyLoading] = useState(false);
     const [journeyData, setJourneyData] = useState({
@@ -112,39 +114,61 @@ const Dashboard = () => {
         latestReadiness: null,
     });
 
-    useEffect(() => {
+    const loadDashboardInitialData = React.useCallback((isCancelled = () => false) => {
         if (!user || isAdmin) {
             setProfileLoading(false);
             setAssessLoading(false);
             return;
         }
+        setProfileLoading(true);
+        setAssessLoading(true);
+        setProfileError(null);
+        setAssessError(null);
+
         // Load profile
         studentService.getMyProfile()
             .then(res => {
+                if (isCancelled()) return;
                 setProfile(res.data);
                 setHasProfile(true);
             })
             .catch(err => {
+                if (isCancelled()) return;
                 if (err.response?.status === 400 || err.response?.status === 404) {
                     setHasProfile(false);
+                } else {
+                    setProfileError(err.response?.data?.message || err.message || 'Failed to load profile.');
                 }
             })
-            .finally(() => setProfileLoading(false));
+            .finally(() => {
+                if (!isCancelled()) setProfileLoading(false);
+            });
 
         // Load last 3 assessment results + real totalElements count
         assessmentService.getMyResults(0, 3)
             .then(res => {
+                if (isCancelled()) return;
                 const data = res.data || {};
                 const list = Array.isArray(data.content) ? data.content : [];
                 setRecentResults(list);
                 setAssessmentTotal(typeof data.totalElements === 'number' ? data.totalElements : list.length);
             })
-            .catch(() => {
+            .catch(err => {
+                if (isCancelled()) return;
                 setRecentResults([]);
                 setAssessmentTotal(null);
+                setAssessError(err.response?.data?.message || err.message || 'Failed to load assessment history.');
             })
-            .finally(() => setAssessLoading(false));
+            .finally(() => {
+                if (!isCancelled()) setAssessLoading(false);
+            });
     }, [user?.role, isAdmin]);
+
+    useEffect(() => {
+        let cancelled = false;
+        loadDashboardInitialData(() => cancelled);
+        return () => { cancelled = true; };
+    }, [loadDashboardInitialData]);
 
     useEffect(() => {
         if (!user || user.role !== 'STUDENT' || !activeProjectId) {
@@ -372,6 +396,17 @@ const Dashboard = () => {
                                 <Skeleton className="h-4 w-1/2" />
                                 <Skeleton className="h-2 w-full mt-4" />
                             </div>
+                        ) : profileError ? (
+                            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 space-y-2">
+                                <p>{profileError}</p>
+                                <button
+                                    type="button"
+                                    onClick={() => loadDashboardInitialData()}
+                                    className="px-3 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700"
+                                >
+                                    Retry
+                                </button>
+                            </div>
                         ) : hasProfile === false ? (
                             <div className="text-center py-4 space-y-3">
                                 <div className="h-14 w-14 mx-auto rounded-full bg-indigo-50 border-2 border-dashed border-indigo-200 flex items-center justify-center">
@@ -465,6 +500,17 @@ const Dashboard = () => {
                             <div className="space-y-3">
                                 {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-16" />)}
                             </div>
+                        ) : assessError ? (
+                            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 space-y-2">
+                                <p>{assessError}</p>
+                                <button
+                                    type="button"
+                                    onClick={() => loadDashboardInitialData()}
+                                    className="px-3 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700"
+                                >
+                                    Retry
+                                </button>
+                            </div>
                         ) : recentResults.length === 0 ? (
                             <div className="text-center py-8 space-y-3">
                                 <span className="text-4xl">🎯</span>
@@ -498,13 +544,6 @@ const Dashboard = () => {
                                         </div>
                                     </div>
                                 ))}
-
-                                <Link
-                                    to="/assessments"
-                                    className="block w-full text-center py-2.5 text-sm font-medium text-indigo-600 border border-indigo-200 rounded-xl hover:bg-indigo-50 transition-colors mt-2"
-                                >
-                                    Take a new assessment
-                                </Link>
                             </div>
                         )}
                     </SectionCard>
