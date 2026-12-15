@@ -46,7 +46,13 @@ const mlModelService = {
      * Activate a specific model version.
      * ADMIN only.
      */
-    activateVersion: (version) => api.post(`/ml-model/activate/${encodeURIComponent(version)}`)
+    activateVersion: (version) => api.post(`/ml-model/activate/${encodeURIComponent(version)}`),
+
+    /**
+     * Auxiliary Public-Data IT Risk benchmark status & prediction (isolated from production gate).
+     */
+    getPublicRiskStatus: () => api.get('/ml-model/public-risk/status'),
+    predictPublicRisk: (projectId) => api.get(`/ml-model/public-risk/project/${projectId}`)
 };
 
 export default mlModelService;

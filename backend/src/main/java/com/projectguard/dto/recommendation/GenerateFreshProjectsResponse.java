@@ -27,6 +27,12 @@ public class GenerateFreshProjectsResponse {
     /** Safe user-facing error detail when generation partially or fully fails. */
     private String errorDetail;
 
+    /** Machine-readable error category for frontend messaging (e.g., PROVIDER_BUSY, QUOTA_EXCEEDED). */
+    private String errorCategory;
+
+    /** True when the caller can safely retry the generation request. */
+    private boolean retryable;
+
     /** True when the Gemini API was reachable and contributed to generation. */
     private boolean geminiContributed;
 
@@ -101,6 +107,12 @@ public class GenerateFreshProjectsResponse {
 
     public String getErrorDetail() { return errorDetail; }
     public void setErrorDetail(String errorDetail) { this.errorDetail = errorDetail; }
+
+    public String getErrorCategory() { return errorCategory; }
+    public void setErrorCategory(String errorCategory) { this.errorCategory = errorCategory; }
+
+    public boolean isRetryable() { return retryable; }
+    public void setRetryable(boolean retryable) { this.retryable = retryable; }
 
     public boolean isGeminiContributed() { return geminiContributed; }
     public void setGeminiContributed(boolean geminiContributed) { this.geminiContributed = geminiContributed; }

@@ -58,18 +58,36 @@ public class AiProjectGeneratorService {
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
-    @Value("${gemini.api.model:gemini-3.5-flash}")
+    @Value("${projectguard.ai.api-key:}")
+    private String fallbackProjectGuardApiKey;
+
+    @Value("${gemini.api.model:gemini-3.5-flash-lite}")
     private String geminiModel;
 
+    @Value("${projectguard.ai.model:}")
+    private String fallbackProjectGuardModel;
+
+    /**
+     * Explicit optional fallback model. Empty/disabled by default so the app never silently
+     * switches models without explicit configuration approval.
+     */
+    @Value("${gemini.api.fallback-model:}")
+    private String fallbackGeminiModel = "";
+
+    @Value("${gemini.api.base-url:https://generativelanguage.googleapis.com/v1beta}")
+    private String geminiBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
+
     @Value("${gemini.api.timeout-seconds:60}")
-    private int timeoutSeconds;
+    private int timeoutSeconds = 60;
 
     @Value("${gemini.api.max-generate-count:5}")
-    private int maxGenerateCount;
+    private int maxGenerateCount = 5;
 
-    // ─── Gemini REST endpoint template (URL NEVER contains the API key) ───────
-    private static final String GEMINI_URL_TEMPLATE =
-            "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
+    @Value("${gemini.api.max-retry-attempts:3}")
+    private int maxRetryAttempts = 3;
+
+    @Value("${gemini.api.retry-base-delay-ms:1000}")
+    private long retryBaseDelayMs = 1000L;
 
     // ─── Dependencies ────────────────────────────────────────────────────────
     private final UserRepository userRepository;
@@ -146,14 +164,28 @@ public class AiProjectGeneratorService {
     // ─── Public API ──────────────────────────────────────────────────────────
 
     /**
-     * Resolves the configured Gemini API key from properties or GEMINI_API_KEY environment variable.
+     * Resolves the configured Gemini API key from {@code gemini.api.key} or unified {@code projectguard.ai.api-key}.
      * Never uses hardcoded keys.
      */
     public String getResolvedApiKey() {
         if (geminiApiKey != null && !geminiApiKey.isBlank()) {
             return geminiApiKey.trim();
         }
+        if (fallbackProjectGuardApiKey != null && !fallbackProjectGuardApiKey.isBlank()) {
+            return fallbackProjectGuardApiKey.trim();
+        }
         return null;
+    }
+
+    /** Resolves the configured Gemini model name from unified properties. */
+    public String getResolvedModel() {
+        if (geminiModel != null && !geminiModel.isBlank()) {
+            return geminiModel.trim();
+        }
+        if (fallbackProjectGuardModel != null && !fallbackProjectGuardModel.isBlank()) {
+            return fallbackProjectGuardModel.trim();
+        }
+        return "gemini-3.5-flash-lite";
     }
 
     /** Returns {@code true} when AI_PROVIDER is explicitly set to 'none'. */
@@ -212,13 +244,15 @@ public class AiProjectGeneratorService {
         if (!isGeminiConfigured()) {
             if (isAiExplicitlyDisabled()) {
                 log.info("AI generation skipped: AI_PROVIDER=none.");
-                response.setMessage("AI project generation is disabled because AI_PROVIDER is set to 'none'. " +
+                response.setMessage("AI generation unavailable: provider not configured (AI_PROVIDER is set to 'none'). " +
                         "Set AI_PROVIDER=gemini and configure GEMINI_API_KEY to enable fresh AI project generation.");
             } else {
                 log.warn("Gemini API key not configured; generate-fresh requires GEMINI_API_KEY environment variable.");
-                response.setMessage("Gemini API key is not configured on the server. " +
+                response.setMessage("AI generation unavailable: provider not configured (GEMINI_API_KEY is not set). " +
                         "Please set the GEMINI_API_KEY environment variable and AI_PROVIDER=gemini to enable fresh project generation.");
             }
+            response.setErrorCategory("NOT_CONFIGURED");
+            response.setRetryable(false);
             response.setGeminiContributed(false);
             response.setGeneratedCount(0);
             response.setSavedCount(0);
@@ -234,42 +268,51 @@ public class AiProjectGeneratorService {
             rawIdeas = parseGeminiOutput(geminiJson);
         } catch (GeminiQuotaException e) {
             log.warn("Gemini 429 quota exceeded for student '{}': {}", user.getUsername(), e.getMessage());
-            response.setMessage("Gemini API quota has been reached. Please try again later.");
-            response.setErrorDetail(e.getMessage());
-            response.setGeminiContributed(false);
-            response.setGeneratedCount(0);
-            response.setSavedCount(0);
-            response.setRecommendations(Collections.emptyList());
-            return response;
+            return failedGenerationResponse(response, "QUOTA_EXCEEDED", true,
+                    "AI provider quota or rate limit exceeded. Your inputs are saved. Try again in a minute.",
+                    e.getMessage());
+        } catch (GeminiBusyException e) {
+            log.warn("Gemini service busy (5xx) for student '{}': {}", user.getUsername(), e.getMessage());
+            return failedGenerationResponse(response, "PROVIDER_BUSY", true,
+                    "The AI provider is busy. Your inputs are saved. Try again in a minute.",
+                    e.getMessage());
+        } catch (GeminiAuthException e) {
+            log.error("Gemini authentication/permission failure for student '{}': {}", user.getUsername(), e.getMessage());
+            return failedGenerationResponse(response, "AUTH_ERROR", false,
+                    "AI provider authentication or permission failed. Check server API key configuration.",
+                    e.getMessage());
+        } catch (GeminiBadRequestException e) {
+            log.error("Gemini invalid request/model for student '{}': {}", user.getUsername(), e.getMessage());
+            return failedGenerationResponse(response, "INVALID_REQUEST", false,
+                    "The AI provider rejected the request or configured model (" + getResolvedModel() + ").",
+                    e.getMessage());
+        } catch (GeminiBlockedException e) {
+            log.warn("Gemini response blocked for student '{}': {}", user.getUsername(), e.getMessage());
+            return failedGenerationResponse(response, "BLOCKED", false,
+                    "The AI provider blocked the generation output due to safety filters. Try adjusting your profile or count.",
+                    e.getMessage());
+        } catch (GeminiNetworkException e) {
+            log.warn("Gemini network error for student '{}': {}", user.getUsername(), e.getMessage());
+            return failedGenerationResponse(response, "NETWORK_ERROR", true,
+                    "Unable to reach the AI provider due to a transient network error. Your inputs are saved. Try again shortly.",
+                    e.getMessage());
         } catch (GeminiTimeoutException e) {
             log.warn("Gemini request timed out for student '{}': {}", user.getUsername(), e.getMessage());
-            response.setMessage("Gemini AI service did not respond within the timeout window (" + timeoutSeconds + "s). Please try again.");
-            response.setErrorDetail(e.getMessage());
-            response.setGeminiContributed(false);
-            response.setGeneratedCount(0);
-            response.setSavedCount(0);
-            response.setRecommendations(Collections.emptyList());
-            return response;
+            return failedGenerationResponse(response, "TIMEOUT", true,
+                    "Gemini AI service did not respond within the timeout window (" + timeoutSeconds + "s). Your inputs are saved. Please try again.",
+                    e.getMessage());
         } catch (GeminiProviderException e) {
             log.error("Gemini provider error for student '{}': {}", user.getUsername(), e.getMessage());
-            response.setMessage("Gemini AI provider returned an error. Please try again later.");
-            response.setErrorDetail(e.getMessage());
-            response.setGeminiContributed(false);
-            response.setGeneratedCount(0);
-            response.setSavedCount(0);
-            response.setRecommendations(Collections.emptyList());
-            return response;
+            return failedGenerationResponse(response, "PROVIDER_ERROR", true,
+                    "Gemini AI provider returned an error. Please try again later.",
+                    e.getMessage());
         }
 
         if (rawIdeas == null || rawIdeas.isEmpty()) {
             log.warn("Gemini API returned zero valid project ideas for student '{}'", user.getUsername());
-            response.setMessage("Gemini AI returned a response, but no project ideas passed validation. Please try again.");
-            response.setErrorDetail("No valid structured project objects found in AI response.");
-            response.setGeminiContributed(false);
-            response.setGeneratedCount(0);
-            response.setSavedCount(0);
-            response.setRecommendations(Collections.emptyList());
-            return response;
+            return failedGenerationResponse(response, "PARSE_ERROR", true,
+                    "Gemini AI returned a response, but no project ideas passed validation. Please try again.",
+                    "No valid structured project objects found in AI response.");
         }
 
         response.setGeminiContributed(true);
@@ -379,6 +422,8 @@ public class AiProjectGeneratorService {
         if (savedProjects.isEmpty() && !rejectedIdeas.isEmpty()) {
             boolean gateUnavailable = rejectedIdeas.stream().allMatch(r ->
                     r.getReasons().stream().anyMatch(reason -> reason != null && reason.toLowerCase().contains("unavailable")));
+            response.setErrorCategory("QUALITY_REJECTED");
+            response.setRetryable(true);
             if (gateUnavailable) {
                 response.setMessage("Quality gate service is unavailable; generated ideas were not approved or saved.");
             } else {
@@ -390,6 +435,8 @@ public class AiProjectGeneratorService {
                     .map(r -> r.getTitle() + ": " + String.join("; ", r.getReasons()))
                     .collect(Collectors.joining(" | ")));
         } else if (savedProjects.isEmpty()) {
+            response.setErrorCategory("DUPLICATE_TITLES");
+            response.setRetryable(true);
             response.setMessage(String.format(
                     "Gemini returned %d idea%s, but all had duplicate titles matching existing projects. Please try generating again.",
                     rawIdeas.size(), rawIdeas.size() == 1 ? "" : "s"));
@@ -606,14 +653,167 @@ public class AiProjectGeneratorService {
      * The API key is sent exclusively in the {@code x-goog-api-key} header.
      * The URL and log entries NEVER contain API credentials.
      */
+    private GenerateFreshProjectsResponse failedGenerationResponse(
+            GenerateFreshProjectsResponse response,
+            String errorCategory,
+            boolean retryable,
+            String message,
+            String errorDetail) {
+        response.setErrorCategory(errorCategory);
+        response.setRetryable(retryable);
+        response.setMessage(message);
+        response.setErrorDetail(sanitize(errorDetail, getResolvedApiKey()));
+        response.setGeminiContributed(false);
+        response.setGeneratedCount(0);
+        response.setSavedCount(0);
+        response.setRecommendations(Collections.emptyList());
+        return response;
+    }
+
+    private String buildEndpointUrl(String modelName) {
+        String base = (geminiBaseUrl != null && !geminiBaseUrl.isBlank())
+                ? geminiBaseUrl.trim().replaceAll("/+$", "")
+                : "https://generativelanguage.googleapis.com/v1beta";
+        return String.format("%s/models/%s:generateContent", base, modelName);
+    }
+
+    private long computeRetryDelayMillis(int attempt, String retryAfterHeader) {
+        long base = Math.max(0L, retryBaseDelayMs);
+        if (base == 0L) {
+            return 0L;
+        }
+        if (retryAfterHeader != null && !retryAfterHeader.isBlank()) {
+            try {
+                long seconds = Long.parseLong(retryAfterHeader.trim());
+                if (seconds > 0) {
+                    return base < 100L ? Math.min(seconds * 10L, 200L) : Math.min(seconds * 1000L, 10_000L);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        long exp = base * (1L << Math.min(attempt - 1, 5));
+        long jitterBound = Math.max(1L, base / 2);
+        long jitter = java.util.concurrent.ThreadLocalRandom.current().nextLong(jitterBound + 1);
+        return Math.min(exp + jitter, 15_000L);
+    }
+
+    private String callGeminiWithModel(String modelName, String requestBody, String apiKey) {
+        String url = buildEndpointUrl(modelName);
+        int attempts = Math.max(1, maxRetryAttempts);
+        int timeoutSec = Math.max(1, timeoutSeconds);
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(timeoutSec))
+                .build();
+
+        Exception lastException = null;
+
+        for (int attempt = 1; attempt <= attempts; attempt++) {
+            try {
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(url))
+                        .header("Content-Type", "application/json")
+                        .header("x-goog-api-key", apiKey)
+                        .timeout(Duration.ofSeconds(timeoutSec))
+                        .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                        .build();
+
+                HttpResponse<String> httpResponse = client.send(request, HttpResponse.BodyHandlers.ofString());
+                int statusCode = httpResponse.statusCode();
+                String responseBody = httpResponse.body() != null ? httpResponse.body() : "";
+
+                // Non-retryable client/configuration errors: fail immediately without retrying
+                if (statusCode == 401 || statusCode == 403) {
+                    String errorMsg = sanitize(extractErrorMessage(responseBody, "HTTP " + statusCode), apiKey);
+                    log.error("Gemini authentication/permission error (HTTP {}). Model: '{}'. Safe detail: {}", statusCode, modelName, errorMsg);
+                    throw new GeminiAuthException(String.format("Gemini API authentication failed (HTTP %d): %s", statusCode, errorMsg));
+                }
+
+                if (statusCode == 400 || statusCode == 404) {
+                    String errorMsg = sanitize(extractErrorMessage(responseBody, "HTTP " + statusCode), apiKey);
+                    log.error("Gemini invalid request/model (HTTP {}). Model: '{}'. Safe detail: {}", statusCode, modelName, errorMsg);
+                    throw new GeminiBadRequestException(String.format("Gemini API returned HTTP %d: %s", statusCode, errorMsg));
+                }
+
+                // Retryable rate-limit or transient server availability errors
+                if (statusCode == 429) {
+                    String errorMsg = sanitize(extractErrorMessage(responseBody, "Gemini API rate limit or quota exceeded"), apiKey);
+                    if (attempt < attempts) {
+                        String retryAfter = httpResponse.headers().firstValue("Retry-After").orElse(null);
+                        long delay = computeRetryDelayMillis(attempt, retryAfter);
+                        log.warn("Gemini returned HTTP 429 on attempt {}/{} for model '{}'. Backing off {}ms...", attempt, attempts, modelName, delay);
+                        if (delay > 0) Thread.sleep(delay);
+                        continue;
+                    }
+                    log.warn("Gemini API quota exceeded (HTTP 429) after {} attempts. Model: '{}'. Safe detail: {}", attempts, modelName, errorMsg);
+                    throw new GeminiQuotaException("Gemini API quota exceeded (HTTP 429): " + errorMsg);
+                }
+
+                if (statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504) {
+                    String errorMsg = sanitize(extractErrorMessage(responseBody, "Service unavailable"), apiKey);
+                    if (attempt < attempts) {
+                        String retryAfter = httpResponse.headers().firstValue("Retry-After").orElse(null);
+                        long delay = computeRetryDelayMillis(attempt, retryAfter);
+                        log.warn("Gemini returned transient HTTP {} on attempt {}/{} for model '{}'. Backing off {}ms...", statusCode, attempt, attempts, modelName, delay);
+                        if (delay > 0) Thread.sleep(delay);
+                        continue;
+                    }
+                    log.error("Gemini service unavailable (HTTP {}) after {} attempts. Model: '{}'. Safe detail: {}", statusCode, attempts, modelName, errorMsg);
+                    throw new GeminiBusyException(String.format("Gemini API returned HTTP %d: %s", statusCode, errorMsg));
+                }
+
+                if (statusCode < 200 || statusCode >= 300) {
+                    String errorMsg = sanitize(extractErrorMessage(responseBody, "HTTP " + statusCode), apiKey);
+                    log.error("Gemini API call failed. Status: {}, Model: '{}', Safe detail: {}", statusCode, modelName, errorMsg);
+                    throw new GeminiProviderException(String.format("Gemini API returned HTTP %d: %s", statusCode, errorMsg));
+                }
+
+                if (responseBody.isBlank()) {
+                    throw new GeminiProviderException("Gemini API returned an empty response body (HTTP 200).");
+                }
+
+                return responseBody;
+
+            } catch (GeminiQuotaException | GeminiProviderException e) {
+                throw e;
+            } catch (java.net.http.HttpConnectTimeoutException e) {
+                lastException = e;
+                if (attempt < attempts) {
+                    long delay = computeRetryDelayMillis(attempt, null);
+                    log.warn("Gemini connect timeout on attempt {}/{} ({}). Retrying in {}ms...", attempt, attempts, modelName, delay);
+                    try { if (delay > 0) Thread.sleep(delay); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); throw new GeminiTimeoutException("Gemini API request was interrupted"); }
+                    continue;
+                }
+                throw new GeminiNetworkException("Gemini API connection timed out: " + sanitize(e.getMessage(), apiKey));
+            } catch (java.net.http.HttpTimeoutException e) {
+                log.warn("Gemini request timed out after {}s for model '{}'", timeoutSec, modelName);
+                throw new GeminiTimeoutException("Gemini API timed out after " + timeoutSec + "s");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new GeminiTimeoutException("Gemini API request was interrupted");
+            } catch (Exception e) {
+                lastException = e;
+                if (attempt < attempts) {
+                    long delay = computeRetryDelayMillis(attempt, null);
+                    log.warn("Gemini request failed on attempt {}/{} ({}). Retrying in {}ms...", attempt, attempts, e.getClass().getSimpleName(), delay);
+                    try { if (delay > 0) Thread.sleep(delay); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); throw new GeminiTimeoutException("Gemini API request was interrupted"); }
+                    continue;
+                }
+                String safeMsg = sanitize(e.getMessage(), apiKey);
+                log.error("Gemini API connection error: {}", safeMsg);
+                throw new GeminiNetworkException("Gemini API connection error: " + safeMsg);
+            }
+        }
+
+        throw new GeminiNetworkException("Gemini API call failed after retries: " + sanitize(lastException != null ? lastException.getMessage() : "unknown", apiKey));
+    }
+
     String callGeminiApi(String prompt) {
         String apiKey = getResolvedApiKey();
         if (apiKey == null || apiKey.isBlank()) {
             throw new GeminiProviderException("Gemini API key is not configured (GEMINI_API_KEY).");
         }
 
-        String url = String.format(GEMINI_URL_TEMPLATE, geminiModel);
-
+        String primaryModel = getResolvedModel();
         String requestBody;
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
@@ -630,81 +830,28 @@ public class AiProjectGeneratorService {
             throw new GeminiProviderException("Failed to serialize Gemini request payload: " + e.getMessage());
         }
 
-        int maxAttempts = 2;
-        Exception lastException = null;
-
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            try {
-                HttpClient client = HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(timeoutSeconds))
-                        .build();
-
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(url))
-                        .header("Content-Type", "application/json")
-                        .header("x-goog-api-key", apiKey)
-                        .timeout(Duration.ofSeconds(timeoutSeconds))
-                        .POST(HttpRequest.BodyPublishers.ofString(requestBody))
-                        .build();
-
-                HttpResponse<String> httpResponse = client.send(request, HttpResponse.BodyHandlers.ofString());
-
-                int statusCode = httpResponse.statusCode();
-                String responseBody = httpResponse.body() != null ? httpResponse.body() : "";
-
-                if (statusCode == 429) {
-                    String errorMsg = extractErrorMessage(responseBody, "Gemini API rate limit or quota exceeded");
-                    log.warn("Gemini API quota exceeded (HTTP 429). Model: '{}'. Safe detail: {}", geminiModel, sanitize(errorMsg, apiKey));
-                    throw new GeminiQuotaException("Gemini API quota exceeded (HTTP 429): " + sanitize(errorMsg, apiKey));
-                }
-
-                // Eligible transient server errors for bounded retry
-                if ((statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504) && attempt < maxAttempts) {
-                    log.warn("Gemini returned transient status {} on attempt {}. Retrying once...", statusCode, attempt);
-                    try { Thread.sleep(1500); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-                    continue;
-                }
-
-                if (statusCode < 200 || statusCode >= 300) {
-                    String errorMsg = extractErrorMessage(responseBody, "HTTP " + statusCode);
-                    log.error("Gemini API call failed. Status: {}, Model: '{}', Safe detail: {}", statusCode, geminiModel, sanitize(errorMsg, apiKey));
-                    throw new GeminiProviderException(String.format("Gemini API returned HTTP %d: %s", statusCode, sanitize(errorMsg, apiKey)));
-                }
-
-                if (responseBody.isBlank()) {
-                    throw new GeminiProviderException("Gemini API returned an empty response body (HTTP 200).");
-                }
-
-                return responseBody;
-
-            } catch (GeminiQuotaException | GeminiProviderException e) {
-                throw e;
-            } catch (java.net.http.HttpTimeoutException e) {
-                log.warn("Gemini request timed out after {}s for model '{}'", timeoutSeconds, geminiModel);
-                throw new GeminiTimeoutException("Gemini API timed out after " + timeoutSeconds + "s");
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new GeminiTimeoutException("Gemini API request was interrupted");
-            } catch (Exception e) {
-                lastException = e;
-                if (attempt < maxAttempts) {
-                    log.warn("Gemini request failed on attempt {} ({}). Retrying...", attempt, e.getClass().getSimpleName());
-                    try { Thread.sleep(1500); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-                    continue;
-                }
-                String safeMsg = sanitize(e.getMessage(), apiKey);
-                log.error("Gemini API connection error: {}", safeMsg);
-                throw new GeminiProviderException("Gemini API connection error: " + safeMsg);
+        try {
+            return callGeminiWithModel(primaryModel, requestBody, apiKey);
+        } catch (GeminiBusyException primaryBusy) {
+            // Optional explicit fallback model: never used unless non-blank and explicitly configured
+            if (fallbackGeminiModel != null && !fallbackGeminiModel.isBlank()
+                    && !fallbackGeminiModel.trim().equalsIgnoreCase(primaryModel)) {
+                log.warn("Primary model '{}' unavailable; invoking explicitly configured fallback model '{}'.",
+                        primaryModel, fallbackGeminiModel.trim());
+                return callGeminiWithModel(fallbackGeminiModel.trim(), requestBody, apiKey);
             }
+            throw primaryBusy;
         }
-
-        throw new GeminiProviderException("Gemini API call failed after retries: " + (lastException != null ? lastException.getMessage() : "unknown"));
     }
 
     // ─── Response Parser and Validator ───────────────────────────────────────
 
+    private static final Set<String> BLOCKED_FINISH_REASONS = Set.of(
+            "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"
+    );
+
     /**
-     * Parses the Gemini HTTP response body, inspecting candidates and safety blocks,
+     * Parses the Gemini HTTP response body, inspecting candidates, safety blocks, and finish reasons,
      * and extracts the validated JSON array of project ideas.
      */
     private List<Map<String, Object>> parseGeminiOutput(String geminiResponseBody) {
@@ -716,19 +863,22 @@ public class AiProjectGeneratorService {
             if (!promptFeedback.isMissingNode() && promptFeedback.has("blockReason")) {
                 String blockReason = promptFeedback.path("blockReason").asText();
                 log.warn("Gemini prompt was blocked by safety filters: {}", blockReason);
-                throw new GeminiProviderException("Gemini prompt was blocked by safety filters: " + blockReason);
+                throw new GeminiBlockedException("Gemini prompt was blocked by safety filters: " + blockReason);
             }
 
             // 2. Extract candidates
             JsonNode candidatesNode = root.path("candidates");
             if (!candidatesNode.isArray() || candidatesNode.isEmpty()) {
-                log.warn("Gemini response contains no candidates. Root response: {}",
-                        geminiResponseBody.substring(0, Math.min(300, geminiResponseBody.length())));
+                log.warn("Gemini response contains no candidates.");
                 return Collections.emptyList();
             }
 
             JsonNode candidate = candidatesNode.get(0);
             String finishReason = candidate.path("finishReason").asText("UNKNOWN");
+            if (BLOCKED_FINISH_REASONS.contains(finishReason.toUpperCase(Locale.ROOT))) {
+                log.warn("Gemini candidate blocked with finishReason: {}", finishReason);
+                throw new GeminiBlockedException("Gemini response blocked (finishReason: " + finishReason + ")");
+            }
 
             // 3. Extract text from all content parts (ignoring thoughts)
             StringBuilder fullText = new StringBuilder();
@@ -971,6 +1121,8 @@ public class AiProjectGeneratorService {
                     }
                 }
 
+            } catch (org.springframework.dao.DataIntegrityViolationException dive) {
+                log.warn("Skipped duplicate or conflicting project '{}' during save: {}", getString(idea, "title"), dive.getMostSpecificCause().getMessage());
             } catch (Exception e) {
                 log.error("Failed to persist Gemini project '{}': {}", getString(idea, "title"), e.getMessage());
             }
@@ -1299,10 +1451,19 @@ public class AiProjectGeneratorService {
 
     private String sanitize(String text, String apiKey) {
         if (text == null) return "";
-        if (apiKey != null && !apiKey.isBlank() && text.contains(apiKey)) {
-            return text.replace(apiKey, "[REDACTED]");
+        String cleaned = text;
+        if (apiKey != null && !apiKey.isBlank()) {
+            cleaned = cleaned.replace(apiKey, "[REDACTED]");
         }
-        return text;
+        if (geminiApiKey != null && !geminiApiKey.isBlank()) {
+            cleaned = cleaned.replace(geminiApiKey.trim(), "[REDACTED]");
+        }
+        if (fallbackProjectGuardApiKey != null && !fallbackProjectGuardApiKey.isBlank()) {
+            cleaned = cleaned.replace(fallbackProjectGuardApiKey.trim(), "[REDACTED]");
+        }
+        cleaned = cleaned.replaceAll("AIza[0-9A-Za-z_\\-]{10,}", "[REDACTED_KEY]");
+        cleaned = cleaned.replaceAll("([?&]key=)[^&\\s]+", "$1[REDACTED]");
+        return cleaned;
     }
 
     // ─── Typed Provider Exceptions ────────────────────────────────────────────
@@ -1317,5 +1478,25 @@ public class AiProjectGeneratorService {
 
     static class GeminiProviderException extends RuntimeException {
         GeminiProviderException(String msg) { super(msg); }
+    }
+
+    static class GeminiBusyException extends GeminiProviderException {
+        GeminiBusyException(String msg) { super(msg); }
+    }
+
+    static class GeminiAuthException extends GeminiProviderException {
+        GeminiAuthException(String msg) { super(msg); }
+    }
+
+    static class GeminiBadRequestException extends GeminiProviderException {
+        GeminiBadRequestException(String msg) { super(msg); }
+    }
+
+    static class GeminiBlockedException extends GeminiProviderException {
+        GeminiBlockedException(String msg) { super(msg); }
+    }
+
+    static class GeminiNetworkException extends GeminiProviderException {
+        GeminiNetworkException(String msg) { super(msg); }
     }
 }

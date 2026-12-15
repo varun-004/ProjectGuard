@@ -100,6 +100,10 @@ public class StudentService {
     private final UserRepository userRepository;
     private final ProfilePhotoService profilePhotoService;
     private final PasswordService passwordService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StudentProjectRecommendationRepository recommendationRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AssessmentResultRepository assessmentResultRepository;
 
     @Value("${app.base-url:http://localhost:8080}")
     private String baseUrl;
@@ -235,6 +239,7 @@ public class StudentService {
         profile.setInterests(request.getInterests());
 
         StudentProfile saved = studentProfileRepository.save(profile);
+        if (recommendationRepository != null) { recommendationRepository.deleteByStudentProfileId(saved.getId()); }
         return mapToResponse(saved);
     }
 
@@ -376,6 +381,7 @@ public class StudentService {
         profile.setInterests(request.getInterests());
 
         StudentProfile saved = studentProfileRepository.save(profile);
+        if (recommendationRepository != null) { recommendationRepository.deleteByStudentProfileId(saved.getId()); }
         return mapToResponse(saved);
     }
 
@@ -414,6 +420,7 @@ public class StudentService {
         studentSkillRepository.flush();
 
         StudentProfile updated = studentProfileRepository.findById(profile.getId()).orElseThrow();
+        if (recommendationRepository != null) { recommendationRepository.deleteByStudentProfileId(updated.getId()); }
         return mapToResponse(updated);
     }
 
@@ -445,6 +452,7 @@ public class StudentService {
         }
 
         StudentProfile updated = studentProfileRepository.findById(profile.getId()).orElseThrow();
+        if (recommendationRepository != null) { recommendationRepository.deleteByStudentProfileId(updated.getId()); }
         return mapToResponse(updated);
     }
 
@@ -670,16 +678,7 @@ public class StudentService {
             response.setPhotoUrl(baseUrl + "/uploads/" + profile.getPhotoPath());
         }
 
-        List<StudentSkillResponse> skillResponses = studentSkillRepository
-                .findByStudentProfileId(profile.getId())
-                .stream()
-                .map(ss -> new StudentSkillResponse(
-                        ss.getId(),
-                        ss.getSkill().getId(),
-                        ss.getSkill().getName(),
-                        ss.getProficiencyLevel().name(),
-                        ss.getYearsOfExperience()))
-                .collect(Collectors.toList());
+        java.util.Map<Long, AssessmentResult> latestAssessments = new java.util.HashMap<>(); if (assessmentResultRepository != null && profile.getId() != null) { for (AssessmentResult ar : assessmentResultRepository.findByStudentProfileIdOrderByCreatedAtDesc(profile.getId())) { if (ar.getSkill() != null && ar.getSkill().getId() != null) { latestAssessments.putIfAbsent(ar.getSkill().getId(), ar); } } } List<StudentSkillResponse> skillResponses = studentSkillRepository.findByStudentProfileId(profile.getId()).stream().map(ss -> { StudentSkillResponse dto = new StudentSkillResponse(ss.getId(), ss.getSkill().getId(), ss.getSkill().getName(), ss.getProficiencyLevel().name(), ss.getYearsOfExperience()); AssessmentResult ar = latestAssessments.get(ss.getSkill().getId()); if (ar != null) { dto.setLatestAssessedPercentage(Math.round(ar.getPercentage() * 10.0) / 10.0); dto.setLatestAssessedLevel(ar.getLevel() != null ? ar.getLevel().name() : null); dto.setVerifiedByAssessment(ar.getPercentage() != null && ar.getPercentage() >= 50.0); } return dto; }).collect(Collectors.toList());
 
         response.setSkills(skillResponses);
         return response;

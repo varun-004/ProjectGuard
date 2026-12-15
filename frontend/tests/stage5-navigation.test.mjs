@@ -102,11 +102,20 @@ describe('Stage 5 Navigation, Workspaces & Active Project Workspace', () => {
         }
     });
 
-    it('ActiveProjectWorkspace shows honest "Not available" states and never invents missing metrics', () => {
+    it('ActiveProjectWorkspace shows honest "Not available" states, never invents missing metrics, and only calls exported projectRiskService methods', async () => {
         const html = renderWithProviders('/workspace', React.createElement(ActiveProjectWorkspace));
         assert.match(html, /Active Project Workspace/);
         assert.match(html, /ESP32 Predictive Maintenance/);
         assert.match(html, /Not available/);
+
+        const { default: projectRiskService } = await vite.ssrLoadModule('/src/services/projectRiskService.js');
+        const wsSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'pages', 'ActiveProjectWorkspace.jsx'), 'utf8');
+        assert.ok(!wsSrc.includes('getLatestAssessment'), 'Must never call nonexistent projectRiskService.getLatestAssessment');
+        for (const match of wsSrc.matchAll(/projectRiskService\.(\w+)\(/g)) {
+            const method = match[1];
+            assert.equal(typeof projectRiskService[method], 'function', `Expected projectRiskService.${method} to be a function`);
+        }
+        assert.ok(wsSrc.includes('progRes.value?.data') && wsSrc.includes('riskRes.value?.data'), 'Must unwrap Axios response .data for projectRiskService calls');
     });
 
     it('App.jsx preserves all old routes via routes/redirects and protects student & admin routes', () => {

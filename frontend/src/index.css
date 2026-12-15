@@ -1,45 +1,246 @@
 @import "tailwindcss";
 
+@theme {
+  /* Typography */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Brand & Accent Palette */
+  --color-navy: #151B32;
+  --color-primary: #3949AB;
+  --color-primary-hover: #2E3B8F;
+  --color-accent: #7566DF;
+  --color-accent-hover: #6355C4;
+  --color-accent-soft: #EEF0FF;
+  --color-violet-soft: #F1EEFF;
+  --color-violet-text: #6355C4; /* Contrast-adjusted >=4.6:1 on #FFFFFF and #F1EEFF */
+
+  --color-brand-50: #EEF0FF;
+  --color-brand-100: #E0E4FC;
+  --color-brand-200: #C5CDF8;
+  --color-brand-500: #7566DF;
+  --color-brand-600: #3949AB;
+  --color-brand-700: #2E3B8F;
+  --color-brand-900: #151B32;
+  --color-accent-600: #3949AB;
+
+  /* Light Surfaces & Borders */
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F3F5F9;
+  --color-surface-secondary: #F8F9FC;
+  --color-surface-subtle: #EDF0F5;
+  --color-border: #E5E8F0;
+  --color-divider: #EDF0F5;
+  --color-border-strong: #DCE1EB;
+  --color-input-border: #DCE1EB;
+
+  /* Dark Sidebar Tokens */
+  --color-sidebar: #151B32;
+  --color-sidebar-hover: #222B49;
+  --color-sidebar-active: #303B65;
+
+  /* Text Hierarchy (WCAG 2.2 AA checked) */
+  --color-ink-primary: #182033;
+  --color-ink-secondary: #596579;
+  --color-ink-muted: #8993A5;
+  --color-ink-muted-text: #656E7E; /* Darker text token >=4.7:1 on #F3F5F9 and #FFFFFF */
+  --color-ink-on-dark: #FFFFFF;
+  --color-ink-secondary-on-dark: #C5CCDA;
+
+  /* Semantic Status Tokens (base for icons/accents; *-fg darkened for >=4.6:1 small text) */
+  --color-success: #168568;
+  --color-success-bg: #E8F5F0;
+  --color-success-fg: #127057;
+  --color-warning: #C78A2B;
+  --color-warning-bg: #FFF5E5;
+  --color-warning-fg: #8E621E;
+  --color-danger: #C94C5B;
+  --color-danger-bg: #FCEDEF;
+  --color-danger-fg: #B03E4C;
+  --color-info: #3478C8;
+  --color-info-bg: #EAF2FC;
+  --color-info-fg: #2B65AD;
+
+  /* 4px Spacing Scale, Radii (8 / 12 / 16) */
+  --space-unit: 0.25rem;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+
+  /* Subtle Elevation */
+  --shadow-card: 0 1px 2px 0 rgb(21 27 50 / 0.04), 0 1px 3px 0 rgb(21 27 50 / 0.03);
+  --shadow-elevated: 0 12px 28px -8px rgb(21 27 50 / 0.14), 0 4px 10px -4px rgb(21 27 50 / 0.06);
+}
+
 @layer base {
-  body {
-    background-color: #f8f9fc;
-    color: var(--color-gray-900);
-    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+  html {
+    color-scheme: light;
+    font-family: var(--font-sans);
   }
 
-  /* Smooth focus rings */
+  body {
+    background-color: var(--color-surface-muted);
+    color: var(--color-ink-primary);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  /* Accessible visible focus rings */
   *:focus-visible {
-    outline: 2px solid #6366f1;
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
 
-  /* Custom scrollbar */
+  /* Prevent scroll chaining behind open modals / dialogs */
+  dialog:modal,
+  [role="dialog"][aria-modal="true"] {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  /* Responsive container-aware table wrapper & stackable phone mode */
+  .pg-table-wrapper {
+    container-type: inline-size;
+    overflow-x: auto;
+    max-inline-size: 100%;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  @container (width < 560px) {
+    .pg-table-stackable table,
+    .pg-table-stackable thead,
+    .pg-table-stackable tbody,
+    .pg-table-stackable tr,
+    .pg-table-stackable th,
+    .pg-table-stackable td {
+      display: block;
+      width: 100%;
+    }
+    .pg-table-stackable thead {
+      display: none;
+    }
+    .pg-table-stackable tbody tr {
+      margin-block-end: 0.75rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-card);
+      padding: 0.5rem 0.75rem;
+      background: var(--color-surface);
+    }
+    .pg-table-stackable tbody td {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.375rem 0;
+      border-bottom: 1px solid var(--color-divider);
+      text-align: right;
+    }
+    .pg-table-stackable tbody td:last-child {
+      border-bottom: 0;
+    }
+    .pg-table-stackable tbody td[data-label]::before {
+      content: attr(data-label);
+      font-weight: 600;
+      color: var(--color-ink-secondary);
+      text-align: left;
+      flex-shrink: 0;
+    }
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #f1f5f9;
+    background: var(--color-surface-subtle);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb {
-    background: #c7d2fe;
+    background: var(--color-brand-200);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #818cf8;
+    background: var(--color-primary);
   }
 }
 
 @layer utilities {
-  /* Slide-in animation for toasts */
   @keyframes slideInFromTop {
-    from { transform: translateY(-12px); opacity: 0; }
-    to   { transform: translateY(0);     opacity: 1; }
+    from {
+      transform: translateY(-6px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
   }
+
+  @keyframes pgFlowDash {
+    to {
+      stroke-dashoffset: -28;
+    }
+  }
+
   .animate-in {
-    animation: slideInFromTop 0.25s ease-out both;
+    animation: slideInFromTop 0.16s ease-out both;
+  }
+
+  .pg-flow-line {
+    stroke-dasharray: 6 8;
+    animation: pgFlowDash 2.2s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Shared print stylesheet for report & verification views */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #182033 !important;
+    font-size: 11pt !important;
+  }
+  aside,
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+  main {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .pg-table-wrapper {
+    overflow: visible !important;
+    border: 1px solid #DCE1EB !important;
+    box-shadow: none !important;
+  }
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+  tr,
+  .pg-print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

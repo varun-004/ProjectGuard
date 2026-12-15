@@ -23,7 +23,7 @@ public class EffortEstimationResponse {
     private Boolean noRequirements;
     private Boolean requirementCountFallbackUsed;
     private Integer assumedRequirementCount;
-    private Integer actualRequirementCount;
+    private Integer actualRequirementCount; private Integer teamSize; private Double weeklyAvailabilityHours;
     private List<PhaseEffortItemDto> phases = new ArrayList<>();
     private List<DelayFactorDto> delayFactors = new ArrayList<>();
     private LocalDateTime estimatedAt;
@@ -91,5 +91,5 @@ public class EffortEstimationResponse {
     public void setDelayFactors(List<DelayFactorDto> delayFactors) { this.delayFactors = delayFactors; }
 
     public LocalDateTime getEstimatedAt() { return estimatedAt; }
-    public void setEstimatedAt(LocalDateTime estimatedAt) { this.estimatedAt = estimatedAt; }
+    public void setEstimatedAt(LocalDateTime estimatedAt) { this.estimatedAt = estimatedAt; } public Integer getTeamSize() { return teamSize; } public void setTeamSize(Integer teamSize) { this.teamSize = teamSize; } public Double getWeeklyAvailabilityHours() { return weeklyAvailabilityHours; } public void setWeeklyAvailabilityHours(Double weeklyAvailabilityHours) { this.weeklyAvailabilityHours = weeklyAvailabilityHours; }
 }

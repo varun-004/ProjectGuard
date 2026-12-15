@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import Icon from './ui/Icons';
 
 const PLAN_TAB_LABELS = {
     tech: 'Tech Stack Validation',
@@ -25,7 +26,7 @@ const PREDICT_TAB_LABELS = {
     my_submissions: 'My Submissions',
 };
 
-export default function Breadcrumbs() {
+export default function Breadcrumbs({ className = '' }) {
     const { user } = useContext(AuthContext);
     const location = useLocation();
     const [searchParams] = useSearchParams();
@@ -45,7 +46,7 @@ export default function Breadcrumbs() {
     const crumbs = [rootCrumb];
 
     if (pathname === '/dashboard') {
-        return null; // Already at home
+        return null;
     } else if (pathname === '/profile') {
         crumbs.push({ label: 'Get Started' }, { label: 'Student Profile' });
     } else if (pathname === '/assessments') {
@@ -88,22 +89,25 @@ export default function Breadcrumbs() {
     if (crumbs.length <= 1) return null;
 
     return (
-        <nav aria-label="Breadcrumb" className="mb-4 print:hidden">
-            <ol className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+        <nav aria-label="Breadcrumb" className={`print:hidden ${className}`}>
+            <ol className="flex flex-wrap items-center gap-1.5 text-sm sm:text-[13px] text-ink-secondary">
                 {crumbs.map((c, idx) => {
                     const isLast = idx === crumbs.length - 1;
                     return (
                         <li key={`${c.label}-${idx}`} className="flex items-center gap-1.5">
-                            {idx > 0 && <span className="text-gray-300" aria-hidden="true">/</span>}
+                            {idx > 0 && <Icon name="chevronRight" className="w-3.5 h-3.5 text-ink-muted shrink-0" />}
                             {isLast || !c.to ? (
                                 <span
                                     aria-current={isLast ? 'page' : undefined}
-                                    className={isLast ? 'font-semibold text-gray-800' : 'text-gray-500'}
+                                    className={isLast ? 'font-semibold text-ink-primary' : 'text-ink-secondary'}
                                 >
                                     {c.label}
                                 </span>
                             ) : (
-                                <Link to={c.to} className="hover:text-indigo-600 transition-colors">
+                                <Link
+                                    to={c.to}
+                                    className="inline-flex items-center justify-center sm:justify-start min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -my-2 sm:my-0 px-1.5 sm:px-1 py-1.5 sm:py-0.5 text-ink-secondary hover:text-primary hover:underline transition-colors duration-150 rounded-control"
+                                >
                                     {c.label}
                                 </Link>
                             )}

@@ -1,15 +1,110 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { Drawer, Icon, Logo, buttonClasses } from './ui';
 
-const Navbar = () => {
+const PUBLIC_SHELL_PATHS = new Set(['/', '/login', '/register', '/oauth2/redirect']);
+
+const STUDENT_STAGES = [
+    {
+        key: 'get-started',
+        label: 'Get Started',
+        icon: 'compass',
+        matchPaths: ['/profile', '/assessments'],
+        items: [
+            { to: '/profile', label: 'Student Profile', icon: 'user' },
+            { to: '/assessments', label: 'Skill Assessment', icon: 'clipboardCheck' },
+        ],
+    },
+    {
+        key: 'projects',
+        label: 'Projects',
+        icon: 'sparkles',
+        matchPaths: ['/recommendations', '/predict'],
+        items: [
+            { to: '/recommendations', label: 'Personalized Recommendations', icon: 'sparkles' },
+            { to: '/predict', label: 'Feasibility & Outcomes', icon: 'trendingUp' },
+        ],
+    },
+    {
+        key: 'plan',
+        label: 'Plan',
+        icon: 'map',
+        matchPaths: ['/plan', '/roadmap', '/projects', '/learning'],
+        items: [
+            { to: '/plan?tab=tech', label: 'Tech Stack Validation', icon: 'wrench' },
+            { to: '/plan?tab=skill-gap', label: 'Skill Gap Analysis', icon: 'target' },
+            { to: '/plan?tab=effort', label: 'Effort Estimation', icon: 'clock' },
+            { to: '/plan?tab=roadmap', label: 'Project Roadmap', icon: 'map' },
+            { to: '/plan?tab=learning', label: 'Learning Assistant', icon: 'bookOpen' },
+        ],
+    },
+    {
+        key: 'build',
+        label: 'Build',
+        icon: 'layers',
+        matchPaths: ['/workspace', '/risks', '/teams', '/changes'],
+        items: [
+            { to: '/workspace', label: 'Active Project Workspace', icon: 'folderKanban' },
+            { to: '/risks', label: 'Execution, Effort & Risks', icon: 'shield' },
+            { to: '/teams', label: 'Team Collaboration', icon: 'users' },
+            { to: '/changes', label: 'Change & Impact', icon: 'refresh' },
+        ],
+    },
+    {
+        key: 'finish',
+        label: 'Finish',
+        icon: 'flag',
+        matchPaths: ['/finish', '/traceability', '/quality', '/readiness'],
+        items: [
+            { to: '/finish?tab=traceability', label: 'Traceability Matrix', icon: 'link' },
+            { to: '/finish?tab=quality', label: 'Quality Checks', icon: 'checkCircle' },
+            { to: '/finish?tab=evaluation', label: 'Quality Score', icon: 'scale' },
+            { to: '/finish?tab=defense', label: 'Viva Prep & Defense', icon: 'graduationCap' },
+            { to: '/finish?tab=readiness', label: 'Readiness Report', icon: 'fileCheck' },
+        ],
+    },
+];
+
+const ADMIN_LINKS = [
+    { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { to: '/admin', label: 'Admin', icon: 'lock' },
+    { to: '/admin/risks', label: 'Risk Center', icon: 'shield' },
+    { to: '/admin/ml-dataset', label: 'ML Dataset', icon: 'database' },
+    { to: '/admin/ml-model', label: 'ML Models', icon: 'cpu' },
+    { to: '/admin/platform', label: 'Platform', icon: 'server' },
+];
+
+const LANDING_ANCHORS = [
+    { href: '#problem', label: 'Overview' },
+    { href: '#journey', label: 'Workflow' },
+    { href: '#features', label: 'Modules' },
+    { href: '#showcase', label: 'Showcase' },
+    { href: '#intelligence', label: 'Intelligence' },
+    { href: '#faq', label: 'FAQ' },
+];
+
+const Navbar = ({ sidebarCollapsed = false, onToggleCollapse }) => {
     const { user, isLoading, logout } = useContext(AuthContext);
     const navigate = useNavigate();
     const location = useLocation();
     const isLanding = location.pathname === '/';
+    const isPublicRoute = PUBLIC_SHELL_PATHS.has(location.pathname);
+
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [openGroup, setOpenGroup] = useState(null);
+    const [expandedGroups, setExpandedGroups] = useState({
+        'get-started': true,
+        projects: true,
+        plan: true,
+        build: true,
+        finish: true,
+    });
+
     const navRef = useRef(null);
+    const triggerRefs = useRef({});
+    const menuContainerRefs = useRef({});
+    const mobileTriggerRef = useRef(null);
 
     const handleLogout = () => {
         setOpenGroup(null);
@@ -23,6 +118,9 @@ const Navbar = () => {
         if (searchOnly) {
             return location.pathname === pathnameOnly && location.search === `?${searchOnly}`;
         }
+        if (pathnameOnly === '/admin') {
+            return location.pathname === '/admin';
+        }
         return location.pathname === pathnameOnly || location.pathname.startsWith(pathnameOnly + '/');
     };
 
@@ -34,76 +132,7 @@ const Navbar = () => {
     };
 
     const isAdmin = user?.role === 'ROLE_ADMIN' || user?.role === 'ADMIN';
-
-    const studentStages = [
-        {
-            key: 'get-started',
-            label: 'Get Started',
-            icon: '🧭',
-            matchPaths: ['/profile', '/assessments'],
-            items: [
-                { to: '/profile', label: 'Student Profile', icon: '◎' },
-                { to: '/assessments', label: 'Skill Assessment', icon: '✦' },
-            ],
-        },
-        {
-            key: 'projects',
-            label: 'Projects',
-            icon: '✨',
-            matchPaths: ['/recommendations', '/predict'],
-            items: [
-                { to: '/recommendations', label: 'Personalized Recommendations', icon: '✨' },
-                { to: '/predict', label: 'Feasibility & Outcomes', icon: '📈' },
-            ],
-        },
-        {
-            key: 'plan',
-            label: 'Plan',
-            icon: '🗺️',
-            matchPaths: ['/plan', '/roadmap', '/projects', '/learning'],
-            items: [
-                { to: '/plan?tab=tech', label: 'Tech Stack Validation', icon: '🛠️' },
-                { to: '/plan?tab=skill-gap', label: 'Skill Gap Analysis', icon: '🎯' },
-                { to: '/plan?tab=effort', label: 'Effort Estimation', icon: '⏱️' },
-                { to: '/plan?tab=roadmap', label: 'Project Roadmap', icon: '🗺️' },
-                { to: '/plan?tab=learning', label: 'Learning Assistant', icon: '📚' },
-            ],
-        },
-        {
-            key: 'build',
-            label: 'Build',
-            icon: '⚙️',
-            matchPaths: ['/workspace', '/risks', '/teams', '/changes'],
-            items: [
-                { to: '/workspace', label: 'Active Project Workspace', icon: '📌' },
-                { to: '/risks', label: 'Execution, Effort & Risks', icon: '🛡️' },
-                { to: '/teams', label: 'Team Collaboration', icon: '👥' },
-                { to: '/changes', label: 'Change & Impact', icon: '🔄' },
-            ],
-        },
-        {
-            key: 'finish',
-            label: 'Finish',
-            icon: '🏁',
-            matchPaths: ['/finish', '/traceability', '/quality', '/readiness'],
-            items: [
-                { to: '/finish?tab=traceability', label: 'Traceability Matrix', icon: '🔗' },
-                { to: '/finish?tab=quality', label: 'Quality Checks', icon: '✅' },
-                { to: '/finish?tab=evaluation', label: 'Quality Score', icon: '⚖️' },
-                { to: '/finish?tab=defense', label: 'Viva Prep & Defense', icon: '🎓' },
-                { to: '/finish?tab=readiness', label: 'Readiness Report', icon: '📜' },
-            ],
-        },
-    ];
-
-    const adminLinks = [
-        { to: '/dashboard', label: 'Dashboard', icon: '⊞' },
-        { to: '/admin', label: 'Admin', icon: '🔐' },
-        { to: '/admin/risks', label: 'Risk Center', icon: '🛡️' },
-        { to: '/admin/ml-dataset', label: 'ML Dataset', icon: '📊' },
-        { to: '/admin/ml-model', label: 'ML Models', icon: '🤖' },
-        { to: '/admin/platform', label: 'Platform', icon: '🖥️' },
-    ];
+    const homePath = user ? (isAdmin ? '/admin' : '/dashboard') : '/';
 
     useEffect(() => {
         setOpenGroup(null);
@@ -118,8 +147,15 @@ const Navbar = () => {
         };
         const handleEscape = (event) => {
             if (event.key === 'Escape') {
+                const current = openGroup;
+                const drawerWasOpen = isMenuOpen;
                 setOpenGroup(null);
                 setIsMenuOpen(false);
+                if (current && triggerRefs.current[current]) {
+                    triggerRefs.current[current].focus();
+                } else if (drawerWasOpen && mobileTriggerRef.current) {
+                    mobileTriggerRef.current.focus();
+                }
             }
         };
         document.addEventListener('mousedown', handleOutside);
@@ -128,291 +164,546 @@ const Navbar = () => {
             document.removeEventListener('mousedown', handleOutside);
             document.removeEventListener('keydown', handleEscape);
         };
-    }, []);
+    }, [openGroup, isMenuOpen]);
 
-    return (
-        <nav ref={navRef} className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-gray-200/80 shadow-sm print:hidden">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex items-center justify-between gap-2 h-16">
-                    {/* Logo */}
-                    <div className="flex items-center flex-shrink-0">
-                        <Link to={user ? (isAdmin ? '/admin' : '/dashboard') : '/'} className="flex items-center gap-1.5 lg:gap-2 group">
-                            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-md shadow-indigo-200 group-hover:shadow-indigo-300 transition-shadow shrink-0">
-                                <span className="text-white font-bold text-sm">PG</span>
-                            </div>
-                            <span className="text-sm lg:text-lg font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent whitespace-nowrap">
-                                ProjectGuard
-                            </span>
+    const focusMenuItem = (groupKey, index) => {
+        requestAnimationFrame(() => {
+            const container = menuContainerRefs.current[groupKey];
+            if (!container) return;
+            const items = container.querySelectorAll('[role="menuitem"]');
+            if (!items.length) return;
+            const targetIdx = index < 0 ? items.length - 1 : index % items.length;
+            items[targetIdx]?.focus();
+        });
+    };
+
+    const toggleGroup = (stageKey) => {
+        if (sidebarCollapsed) {
+            setOpenGroup((prev) => (prev === stageKey ? null : stageKey));
+        } else {
+            setExpandedGroups((prev) => ({ ...prev, [stageKey]: !prev[stageKey] }));
+            setOpenGroup((prev) => (prev === stageKey ? null : stageKey));
+        }
+    };
+
+    const handleTriggerKeyDown = (e, stageKey) => {
+        const isOpen = sidebarCollapsed ? openGroup === stageKey : expandedGroups[stageKey];
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (sidebarCollapsed) setOpenGroup(stageKey);
+            else setExpandedGroups((prev) => ({ ...prev, [stageKey]: true }));
+            focusMenuItem(stageKey, 0);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (sidebarCollapsed) setOpenGroup(stageKey);
+            else setExpandedGroups((prev) => ({ ...prev, [stageKey]: true }));
+            focusMenuItem(stageKey, -1);
+        } else if ((e.key === 'Enter' || e.key === ' ') && !isOpen) {
+            e.preventDefault();
+            if (sidebarCollapsed) setOpenGroup(stageKey);
+            else setExpandedGroups((prev) => ({ ...prev, [stageKey]: true }));
+            focusMenuItem(stageKey, 0);
+        }
+    };
+
+    const handleMenuKeyDown = (e, stageKey) => {
+        const container = menuContainerRefs.current[groupKeyOrStage(stageKey)];
+        if (!container) return;
+        const items = Array.from(container.querySelectorAll('[role="menuitem"]'));
+        const currentIdx = items.indexOf(document.activeElement);
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            items[(currentIdx + 1) % items.length]?.focus();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            items[(currentIdx - 1 + items.length) % items.length]?.focus();
+        } else if (e.key === 'Home') {
+            e.preventDefault();
+            items[0]?.focus();
+        } else if (e.key === 'End') {
+            e.preventDefault();
+            items[items.length - 1]?.focus();
+        } else if (e.key === 'Tab') {
+            setOpenGroup(null);
+        }
+    };
+
+    const groupKeyOrStage = (key) => key;
+
+    // 1. Public & Auth Top Navbar
+    if (isLoading || !user || isPublicRoute) {
+        return (
+            <nav
+                ref={navRef}
+                aria-label="Primary navigation"
+                className="sticky top-0 z-40 bg-surface/95 backdrop-blur-sm border-b border-border shadow-card print:hidden"
+            >
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex items-center justify-between gap-4 h-16">
+                        <Link
+                            to={homePath}
+                            className="inline-flex items-center min-h-[44px] rounded-control px-1 py-1"
+                        >
+                            <Logo theme="light" />
                         </Link>
-                    </div>
 
-                    {/* Desktop Menu */}
-                    <div className="hidden md:flex md:items-center md:justify-end md:flex-1 md:min-w-0 md:gap-1 lg:gap-2">
-                        {isLoading ? null : user ? (
-                            <>
-                                {isAdmin ? (
-                                    <div className="flex items-center gap-0.5 min-w-0 overflow-x-auto">
-                                        {adminLinks.map(({ to, label, icon }) => (
-                                            <Link
-                                                key={to}
-                                                to={to}
-                                                className={`relative flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-all duration-200
-                                                    ${isActive(to)
-                                                        ? 'text-indigo-700 bg-indigo-50'
-                                                        : 'text-gray-600 hover:text-indigo-600 hover:bg-gray-50'
-                                                    }`}
-                                            >
-                                                <span aria-hidden="true">{icon}</span>
-                                                <span>{label}</span>
-                                                {isActive(to) && (
-                                                    <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-indigo-500" />
-                                                )}
-                                            </Link>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="flex items-center gap-0.5 lg:gap-1">
-                                        {studentStages.map((stage) => {
-                                            if (stage.to) {
-                                                const active = isActive(stage.to);
-                                                return (
-                                                    <Link
-                                                        key={stage.key}
-                                                        to={stage.to}
-                                                        className={`relative flex items-center gap-1 px-1.5 lg:px-2.5 py-2 rounded-lg text-[11px] lg:text-xs font-medium whitespace-nowrap transition-all duration-200
-                                                            ${active
-                                                                ? 'text-indigo-700 bg-indigo-50'
-                                                                : 'text-gray-600 hover:text-indigo-600 hover:bg-gray-50'
-                                                            }`}
-                                                    >
-                                                        <span aria-hidden="true" className="hidden lg:inline">{stage.icon}</span>
-                                                        <span>{stage.label}</span>
-                                                        {active && (
-                                                            <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-indigo-500" />
-                                                        )}
-                                                    </Link>
-                                                );
-                                            }
-
-                                            const groupActive = isGroupActive(stage);
-                                            const isOpen = openGroup === stage.key;
-                                            return (
-                                                <div key={stage.key} className="relative">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setOpenGroup(isOpen ? null : stage.key)}
-                                                        aria-expanded={isOpen}
-                                                        aria-haspopup="menu"
-                                                        className={`relative flex items-center gap-0.5 lg:gap-1 px-1.5 lg:px-2.5 py-2 rounded-lg text-[11px] lg:text-xs font-medium whitespace-nowrap transition-all duration-200
-                                                            ${groupActive || isOpen
-                                                                ? 'text-indigo-700 bg-indigo-50'
-                                                                : 'text-gray-600 hover:text-indigo-600 hover:bg-gray-50'
-                                                            }`}
-                                                    >
-                                                        <span aria-hidden="true" className="hidden lg:inline">{stage.icon}</span>
-                                                        <span>{stage.label}</span>
-                                                        <svg className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                                        </svg>
-                                                        {groupActive && (
-                                                            <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 rounded-full bg-indigo-500" />
-                                                        )}
-                                                    </button>
-
-                                                    {isOpen && (
-                                                        <div
-                                                            role="menu"
-                                                            className="absolute left-0 mt-1.5 w-52 rounded-xl bg-white border border-gray-200 shadow-lg py-1.5 z-50"
-                                                        >
-                                                            {stage.items.map((item) => (
-                                                                <Link
-                                                                    key={item.to}
-                                                                    to={item.to}
-                                                                    role="menuitem"
-                                                                    onClick={() => setOpenGroup(null)}
-                                                                    className={`flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition-colors
-                                                                        ${isActive(item.to)
-                                                                            ? 'bg-indigo-50 text-indigo-700'
-                                                                            : 'text-gray-700 hover:bg-gray-50 hover:text-indigo-600'
-                                                                        }`}
-                                                                >
-                                                                    <span aria-hidden="true">{item.icon}</span>
-                                                                    <span>{item.label}</span>
-                                                                </Link>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-
-                                <div className="flex-shrink-0 ml-1 lg:ml-2 pl-2 lg:pl-3 border-l border-gray-200 flex items-center gap-1.5 lg:gap-2">
-                                    <div className="flex items-center gap-2">
-                                        <div className="hidden lg:flex h-8 w-8 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 items-center justify-center shadow-sm">
-                                            <span className="text-white text-xs font-bold uppercase">
-                                                {user.username?.charAt(0)}
-                                            </span>
-                                        </div>
-                                        <span className="text-xs lg:text-sm font-medium text-gray-700 max-w-[76px] lg:max-w-[140px] truncate" title={user.username}>
-                                            {user.username}
-                                        </span>
-                                    </div>
-                                    <button
-                                        onClick={handleLogout}
-                                        className="px-2 lg:px-2.5 py-1.5 text-xs lg:text-sm font-medium text-gray-600 whitespace-nowrap rounded-lg border border-gray-200 hover:border-red-200 hover:text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all"
+                        {isLanding && !user && (
+                            <div className="hidden lg:flex items-center gap-4 xl:gap-6">
+                                {LANDING_ANCHORS.map((anchor) => (
+                                    <a
+                                        key={anchor.href}
+                                        href={anchor.href}
+                                        className="text-sm font-medium text-ink-secondary hover:text-primary transition-colors py-2 whitespace-nowrap"
                                     >
-                                        Sign out
-                                    </button>
-                                </div>
-                            </>
+                                        {anchor.label}
+                                    </a>
+                                ))}
+                            </div>
+                        )}
+
+                        <div className="hidden lg:flex lg:items-center lg:gap-2.5">
+                            {isLoading ? null : user ? (
+                                <Link to={homePath} className={buttonClasses({ variant: 'primary', size: 'sm' })}>
+                                    Open Workspace
+                                </Link>
+                            ) : (
+                                <>
+                                    <Link to="/login" className={buttonClasses({ variant: 'ghost', size: 'sm' })}>
+                                        Sign In
+                                    </Link>
+                                    <Link to="/register" className={buttonClasses({ variant: 'primary', size: 'sm' })}>
+                                        Get Started
+                                    </Link>
+                                </>
+                            )}
+                        </div>
+
+                        <div className="flex items-center lg:hidden">
+                            <button
+                                ref={mobileTriggerRef}
+                                type="button"
+                                onClick={() => setIsMenuOpen((prev) => !prev)}
+                                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-control text-ink-secondary hover:text-ink-primary hover:bg-surface-secondary transition-colors cursor-pointer"
+                                aria-label="Toggle navigation menu"
+                                aria-controls="mobile-slide-over-menu"
+                                aria-expanded={isMenuOpen}
+                            >
+                                <Icon name={isMenuOpen ? 'x' : 'menu'} className="w-5 h-5" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <Drawer
+                    id="mobile-slide-over-menu"
+                    open={isMenuOpen}
+                    onClose={() => setIsMenuOpen(false)}
+                    title="ProjectGuard"
+                    ariaLabel="Navigation menu"
+                    tone="light"
+                    side="right"
+                >
+                    <div className="flex flex-col gap-3">
+                        {isLanding && !user && (
+                            <div className="space-y-1 pb-3 border-b border-divider">
+                                {LANDING_ANCHORS.map((anchor) => (
+                                    <a
+                                        key={anchor.href}
+                                        href={anchor.href}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className="flex items-center min-h-[44px] px-3 py-2 rounded-control text-sm font-medium text-ink-secondary hover:text-primary hover:bg-accent-soft transition-colors"
+                                    >
+                                        {anchor.label}
+                                    </a>
+                                ))}
+                            </div>
+                        )}
+                        {user ? (
+                            <Link
+                                to={homePath}
+                                onClick={() => setIsMenuOpen(false)}
+                                className={buttonClasses({ variant: 'primary', size: 'md', className: 'w-full' })}
+                            >
+                                Open Workspace
+                            </Link>
                         ) : (
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-col gap-2.5 pt-1">
                                 <Link
                                     to="/login"
-                                    className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-indigo-600 rounded-lg hover:bg-gray-50 transition-colors"
+                                    onClick={() => setIsMenuOpen(false)}
+                                    className={buttonClasses({ variant: 'outline', size: 'md', className: 'w-full' })}
                                 >
-                                    {isLanding ? 'Login' : 'Sign in'}
+                                    Sign In
                                 </Link>
                                 <Link
                                     to="/register"
-                                    className="px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-violet-600 rounded-lg hover:from-indigo-700 hover:to-violet-700 shadow-sm shadow-indigo-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all"
+                                    onClick={() => setIsMenuOpen(false)}
+                                    className={buttonClasses({ variant: 'primary', size: 'md', className: 'w-full' })}
                                 >
-                                    {isLanding ? 'Register' : 'Get Started'}
+                                    Get Started
                                 </Link>
                             </div>
                         )}
                     </div>
+                </Drawer>
+            </nav>
+        );
+    }
 
-                    {/* Mobile hamburger */}
-                    <div className="flex items-center md:hidden">
+    // 2. Authenticated Enterprise Dark Navy Sidebar + Mobile Top Bar / Drawer
+    return (
+        <>
+            {/* Mobile & Tablet (<1024px) Sticky Top Header */}
+            <header className="lg:hidden sticky top-0 z-40 bg-sidebar text-ink-on-dark border-b border-sidebar-active px-4 h-14 flex items-center justify-between gap-2 print:hidden">
+                <Link
+                    to={homePath}
+                    className="inline-flex items-center min-h-[44px] rounded-control px-1"
+                >
+                    <Logo theme="dark" />
+                </Link>
+                <button
+                    ref={mobileTriggerRef}
+                    type="button"
+                    onClick={() => setIsMenuOpen((prev) => !prev)}
+                    className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-control text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover transition-colors cursor-pointer"
+                    aria-label="Toggle navigation menu"
+                    aria-controls="mobile-slide-over-menu"
+                    aria-expanded={isMenuOpen}
+                >
+                    <Icon name={isMenuOpen ? 'x' : 'menu'} className="w-5 h-5" />
+                </button>
+            </header>
+
+            {/* Desktop Collapsible Navy Sidebar (1024px+) */}
+            <aside
+                ref={navRef}
+                className={`hidden lg:flex lg:flex-col shrink-0 bg-sidebar text-ink-on-dark border-r border-sidebar-active sticky top-0 h-dvh select-none print:hidden transition-[width] duration-150 z-40 ${
+                    sidebarCollapsed ? 'w-[72px]' : 'w-[248px]'
+                }`}
+            >
+                <div
+                    className={`h-14 border-b border-sidebar-hover flex items-center shrink-0 ${
+                        sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+                    }`}
+                >
+                    <Link
+                        to={homePath}
+                        className="inline-flex items-center min-w-0 rounded-control p-1 focus-visible:outline-2 focus-visible:outline-accent"
+                        title="ProjectGuard"
+                    >
+                        <Logo collapsed={sidebarCollapsed} theme="dark" />
+                    </Link>
+                    {!sidebarCollapsed && typeof onToggleCollapse === 'function' && (
                         <button
-                            onClick={() => setIsMenuOpen(!isMenuOpen)}
-                            className="inline-flex items-center justify-center p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 transition-colors"
-                            aria-label="Toggle menu"
-                            aria-expanded={isMenuOpen}
+                            type="button"
+                            onClick={onToggleCollapse}
+                            aria-label="Collapse sidebar"
+                            title="Collapse sidebar"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-control text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover transition-colors cursor-pointer shrink-0"
                         >
-                            {isMenuOpen ? (
-                                <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            ) : (
-                                <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                                </svg>
-                            )}
+                            <Icon name="panelLeft" className="w-4 h-4" />
+                        </button>
+                    )}
+                </div>
+
+                {sidebarCollapsed && typeof onToggleCollapse === 'function' && (
+                    <div className="px-2 pt-2 flex justify-center">
+                        <button
+                            type="button"
+                            onClick={onToggleCollapse}
+                            aria-label="Expand sidebar"
+                            title="Expand sidebar"
+                            className="inline-flex items-center justify-center w-10 h-9 rounded-control text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover transition-colors cursor-pointer"
+                        >
+                            <Icon name="panelLeft" className="w-4 h-4" />
                         </button>
                     </div>
-                </div>
-            </div>
+                )}
 
-            {/* Mobile Menu */}
-            <div className={`md:hidden transition-all duration-200 overflow-hidden ${isMenuOpen ? 'max-h-[36rem] opacity-100 overflow-y-auto' : 'max-h-0 opacity-0'}`}>
-                <div className="px-4 py-3 space-y-2 bg-white border-t border-gray-100">
-                    {isLoading ? null : user ? (
-                        <>
-                            {/* User badge */}
-                            <div className="flex items-center gap-3 px-3 py-3 mb-2 bg-gray-50 rounded-xl">
-                                <div className="h-9 w-9 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center shadow-sm">
-                                    <span className="text-white text-sm font-bold uppercase">{user.username?.charAt(0)}</span>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-semibold text-gray-800">{user.username}</p>
-                                    <p className="text-xs text-gray-500">{user.role?.replace('ROLE_', '')}</p>
-                                </div>
-                            </div>
-
-                            {isAdmin ? (
-                                adminLinks.map(({ to, label, icon }) => (
+                <nav
+                    aria-label="Primary navigation"
+                    className="flex-1 overflow-y-auto overflow-x-visible px-2.5 py-3 space-y-2"
+                >
+                    {isAdmin ? (
+                        <div className="space-y-1">
+                            {ADMIN_LINKS.map(({ to, label, icon }) => {
+                                const active = isActive(to);
+                                return (
                                     <Link
                                         key={to}
                                         to={to}
-                                        onClick={() => setIsMenuOpen(false)}
-                                        className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors
-                                            ${isActive(to)
-                                                ? 'bg-indigo-50 text-indigo-700'
-                                                : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-                                            }`}
+                                        aria-current={active ? 'page' : undefined}
+                                        title={sidebarCollapsed ? label : undefined}
+                                        className={`relative flex items-center gap-2.5 min-h-[38px] px-2.5 py-2 rounded-control text-[13px] font-medium transition-colors ${
+                                            sidebarCollapsed ? 'justify-center' : ''
+                                        } ${
+                                            active
+                                                ? 'bg-sidebar-active text-ink-on-dark font-semibold'
+                                                : 'text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover'
+                                        }`}
                                     >
-                                        <span aria-hidden="true">{icon}</span>
-                                        <span>{label}</span>
+                                        {active && !sidebarCollapsed && (
+                                            <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />
+                                        )}
+                                        <Icon name={icon} className="w-4 h-4 shrink-0" />
+                                        {!sidebarCollapsed && <span className="truncate">{label}</span>}
                                     </Link>
-                                ))
-                            ) : (
-                                studentStages.map((stage) =>
-                                    stage.to ? (
-                                        <Link
-                                            key={stage.key}
-                                            to={stage.to}
-                                            onClick={() => setIsMenuOpen(false)}
-                                            className={`flex items-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors
-                                                ${isActive(stage.to)
-                                                    ? 'bg-indigo-50 text-indigo-700'
-                                                    : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-                                                }`}
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <>
+                            <Link
+                                to="/dashboard"
+                                aria-current={isActive('/dashboard') ? 'page' : undefined}
+                                title={sidebarCollapsed ? 'Dashboard' : undefined}
+                                className={`relative flex items-center gap-2.5 min-h-[38px] px-2.5 py-2 rounded-control text-[13px] font-medium transition-colors ${
+                                    sidebarCollapsed ? 'justify-center' : ''
+                                } ${
+                                    isActive('/dashboard')
+                                        ? 'bg-sidebar-active text-ink-on-dark font-semibold'
+                                        : 'text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover'
+                                }`}
+                            >
+                                {isActive('/dashboard') && !sidebarCollapsed && (
+                                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />
+                                )}
+                                <Icon name="dashboard" className="w-4 h-4 shrink-0" />
+                                {!sidebarCollapsed && <span className="truncate">Dashboard</span>}
+                            </Link>
+
+                            {STUDENT_STAGES.map((stage) => {
+                                const groupActive = isGroupActive(stage);
+                                const isExpanded = sidebarCollapsed
+                                    ? openGroup === stage.key
+                                    : Boolean(expandedGroups[stage.key]);
+
+                                return (
+                                    <div key={stage.key} className="relative pt-1">
+                                        <button
+                                            ref={(el) => {
+                                                triggerRefs.current[stage.key] = el;
+                                            }}
+                                            type="button"
+                                            onClick={() => toggleGroup(stage.key)}
+                                            onKeyDown={(e) => handleTriggerKeyDown(e, stage.key)}
+                                            aria-expanded={isExpanded}
+                                            aria-haspopup="menu"
+                                            title={sidebarCollapsed ? stage.label : undefined}
+                                            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-control text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                                                sidebarCollapsed ? 'justify-center min-h-[38px]' : 'justify-between'
+                                            } ${
+                                                groupActive
+                                                    ? 'text-ink-on-dark bg-sidebar-hover/60'
+                                                    : 'text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover'
+                                            }`}
                                         >
-                                            <span aria-hidden="true">{stage.icon}</span>
-                                            <span>{stage.label}</span>
-                                        </Link>
-                                    ) : (
-                                        <div key={stage.key} className="pt-1">
-                                            <div className="px-4 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
-                                                <span aria-hidden="true">{stage.icon}</span>
-                                                <span>{stage.label}</span>
-                                            </div>
-                                            <div className="space-y-0.5 pl-2">
-                                                {stage.items.map((item) => (
+                                            <span className="flex items-center gap-2 min-w-0">
+                                                <Icon name={stage.icon} className="w-3.5 h-3.5 shrink-0 text-accent" />
+                                                {!sidebarCollapsed && <span className="truncate">{stage.label}</span>}
+                                            </span>
+                                            {!sidebarCollapsed && (
+                                                <Icon
+                                                    name="chevronDown"
+                                                    className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                                                        isExpanded ? 'rotate-180' : ''
+                                                    }`}
+                                                />
+                                            )}
+                                        </button>
+
+                                        <div
+                                            ref={(el) => {
+                                                menuContainerRefs.current[stage.key] = el;
+                                            }}
+                                            role="menu"
+                                            aria-label={`${stage.label} navigation`}
+                                            onKeyDown={(e) => handleMenuKeyDown(e, stage.key)}
+                                            hidden={!isExpanded}
+                                            className={
+                                                sidebarCollapsed
+                                                    ? 'absolute left-full top-0 ml-2 w-60 rounded-card bg-sidebar border border-sidebar-active shadow-elevated py-1.5 px-1.5 z-50 space-y-0.5'
+                                                    : 'mt-1 space-y-0.5 pl-1.5'
+                                            }
+                                        >
+                                            {stage.items.map((item) => {
+                                                const itemActive = isActive(item.to);
+                                                return (
                                                     <Link
                                                         key={item.to}
                                                         to={item.to}
-                                                        onClick={() => setIsMenuOpen(false)}
-                                                        className={`flex items-center gap-2.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors
-                                                            ${isActive(item.to)
-                                                                ? 'bg-indigo-50 text-indigo-700'
-                                                                : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-                                                            }`}
+                                                        role="menuitem"
+                                                        aria-current={itemActive ? 'page' : undefined}
+                                                        onClick={() => {
+                                                            if (sidebarCollapsed) setOpenGroup(null);
+                                                        }}
+                                                        className={`relative flex items-center gap-2.5 min-h-[34px] px-2.5 py-1.5 rounded-control text-[13px] font-medium transition-colors ${
+                                                            itemActive
+                                                                ? 'bg-sidebar-active text-ink-on-dark font-semibold'
+                                                                : 'text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover'
+                                                        }`}
                                                     >
-                                                        <span aria-hidden="true">{item.icon}</span>
-                                                        <span>{item.label}</span>
+                                                        {itemActive && (
+                                                            <span
+                                                                className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-accent"
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                        <Icon name={item.icon} className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                                                        <span className="truncate">{item.label}</span>
                                                     </Link>
-                                                ))}
-                                            </div>
+                                                );
+                                            })}
                                         </div>
-                                    )
-                                )
-                            )}
-
-                            <div className="pt-2 border-t border-gray-100">
-                                <button
-                                    onClick={handleLogout}
-                                    className="w-full flex items-center px-4 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
-                                >
-                                    Sign out
-                                </button>
-                            </div>
+                                    </div>
+                                );
+                            })}
                         </>
-                    ) : (
-                        <div className="flex flex-col gap-2 py-2">
-                            <Link
-                                to="/login"
-                                onClick={() => setIsMenuOpen(false)}
-                                className="block px-4 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
-                            >
-                                {isLanding ? 'Login' : 'Sign in'}
-                            </Link>
-                            <Link
-                                to="/register"
-                                onClick={() => setIsMenuOpen(false)}
-                                className="block text-center px-4 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-violet-600 rounded-lg"
-                            >
-                                {isLanding ? 'Register' : 'Get Started'}
-                            </Link>
-                        </div>
                     )}
+                </nav>
+
+                {/* Sidebar Footer: Account & Sign out */}
+                <div className="p-2.5 border-t border-sidebar-hover shrink-0 space-y-1.5">
+                    <div
+                        className={`flex items-center gap-2.5 px-2 py-1.5 rounded-control bg-sidebar-hover/60 ${
+                            sidebarCollapsed ? 'justify-center' : ''
+                        }`}
+                    >
+                        <div className="h-7 w-7 rounded-full bg-primary text-ink-on-dark flex items-center justify-center text-xs font-bold uppercase shrink-0">
+                            {user.username?.charAt(0)}
+                        </div>
+                        {!sidebarCollapsed && (
+                            <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold text-ink-on-dark truncate" title={user.username}>
+                                    {user.username}
+                                </p>
+                                <p className="text-[11px] text-ink-secondary-on-dark truncate">
+                                    {isAdmin ? 'Administrator' : 'Student'}
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleLogout}
+                        title={sidebarCollapsed ? 'Sign out' : undefined}
+                        className={`w-full flex items-center gap-2 min-h-[38px] px-2.5 py-1.5 rounded-control text-xs font-medium text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover transition-colors cursor-pointer ${
+                            sidebarCollapsed ? 'justify-center' : ''
+                        }`}
+                    >
+                        <Icon name="logOut" className="w-4 h-4 shrink-0" />
+                        {!sidebarCollapsed && <span>Sign out</span>}
+                    </button>
                 </div>
-            </div>
-        </nav>
+            </aside>
+
+            {/* Mobile & Tablet (<1024px) Slide-Over Drawer */}
+            <Drawer
+                id="mobile-slide-over-menu"
+                open={isMenuOpen}
+                onClose={() => setIsMenuOpen(false)}
+                title="ProjectGuard"
+                ariaLabel="Navigation menu"
+                tone="dark"
+                side="left"
+            >
+                <div className="space-y-3">
+                    <div className="flex items-center gap-3 px-3 py-2.5 bg-sidebar-hover border border-sidebar-active rounded-card">
+                        <div className="h-9 w-9 rounded-full bg-primary flex items-center justify-center shrink-0">
+                            <span className="text-ink-on-dark text-sm font-bold uppercase">
+                                {user.username?.charAt(0)}
+                            </span>
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-sm font-semibold text-ink-on-dark truncate">{user.username}</p>
+                            <p className="text-xs text-ink-secondary-on-dark">{user.role?.replace('ROLE_', '')}</p>
+                        </div>
+                    </div>
+
+                    {isAdmin ? (
+                        <div className="space-y-1">
+                            {ADMIN_LINKS.map(({ to, label, icon }) => {
+                                const active = isActive(to);
+                                return (
+                                    <Link
+                                        key={to}
+                                        to={to}
+                                        aria-current={active ? 'page' : undefined}
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className={`flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-control text-sm font-medium transition-colors ${
+                                            active
+                                                ? 'bg-sidebar-active text-ink-on-dark font-semibold'
+                                                : 'text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover'
+                                        }`}
+                                    >
+                                        <Icon name={icon} className="w-4 h-4 shrink-0" />
+                                        <span>{label}</span>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <>
+                            <Link
+                                to="/dashboard"
+                                aria-current={isActive('/dashboard') ? 'page' : undefined}
+                                onClick={() => setIsMenuOpen(false)}
+                                className={`flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-control text-sm font-medium transition-colors ${
+                                    isActive('/dashboard')
+                                        ? 'bg-sidebar-active text-ink-on-dark font-semibold'
+                                        : 'text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover'
+                                }`}
+                            >
+                                <Icon name="dashboard" className="w-4 h-4 shrink-0" />
+                                <span>Dashboard</span>
+                            </Link>
+
+                            {STUDENT_STAGES.map((stage) => (
+                                <div key={stage.key} className="pt-2">
+                                    <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary-on-dark flex items-center gap-1.5">
+                                        <Icon name={stage.icon} className="w-3.5 h-3.5 text-accent" />
+                                        <span>{stage.label}</span>
+                                    </div>
+                                    <div className="space-y-0.5 pl-1.5 mt-1">
+                                        {stage.items.map((item) => {
+                                            const active = isActive(item.to);
+                                            return (
+                                                <Link
+                                                    key={item.to}
+                                                    to={item.to}
+                                                    aria-current={active ? 'page' : undefined}
+                                                    onClick={() => setIsMenuOpen(false)}
+                                                    className={`flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-control text-sm font-medium transition-colors ${
+                                                        active
+                                                            ? 'bg-sidebar-active text-ink-on-dark font-semibold'
+                                                            : 'text-ink-secondary-on-dark hover:text-ink-on-dark hover:bg-sidebar-hover'
+                                                    }`}
+                                                >
+                                                    <Icon name={item.icon} className="w-4 h-4 shrink-0" />
+                                                    <span>{item.label}</span>
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ))}
+                        </>
+                    )}
+
+                    <div className="pt-3 border-t border-sidebar-hover">
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="w-full flex items-center gap-2 min-h-[44px] px-3 py-2.5 rounded-control text-sm font-medium text-ink-on-dark bg-danger/20 hover:bg-danger/30 transition-colors cursor-pointer"
+                        >
+                            <Icon name="logOut" className="w-4 h-4" />
+                            <span>Sign out</span>
+                        </button>
+                    </div>
+                </div>
+            </Drawer>
+        </>
     );
 };
 

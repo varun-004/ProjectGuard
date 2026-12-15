@@ -1,0 +1,257 @@
+{
+  "model_name": "PublicDataEnterpriseITRiskModel",
+  "selected_algorithm": "RandomForestBalanced",
+  "random_state": 42,
+  "trained_at": "2026-12-13T17:21:43.748417+00:00",
+  "label": "Estimated from public IT-project data. Not a ProjectGuard-verified model.",
+  "dataset_source": "Mendeley IT Project Risk Dataset (experiments/Risk of IT project failure/it_project_dataset_risk.csv)",
+  "dataset_sha256_prefix": "dd2ce27261dbbcf4",
+  "dataset_rows_total": 5000,
+  "train_rows": 4000,
+  "test_rows": 1000,
+  "grouping_note": "Mendeley CSV contains no group/student/organization identifier; split with reproducible 80/20 StratifiedKFold/train_test_split (random_state=42). UCI SETAP T1-T11 CSVs also omit teamNumber/semesterId and lack pre-start skill/scope inputs so SETAP is not mixed.",
+  "class_distribution": {
+    "low": 3462,
+    "medium": 1387,
+    "high": 151
+  },
+  "features_used": [
+    "complexity",
+    "project_type",
+    "team_size",
+    "team_avg_experience_years",
+    "planned_duration_months",
+    "planned_effort_hours"
+  ],
+  "excluded_leakage_columns": [
+    "schedule_delay_days",
+    "actual_duration_days",
+    "budget_overrun_pct",
+    "actual_budget_uah",
+    "deliverable_completion_pct",
+    "quality_score_1_5"
+  ],
+  "feature_ranges": {
+    "team_size": {
+      "train_min": 3.0,
+      "train_max": 22.0,
+      "train_median": 10.0
+    },
+    "team_avg_experience_years": {
+      "train_min": 0.5,
+      "train_max": 13.6,
+      "train_median": 5.5
+    },
+    "planned_duration_months": {
+      "train_min": 2.3,
+      "train_max": 36.0,
+      "train_median": 12.8
+    },
+    "planned_effort_hours": {
+      "train_min": 1230.0,
+      "train_max": 100000.0,
+      "train_median": 17733.0
+    }
+  },
+  "test_accuracy": 0.575,
+  "majority_baseline_accuracy": 0.693,
+  "beats_majority_baseline_accuracy": false,
+  "macro_f1": 0.383,
+  "weighted_f1": 0.6011,
+  "per_class_recall": {
+    "low": 0.6407,
+    "medium": 0.4657,
+    "high": 0.0667
+  },
+  "per_class_precision": {
+    "low": 0.7789,
+    "medium": 0.3613,
+    "high": 0.0274
+  },
+  "per_class_f1": {
+    "low": 0.7031,
+    "medium": 0.4069,
+    "high": 0.0388
+  },
+  "confusion_matrix_labels": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "confusion_matrix": [
+    [
+      444,
+      208,
+      41
+    ],
+    [
+      118,
+      129,
+      30
+    ],
+    [
+      8,
+      20,
+      2
+    ]
+  ],
+  "cv_comparison": {
+    "MajorityBaseline": {
+      "cv_accuracy_mean": 0.6923,
+      "cv_accuracy_std": 0.0005,
+      "cv_macro_f1_mean": 0.2727,
+      "cv_macro_f1_std": 0.0001
+    },
+    "RandomForestBalanced": {
+      "cv_accuracy_mean": 0.5815,
+      "cv_accuracy_std": 0.0139,
+      "cv_macro_f1_mean": 0.4059,
+      "cv_macro_f1_std": 0.0161
+    },
+    "GradientBoostingBalanced": {
+      "cv_accuracy_mean": 0.5413,
+      "cv_accuracy_std": 0.0086,
+      "cv_macro_f1_mean": 0.3829,
+      "cv_macro_f1_std": 0.009
+    }
+  },
+  "test_comparison": {
+    "MajorityBaseline": {
+      "accuracy": 0.693,
+      "macro_f1": 0.2729,
+      "weighted_f1": 0.5673,
+      "per_class_recall": {
+        "low": 1.0,
+        "medium": 0.0,
+        "high": 0.0
+      },
+      "per_class_precision": {
+        "low": 0.693,
+        "medium": 0.0,
+        "high": 0.0
+      },
+      "per_class_f1": {
+        "low": 0.8187,
+        "medium": 0.0,
+        "high": 0.0
+      },
+      "confusion_matrix_labels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "confusion_matrix": [
+        [
+          693,
+          0,
+          0
+        ],
+        [
+          277,
+          0,
+          0
+        ],
+        [
+          30,
+          0,
+          0
+        ]
+      ]
+    },
+    "RandomForestBalanced": {
+      "accuracy": 0.575,
+      "macro_f1": 0.383,
+      "weighted_f1": 0.6011,
+      "per_class_recall": {
+        "low": 0.6407,
+        "medium": 0.4657,
+        "high": 0.0667
+      },
+      "per_class_precision": {
+        "low": 0.7789,
+        "medium": 0.3613,
+        "high": 0.0274
+      },
+      "per_class_f1": {
+        "low": 0.7031,
+        "medium": 0.4069,
+        "high": 0.0388
+      },
+      "confusion_matrix_labels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "confusion_matrix": [
+        [
+          444,
+          208,
+          41
+        ],
+        [
+          118,
+          129,
+          30
+        ],
+        [
+          8,
+          20,
+          2
+        ]
+      ]
+    },
+    "GradientBoostingBalanced": {
+      "accuracy": 0.548,
+      "macro_f1": 0.3859,
+      "weighted_f1": 0.5838,
+      "per_class_recall": {
+        "low": 0.6234,
+        "medium": 0.3899,
+        "high": 0.2667
+      },
+      "per_class_precision": {
+        "low": 0.7728,
+        "medium": 0.3529,
+        "high": 0.0593
+      },
+      "per_class_f1": {
+        "low": 0.6901,
+        "medium": 0.3705,
+        "high": 0.097
+      },
+      "confusion_matrix_labels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "confusion_matrix": [
+        [
+          432,
+          184,
+          77
+        ],
+        [
+          119,
+          108,
+          50
+        ],
+        [
+          8,
+          14,
+          8
+        ]
+      ]
+    }
+  },
+  "limitations": [
+    "Test accuracy (57.5%) does not exceed the majority-class baseline (69.3%) because enterprise risk metadata is heavily imbalanced (69.2% low, 27.7% medium, 3.0% high) once post-outcome leakage columns are removed.",
+    "Minority 'high' risk recall is limited (6.7%); severe risk may be under-detected or cause false alarms.",
+    "Distribution mismatch: Mendeley captures large enterprise IT budgets/durations (planned_effort_hours 1,230-100,000 hrs), whereas ProjectGuard student projects are much smaller.",
+    "17 enterprise Mendeley columns (budgets in UAH, vendor count, governance maturity) and UCI SETAP's 81 in-semester log columns do not exist pre-start in ProjectGuard and were excluded rather than invented."
+  ],
+  "license_notes": {
+    "mendeley": "Unverified local dataset license (no bundled LICENSE/README in download directory). Kept strictly local and non-redistributed for exploratory benchmarking only.",
+    "uci_setap": "UCI SETAP archive carries CC BY-NC 4.0 (non-commercial research with attribution; team IDs absent; excluded from pre-start risk predictor)."
+  },
+  "production_gate_isolated": true
+}

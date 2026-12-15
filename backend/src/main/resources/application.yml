@@ -25,14 +25,14 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
         format_sql: true
-
+        
   security:
     oauth2:
       client:
         registration:
           google:
-            client-id: ${GOOGLE_CLIENT_ID:test-client-id}
-            client-secret: ${GOOGLE_CLIENT_SECRET:test-client-secret}
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
             scope:
               - openid
               - profile
@@ -60,14 +60,16 @@ app:
 projectguard:
   ai:
     provider: ${AI_PROVIDER:none}
-    api-key: ${AI_API_KEY:}
-    model: ${AI_MODEL:gemini-1.5-flash}
+    api-key: ${AI_API_KEY:${GEMINI_API_KEY:}}
+    model: ${AI_MODEL:${GEMINI_MODEL:gemini-3.5-flash-lite}}
 
 
 gemini:
   api:
-    key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-3.5-flash}
+    key: ${GEMINI_API_KEY:${AI_API_KEY:}}
+    model: ${GEMINI_MODEL:${AI_MODEL:gemini-3.5-flash-lite}}
+    fallback-model: ${GEMINI_FALLBACK_MODEL:}
+    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
     timeout-seconds: ${GEMINI_TIMEOUT_SECONDS:60}
     max-generate-count: ${GEMINI_MAX_GENERATE_COUNT:5}
     default-generate-count: ${GEMINI_DEFAULT_GENERATE_COUNT:3}

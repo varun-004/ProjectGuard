@@ -23,7 +23,7 @@ const recommendationService = {
      * @param {number} count - Number of ideas to generate (1–5, default 3)
      */
     generateFresh: async (count = 3) => {
-        return api.post('/recommendations/generate-fresh', { count }, { timeout: 70000 });
+        return api.post('/recommendations/generate-fresh', { count }, { timeout: 120000 });
     },
 
     /**

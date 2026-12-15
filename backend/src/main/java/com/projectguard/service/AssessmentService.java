@@ -28,6 +28,8 @@ public class AssessmentService {
     private final StudentSkillRepository studentSkillRepository;
     private final TechnologyRepository technologyRepository;
     private final AssessmentAttemptRepository attemptRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StudentProjectRecommendationRepository recommendationRepository;
 
     public AssessmentService(AssessmentQuestionRepository questionRepository,
                              DomainAssessmentResultRepository domainResultRepository,
@@ -376,6 +378,7 @@ public class AssessmentService {
         }
 
         DomainAssessmentResult saved = domainResultRepository.save(domainResult);
+        if (recommendationRepository != null) { recommendationRepository.deleteByStudentProfileId(profile.getId()); }
 
         // Mark only after the complete result graph has been successfully saved.
         attempt.setSubmitted(true);

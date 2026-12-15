@@ -1,82 +1,102 @@
 import React, { useEffect, useState } from 'react';
 import assessmentService from '../services/assessmentService';
 import studentService from '../services/studentService';
+import {
+    Badge,
+    Button,
+    Card,
+    CardBody,
+    CardHeader,
+    CardTitle,
+    ConfirmDialog,
+    EmptyState,
+    ErrorState,
+    Icon,
+    Input,
+    KpiCard,
+    PageHeader,
+    Select,
+    SkeletonCard,
+    ChartWrapper,
+    Table,
+    TableHead,
+    TableBody,
+    TableRow,
+    TableHeader,
+    TableCell,
+} from '../components/ui';
 
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
-const levelBadge = (level) => {
-    if (level === 'ADVANCED')    return 'bg-green-100 text-green-700 border-green-200';
-    if (level === 'INTERMEDIATE') return 'bg-blue-100 text-blue-700 border-blue-200';
-    return 'bg-gray-100 text-gray-600 border-gray-200';
+const levelVariant = (level) => {
+    if (level === 'ADVANCED') return 'success';
+    if (level === 'INTERMEDIATE') return 'info';
+    return 'neutral';
 };
 
 const levelRing = (pct) => {
-    if (pct >= 75) return 'text-emerald-600';
-    if (pct >= 50) return 'text-blue-600';
-    if (pct >= 25) return 'text-amber-600';
-    return 'text-red-500';
+    if (pct >= 75) return 'text-success-fg';
+    if (pct >= 50) return 'text-primary';
+    if (pct >= 25) return 'text-warning-fg';
+    return 'text-danger-fg';
 };
 
-const diffBadge = (d) => {
-    if (d === 'EASY')   return 'bg-green-100 text-green-700';
-    if (d === 'MEDIUM') return 'bg-yellow-100 text-yellow-700';
-    return 'bg-red-100 text-red-700';
+const diffVariant = (d) => {
+    if (d === 'EASY') return 'success';
+    if (d === 'MEDIUM') return 'warning';
+    return 'danger';
 };
 
 const fmt = (dt) => {
     if (!dt) return '';
     const d = new Date(dt);
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) +
-        ' · ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    return (
+        d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) +
+        ' · ' +
+        d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    );
 };
 
-// ─── Main Component ─────────────────────────────────────────────────────────
-
 const Assessments = () => {
-    // ─── page state ──────────────────────────────────────────────────────────
     const [view, setView] = useState('dashboard'); // dashboard | tech | quiz | result
 
-    // ─── data ────────────────────────────────────────────────────────────────
-    const [profile,      setProfile]      = useState(null);
+    const [profile, setProfile] = useState(null);
     const [technologies, setTechnologies] = useState([]);
-    const [skills,       setSkills]       = useState([]);
-    const [results,      setResults]      = useState([]);
-    const [currentPage,  setCurrentPage]  = useState(0);
-    const [totalPages,   setTotalPages]   = useState(0);
-    const [hasNext,      setHasNext]      = useState(false);
-    const [hasPrevious,  setHasPrevious]  = useState(false);
+    const [skills, setSkills] = useState([]);
+    const [results, setResults] = useState([]);
+    const [currentPage, setCurrentPage] = useState(0);
+    const [totalPages, setTotalPages] = useState(0);
+    const [hasNext, setHasNext] = useState(false);
+    const [hasPrevious, setHasPrevious] = useState(false);
     const [historyLoading, setHistoryLoading] = useState(false);
 
-    // ─── selection ───────────────────────────────────────────────────────────
-    const [selectedTech,     setSelectedTech]     = useState(null);  // { id, name }
+    // Search & Filters
+    const [techQuery, setTechQuery] = useState('');
+    const [historyQuery, setHistoryQuery] = useState('');
+    const [historyLevel, setHistoryLevel] = useState('ALL');
+
+    const [selectedTech, setSelectedTech] = useState(null);
     const [selectedSkillIds, setSelectedSkillIds] = useState([]);
 
-    // ─── quiz ────────────────────────────────────────────────────────────────
-    const [attemptId,  setAttemptId]  = useState(null);
-    const [questions,  setQuestions]  = useState([]);
-    const [answers,    setAnswers]    = useState({});
+    const [attemptId, setAttemptId] = useState(null);
+    const [questions, setQuestions] = useState([]);
+    const [answers, setAnswers] = useState({});
+    const [confirmIncompleteSubmit, setConfirmIncompleteSubmit] = useState(false);
 
-    // ─── results ─────────────────────────────────────────────────────────────
     const [currentResult, setCurrentResult] = useState(null);
 
-    // ─── loading / error ─────────────────────────────────────────────────────
-    const [loading,     setLoading]     = useState(true);
+    const [loading, setLoading] = useState(true);
     const [techLoading, setTechLoading] = useState(false);
     const [quizLoading, setQuizLoading] = useState(false);
-    const [error,       setError]       = useState('');
+    const [error, setError] = useState('');
 
-    // ─── Effects ─────────────────────────────────────────────────────────────
     useEffect(() => {
         if (view === 'dashboard') loadDashboard();
     }, [view]);
 
-    // ─── Data loading ─────────────────────────────────────────────────────────
     const loadResults = async (page = 0) => {
         setHistoryLoading(true);
         try {
             const res = await assessmentService.getMyResults(page, 10);
             const data = res.data || {};
-
             setResults(Array.isArray(data.content) ? data.content : []);
             setCurrentPage(data.number ?? page);
             setTotalPages(data.totalPages ?? 0);
@@ -94,17 +114,11 @@ const Assessments = () => {
         setLoading(true);
         setError('');
         try {
-            const [profileRes] = await Promise.all([
-                studentService.getMyProfile(),
-            ]);
-
+            const [profileRes] = await Promise.all([studentService.getMyProfile()]);
             const p = profileRes.data;
             setProfile(p);
-
-            // Load first page of history
             await loadResults(0);
 
-            // Load technologies for the user's domain
             if (p?.domainId) {
                 const techRes = await studentService.getTechnologiesByDomain(p.domainId);
                 setTechnologies(techRes.data || []);
@@ -138,7 +152,6 @@ const Assessments = () => {
         }
     };
 
-    // ─── Skill selection ──────────────────────────────────────────────────────
     const toggleSkill = (id) => {
         setSelectedSkillIds(prev =>
             prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
@@ -146,9 +159,8 @@ const Assessments = () => {
     };
 
     const selectAll = () => setSelectedSkillIds(skills.map(s => s.id));
-    const clearAll  = () => setSelectedSkillIds([]);
+    const clearAll = () => setSelectedSkillIds([]);
 
-    // ─── Quiz ─────────────────────────────────────────────────────────────────
     const generateQuiz = async (skillIdsToUse = selectedSkillIds) => {
         if (skillIdsToUse.length === 0) return;
         setQuizLoading(true);
@@ -175,10 +187,8 @@ const Assessments = () => {
         setAnswers(prev => ({ ...prev, [questionId]: optionIndex }));
     };
 
-    const handleSubmit = async () => {
-        if (Object.keys(answers).length < questions.length) {
-            if (!window.confirm('You have unanswered questions. Submit anyway?')) return;
-        }
+    const executeSubmit = async () => {
+        setConfirmIncompleteSubmit(false);
         setQuizLoading(true);
         setError('');
         try {
@@ -196,240 +206,277 @@ const Assessments = () => {
         }
     };
 
-    // ─── Loading spinner ──────────────────────────────────────────────────────
+    const handleSubmit = () => {
+        if (Object.keys(answers).length < questions.length) {
+            setConfirmIncompleteSubmit(true);
+            return;
+        }
+        executeSubmit();
+    };
+
     if (loading) {
         return (
-            <div className="flex items-center justify-center py-24">
-                <div className="flex flex-col items-center gap-4 text-gray-400">
-                    <svg className="animate-spin h-10 w-10 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                    <span className="text-sm font-medium">Loading assessments…</span>
+            <div className="max-w-5xl mx-auto space-y-6">
+                <SkeletonCard lines={2} />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <SkeletonCard lines={4} />
+                    <SkeletonCard lines={4} />
                 </div>
             </div>
         );
     }
 
-    // ─── QUIZ VIEW ────────────────────────────────────────────────────────────
     if (view === 'quiz') {
         const answered = Object.keys(answers).length;
         const progress = questions.length > 0 ? Math.round((answered / questions.length) * 100) : 0;
 
         return (
             <div className="max-w-3xl mx-auto space-y-5">
-                {error && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
-                )}
+                <ConfirmDialog
+                    open={confirmIncompleteSubmit}
+                    onClose={() => setConfirmIncompleteSubmit(false)}
+                    onConfirm={executeSubmit}
+                    variant="primary"
+                    title="Submit incomplete assessment?"
+                    description={`You still have ${questions.length - answered} unanswered question${questions.length - answered === 1 ? '' : 's'}. Unanswered items will be scored as incorrect.`}
+                    confirmLabel="Submit Assessment"
+                    loading={quizLoading}
+                />
 
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    {/* Header */}
-                    <div className="px-6 py-5 border-b border-gray-50 flex justify-between items-center bg-gradient-to-r from-indigo-600 to-violet-600 text-white">
-                        <div>
-                            <p className="text-xs text-indigo-200 uppercase tracking-widest font-medium">Domain Assessment</p>
-                            <h2 className="text-xl font-bold mt-0.5">{selectedTech?.name} Quiz</h2>
-                        </div>
-                        <button
-                            onClick={() => setView('tech')}
-                            className="text-sm text-white/70 hover:text-white font-medium border border-white/30 rounded-lg px-3 py-1.5 hover:bg-white/10 transition-colors"
-                        >
-                            ← Back
-                        </button>
-                    </div>
+                {error && <ErrorState message={error} onRetry={() => setError('')} retryLabel="Dismiss" />}
 
-                    {/* Progress bar */}
-                    <div className="px-6 pt-5">
-                        <div className="flex justify-between text-xs text-gray-500 mb-2 font-medium">
+                <Card>
+                    <CardHeader
+                        actions={
+                            <Button variant="outline" size="md" className="min-h-[44px]" onClick={() => setView('tech')}>
+                                <Icon name="chevronLeft" className="w-4 h-4" />
+                                <span>Back</span>
+                            </Button>
+                        }
+                    >
+                        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Domain Assessment</p>
+                        <CardTitle as="h1" className="text-xl mt-0.5">{selectedTech?.name} Quiz</CardTitle>
+                    </CardHeader>
+
+                    <div className="px-5 pt-4">
+                        <div className="flex justify-between text-xs text-ink-secondary mb-2 font-medium">
                             <span>{answered} of {questions.length} answered</span>
-                            <span className="text-indigo-600 font-bold">{progress}%</span>
+                            <span className="text-primary font-bold">{progress}%</span>
                         </div>
-                        <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                        <div className="h-2 bg-surface-subtle rounded-full overflow-hidden">
                             <div
-                                className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-500"
+                                className="h-full bg-primary rounded-full transition-all"
                                 style={{ width: `${progress}%` }}
                             />
                         </div>
                     </div>
 
-                    {/* Questions */}
-                    <div className="p-6 space-y-6">
+                    <CardBody className="space-y-5">
                         {questions.map((q, i) => (
-                            <div
+                            <fieldset
                                 key={q.id}
-                                className={`p-5 rounded-2xl border transition-all ${answers[q.id] !== undefined
-                                    ? 'border-indigo-200 bg-indigo-50/50 shadow-sm'
-                                    : 'border-gray-100 bg-gray-50/80'
-                                    }`}
+                                className={`p-4 sm:p-5 rounded-card border transition-colors ${
+                                    answers[q.id] !== undefined
+                                        ? 'border-primary/40 bg-accent-soft/50'
+                                        : 'border-border bg-surface-secondary'
+                                }`}
                             >
-                                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-4">
-                                    <h3 className="font-semibold text-gray-800 leading-snug">
-                                        <span className="text-indigo-400 font-bold mr-2">Q{i + 1}.</span>
+                                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-3.5">
+                                    <legend className="font-semibold text-ink-primary text-sm sm:text-base leading-snug">
+                                        <span className="text-primary font-bold mr-2">Q{i + 1}.</span>
                                         {q.questionText}
-                                    </h3>
+                                    </legend>
                                     <div className="flex shrink-0 gap-1.5">
-                                        <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-blue-100 text-blue-700 border border-blue-200">
-                                            {q.skillName}
-                                        </span>
-                                        <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${diffBadge(q.difficulty)}`}>
-                                            {q.difficulty}
-                                        </span>
+                                        <Badge size="sm" variant="info">{q.skillName}</Badge>
+                                        <Badge size="sm" variant={diffVariant(q.difficulty)}>{q.difficulty}</Badge>
                                     </div>
                                 </div>
                                 <div className="space-y-2">
                                     {q.options.map((opt, idx) => (
                                         <label
                                             key={opt.id}
-                                            className={`flex items-center gap-3 p-3.5 border rounded-xl cursor-pointer transition-all ${answers[q.id] === idx
-                                                ? 'bg-indigo-100 border-indigo-400 shadow-sm'
-                                                : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300'
-                                                }`}
+                                            className={`flex items-center gap-3 min-h-[44px] p-3 border rounded-control cursor-pointer transition-colors ${
+                                                answers[q.id] === idx
+                                                    ? 'bg-accent-soft border-primary/50'
+                                                    : 'bg-surface border-border hover:bg-surface-secondary'
+                                            }`}
                                         >
                                             <input
                                                 type="radio"
                                                 name={`q-${q.id}`}
-                                                className="h-4 w-4 accent-indigo-600 shrink-0"
+                                                className="h-4 w-4 accent-primary shrink-0"
                                                 checked={answers[q.id] === idx}
                                                 onChange={() => handleAnswerChange(q.id, idx)}
                                             />
-                                            <span className="text-gray-700 text-sm">{opt.optionText}</span>
+                                            <span className="text-ink-primary text-sm">{opt.optionText}</span>
                                         </label>
                                     ))}
                                 </div>
-                            </div>
+                            </fieldset>
                         ))}
-                    </div>
+                    </CardBody>
 
-                    <div className="px-6 py-5 border-t border-gray-100 bg-gray-50/80 flex justify-between items-center">
-                        <p className="text-sm text-gray-500">
-                            {questions.length - answered > 0
-                                ? `${questions.length - answered} question${questions.length - answered > 1 ? 's' : ''} remaining`
-                                : '✓ All questions answered'}
+                    <div className="px-5 py-4 border-t border-divider bg-surface-secondary flex flex-wrap justify-between items-center gap-3 rounded-b-card">
+                        <p className="text-sm text-ink-secondary inline-flex items-center gap-1.5">
+                            {questions.length - answered > 0 ? (
+                                `${questions.length - answered} question${questions.length - answered > 1 ? 's' : ''} remaining`
+                            ) : (
+                                <>
+                                    <Icon name="checkCircle" className="w-4 h-4 text-success-fg" />
+                                    <span>All questions answered</span>
+                                </>
+                            )}
                         </p>
-                        <button
-                            onClick={handleSubmit}
-                            disabled={quizLoading}
-                            className="px-8 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold rounded-xl hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 transition-all shadow-md shadow-indigo-200"
-                        >
-                            {quizLoading ? 'Submitting…' : 'Submit Assessment'}
-                        </button>
+                        <Button onClick={handleSubmit} loading={quizLoading} className="min-h-[44px]">
+                            {quizLoading ? 'Submitting...' : 'Submit Assessment'}
+                        </Button>
                     </div>
-                </div>
+                </Card>
             </div>
         );
     }
 
-    // ─── RESULT VIEW ──────────────────────────────────────────────────────────
     if (view === 'result' && currentResult) {
         const pct = Number(currentResult.percentage) || 0;
+        const skillChartItems = (currentResult.skillResults || []).map((sr) => {
+            const sPct = Math.max(0, Math.min(100, Math.round(Number(sr.percentage) || 0)));
+            return {
+                label: sr.skillName,
+                value: sPct,
+                text: `${sPct}% (${sr.level || 'Recorded'})`,
+                tone: sPct >= 75 ? 'success' : sPct >= 50 ? 'primary' : 'warning',
+            };
+        });
         return (
-            <div className="max-w-4xl mx-auto space-y-6">
+            <div className="max-w-5xl mx-auto space-y-6">
+                <section className="rounded-panel bg-navy text-ink-on-dark border border-sidebar-active shadow-elevated p-5 sm:p-8 text-center space-y-6">
+                    <div>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sidebar-active text-ink-on-dark border border-white/15">
+                            <Icon name="clipboardCheck" className="w-3.5 h-3.5 text-accent" />
+                            <span>Assessment Complete</span>
+                        </span>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-ink-on-dark mt-3">{selectedTech?.name}</h1>
+                    </div>
 
-                {/* Overall result */}
-                <div className="relative overflow-hidden bg-gradient-to-br from-indigo-600 to-violet-700 rounded-2xl p-10 text-white shadow-xl shadow-indigo-200 text-center">
-                    <div className="absolute -top-10 -right-10 h-36 w-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-                    <p className="text-indigo-200 text-xs uppercase tracking-widest font-semibold mb-2">Assessment Complete</p>
-                    <h2 className="text-3xl font-bold mb-8">{selectedTech?.name}</h2>
-
-                    <div className="flex flex-wrap justify-center gap-10 mb-8">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
                         {[
-                            { val: `${pct.toFixed(0)}%`, sub: 'Score' },
-                            { val: `${currentResult.correctAnswers}/${currentResult.totalQuestions}`, sub: 'Correct' },
-                            { val: `${currentResult.score}/${currentResult.maxWeightedScore}`, sub: 'Weighted Pts' },
+                            { val: `${pct.toFixed(0)}%`, sub: 'Overall Score' },
+                            { val: `${currentResult.correctAnswers}/${currentResult.totalQuestions}`, sub: 'Correct Answers' },
+                            { val: `${currentResult.score}/${currentResult.maxWeightedScore}`, sub: 'Weighted Points' },
                         ].map(({ val, sub }) => (
-                            <div key={sub}>
-                                <span className="block text-5xl font-extrabold">{val}</span>
-                                <span className="text-indigo-200 text-sm mt-1 block">{sub}</span>
+                            <div key={sub} className="p-4 rounded-card bg-sidebar-hover border border-white/10">
+                                <span className="block text-3xl font-extrabold text-ink-on-dark tabular-nums">{val}</span>
+                                <span className="text-ink-secondary-on-dark text-xs font-medium mt-1 block">{sub}</span>
                             </div>
                         ))}
                     </div>
 
-                    <span className={`inline-block px-8 py-2.5 rounded-full text-base font-bold border-2 bg-white/15 border-white/50`}>
-                        {currentResult.level}
-                    </span>
+                    <div>
+                        <Badge size="md" variant={levelVariant(currentResult.level)}>
+                            Proficiency: {currentResult.level}
+                        </Badge>
+                    </div>
 
-                    <div className="mt-8 flex justify-center gap-3">
+                    <div className="flex flex-wrap justify-center gap-3">
                         <button
+                            type="button"
                             onClick={() => setView('dashboard')}
-                            className="px-6 py-2.5 bg-white/15 border border-white/30 text-white font-medium rounded-xl hover:bg-white/25 transition-colors"
+                            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-control bg-sidebar-hover hover:bg-sidebar-active text-ink-on-dark border border-white/15 text-sm font-medium transition-colors cursor-pointer"
                         >
-                            Back to Dashboard
+                            Back to Assessments
                         </button>
                         <button
+                            type="button"
                             onClick={() => generateQuiz(currentResult.skillResults.map(s => s.skillId))}
-                            className="px-6 py-2.5 bg-white text-indigo-700 font-semibold rounded-xl hover:bg-indigo-50 transition-colors shadow-md"
+                            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-control bg-primary hover:bg-primary-hover text-ink-on-dark text-sm font-semibold transition-colors cursor-pointer"
                         >
-                            Retake Same Skills
+                            <Icon name="refresh" className="w-4 h-4" />
+                            <span>Retake Same Skills</span>
                         </button>
                     </div>
-                </div>
+                </section>
 
-                {/* Skill-wise table */}
+                {skillChartItems.length > 0 && (
+                    <ChartWrapper
+                        title="Skill Score Distribution"
+                        subtitle="Verified weighted accuracy per assessed skill"
+                        items={skillChartItems}
+                        valueSuffix="%"
+                        ariaLabel="Skill score breakdown chart"
+                    />
+                )}
+
                 {currentResult.skillResults?.length > 0 && (
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                        <div className="px-6 py-4 border-b border-gray-50 bg-gray-50/80">
-                            <h3 className="font-semibold text-gray-700">Skill-wise Performance</h3>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left">
-                                <thead className="text-xs text-gray-500 uppercase border-b bg-gray-50/80">
-                                    <tr>
-                                        <th className="px-5 py-3 font-semibold">Skill</th>
-                                        <th className="px-5 py-3 font-semibold">Score</th>
-                                        <th className="px-5 py-3 font-semibold">Percentage</th>
-                                        <th className="px-5 py-3 font-semibold">Level</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-50">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Skill-wise Performance</CardTitle>
+                        </CardHeader>
+                        <CardBody>
+                            <Table stackOnMobile ariaLabel="Skill-wise assessment performance">
+                                <TableHead>
+                                    <TableRow>
+                                        <TableHeader>Skill</TableHeader>
+                                        <TableHeader>Score</TableHeader>
+                                        <TableHeader>Percentage</TableHeader>
+                                        <TableHeader>Level</TableHeader>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
                                     {currentResult.skillResults.map(sr => (
-                                        <tr key={sr.skillId} className="hover:bg-gray-50 transition-colors">
-                                            <td className="px-5 py-3.5 font-medium text-gray-800">{sr.skillName}</td>
-                                            <td className="px-5 py-3.5 text-gray-600">{sr.score}/{sr.maxWeightedScore} pts</td>
-                                            <td className="px-5 py-3.5">
+                                        <TableRow key={sr.skillId}>
+                                            <TableCell label="Skill" className="font-medium text-ink-primary">{sr.skillName}</TableCell>
+                                            <TableCell label="Score" className="text-ink-secondary">{sr.score}/{sr.maxWeightedScore} pts</TableCell>
+                                            <TableCell label="Percentage">
                                                 <div className="flex items-center gap-2">
-                                                    <div className="h-1.5 w-20 bg-gray-100 rounded-full overflow-hidden">
+                                                    <div className="h-1.5 w-20 bg-surface-subtle rounded-full overflow-hidden">
                                                         <div
-                                                            className={`h-full rounded-full ${Number(sr.percentage) >= 75 ? 'bg-emerald-500' : Number(sr.percentage) >= 50 ? 'bg-blue-500' : 'bg-amber-400'}`}
+                                                            className={`h-full rounded-full ${
+                                                                Number(sr.percentage) >= 75
+                                                                    ? 'bg-success'
+                                                                    : Number(sr.percentage) >= 50
+                                                                        ? 'bg-primary'
+                                                                        : 'bg-warning'
+                                                            }`}
                                                             style={{ width: `${sr.percentage}%` }}
                                                         />
                                                     </div>
-                                                    <span className={`text-sm font-semibold ${levelRing(Number(sr.percentage))}`}>
+                                                    <span className={`font-semibold ${levelRing(Number(sr.percentage))}`}>
                                                         {Number(sr.percentage).toFixed(0)}%
                                                     </span>
                                                 </div>
-                                            </td>
-                                            <td className="px-5 py-3.5">
-                                                <span className={`inline-block px-2.5 py-0.5 text-xs font-bold uppercase rounded-full border ${levelBadge(sr.level)}`}>
-                                                    {sr.level}
-                                                </span>
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                            <TableCell label="Level">
+                                                <Badge size="sm" variant={levelVariant(sr.level)}>{sr.level}</Badge>
+                                            </TableCell>
+                                        </TableRow>
                                     ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                                </TableBody>
+                            </Table>
+                        </CardBody>
+                    </Card>
                 )}
 
-                {/* Detailed review */}
                 {currentResult.reviews?.length > 0 && (
                     <div className="space-y-3">
-                        <h3 className="text-lg font-bold text-gray-800">Detailed Review</h3>
+                        <h2 className="text-lg font-bold text-ink-primary">Detailed Review</h2>
                         {currentResult.reviews.map((r, i) => (
                             <div
                                 key={r.questionId}
-                                className={`p-5 rounded-2xl border ${r.correct
-                                    ? 'bg-emerald-50 border-emerald-200'
-                                    : 'bg-red-50 border-red-200'
-                                    }`}
+                                className={`p-4 sm:p-5 rounded-card border ${
+                                    r.correct
+                                        ? 'bg-success-bg/70 border-success/30'
+                                        : 'bg-danger-bg/70 border-danger/30'
+                                }`}
                             >
                                 <div className="flex items-start gap-3">
-                                    <span className={`text-xl shrink-0 mt-0.5 ${r.correct ? 'text-emerald-500' : 'text-red-500'}`}>
-                                        {r.correct ? '✓' : '✕'}
-                                    </span>
+                                    <Icon
+                                        name={r.correct ? 'checkCircle' : 'alertCircle'}
+                                        className={`w-5 h-5 shrink-0 mt-0.5 ${r.correct ? 'text-success-fg' : 'text-danger-fg'}`}
+                                    />
                                     <div>
-                                        <p className="font-semibold text-gray-800">Q{i + 1}. {r.questionText}</p>
-                                        <p className="text-sm text-gray-600 mt-1.5">
-                                            <strong>Explanation: </strong>{r.explanation}
+                                        <p className="font-semibold text-ink-primary">Q{i + 1}. {r.questionText}</p>
+                                        <p className="text-sm text-ink-secondary mt-1.5">
+                                            <strong className="text-ink-primary">Explanation: </strong>{r.explanation}
                                         </p>
                                     </div>
                                 </div>
@@ -441,203 +488,281 @@ const Assessments = () => {
         );
     }
 
-    // ─── TECHNOLOGY SKILL SELECTION VIEW ─────────────────────────────────────
     if (view === 'tech' && selectedTech) {
         return (
             <div className="max-w-2xl mx-auto space-y-5">
-                {error && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
-                )}
+                {error && <ErrorState message={error} onRetry={() => setError('')} retryLabel="Dismiss" />}
 
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="px-6 py-5 border-b border-gray-50 flex justify-between items-center">
-                        <div>
-                            <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">{profile?.domainName}</p>
-                            <h2 className="text-xl font-bold text-gray-800 mt-0.5">{selectedTech.name}</h2>
-                            <p className="text-sm text-gray-500 mt-1">Select the skills to include in your quiz</p>
-                        </div>
-                        <button
-                            onClick={() => setView('dashboard')}
-                            className="text-sm text-gray-500 hover:text-gray-700 font-medium border border-gray-200 rounded-xl px-3 py-1.5 hover:bg-gray-50 transition-colors"
-                        >
-                            ← Back
-                        </button>
-                    </div>
+                <Card>
+                    <CardHeader
+                        actions={
+                            <Button variant="outline" size="md" className="min-h-[44px]" onClick={() => setView('dashboard')}>
+                                <Icon name="chevronLeft" className="w-4 h-4" />
+                                <span>Back</span>
+                            </Button>
+                        }
+                    >
+                        <p className="text-xs text-ink-muted-text uppercase tracking-wider font-semibold">{profile?.domainName}</p>
+                        <CardTitle as="h1" className="text-xl mt-0.5">{selectedTech.name}</CardTitle>
+                        <p className="text-sm text-ink-secondary mt-1">Select the skills to include in your quiz</p>
+                    </CardHeader>
 
-                    <div className="p-6">
+                    <CardBody>
                         {skills.length === 0 ? (
-                            <p className="text-gray-500 text-sm text-center py-4">No skills configured for this technology yet.</p>
+                            <EmptyState
+                                icon="layers"
+                                title="No skills configured"
+                                description="No assessment skills are mapped for this technology yet."
+                            />
                         ) : (
-                            <div className="space-y-5">
-                                <div className="flex items-center gap-3 text-sm">
-                                    <button onClick={selectAll} className="text-indigo-600 hover:text-indigo-800 font-semibold transition-colors">Select All</button>
-                                    <span className="text-gray-200">|</span>
-                                    <button onClick={clearAll} className="text-gray-500 hover:text-gray-700 transition-colors">Clear</button>
-                                    <span className="text-gray-400 ml-1 text-xs">({selectedSkillIds.length}/{skills.length} selected)</span>
+                            <div className="space-y-4">
+                                <div className="flex flex-wrap items-center gap-3 text-sm">
+                                    <button type="button" onClick={selectAll} className="inline-flex items-center min-h-[44px] px-2 text-primary hover:underline font-semibold cursor-pointer">
+                                        Select All
+                                    </button>
+                                    <span className="text-divider">|</span>
+                                    <button type="button" onClick={clearAll} className="inline-flex items-center min-h-[44px] px-2 text-ink-secondary hover:text-ink-primary cursor-pointer">
+                                        Clear
+                                    </button>
+                                    <span className="text-ink-muted-text ml-1 text-xs">
+                                        ({selectedSkillIds.length}/{skills.length} selected)
+                                    </span>
                                 </div>
 
-                                <div className="flex flex-wrap gap-2.5">
+                                <div className="flex flex-wrap gap-2">
                                     {skills.map(s => {
                                         const selected = selectedSkillIds.includes(s.id);
                                         return (
                                             <button
                                                 key={s.id}
                                                 type="button"
+                                                aria-pressed={selected}
                                                 onClick={() => toggleSkill(s.id)}
-                                                className={`px-4 py-2 rounded-full text-sm font-medium border transition-all shadow-sm ${selected
-                                                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-indigo-200'
-                                                    : 'bg-white border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-700 hover:shadow-indigo-100'
-                                                    }`}
+                                                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full text-sm font-medium border transition-colors cursor-pointer ${
+                                                    selected
+                                                        ? 'bg-primary border-primary text-ink-on-dark'
+                                                        : 'bg-surface border-input-border text-ink-primary hover:border-primary hover:text-primary'
+                                                }`}
                                             >
-                                                {selected ? '✓ ' : ''}{s.name}
+                                                {selected && <Icon name="checkCircle" className="w-4 h-4" />}
+                                                <span>{s.name}</span>
                                             </button>
                                         );
                                     })}
                                 </div>
                             </div>
                         )}
-                    </div>
+                    </CardBody>
 
-                    <div className="px-6 py-5 border-t border-gray-50 bg-gray-50/80">
-                        <button
+                    <div className="px-5 py-4 border-t border-divider bg-surface-secondary rounded-b-card">
+                        <Button
                             onClick={() => generateQuiz()}
-                            disabled={selectedSkillIds.length === 0 || quizLoading}
-                            className="w-full py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold rounded-xl hover:from-indigo-700 hover:to-violet-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-md shadow-indigo-200 text-sm"
+                            disabled={selectedSkillIds.length === 0}
+                            loading={quizLoading}
+                            className="w-full"
                         >
                             {quizLoading
-                                ? 'Generating Quiz…'
+                                ? 'Generating Quiz...'
                                 : selectedSkillIds.length === 0
                                     ? 'Select at least one skill'
                                     : `Generate Quiz — ${selectedSkillIds.length} skill${selectedSkillIds.length > 1 ? 's' : ''} selected`}
-                        </button>
+                        </Button>
                     </div>
-                </div>
+                </Card>
             </div>
         );
     }
 
-    // ─── DASHBOARD VIEW ───────────────────────────────────────────────────────
+    const filteredTechnologies = technologies.filter((t) =>
+        t.name?.toLowerCase().includes(techQuery.trim().toLowerCase())
+    );
+
+    const filteredResults = results.filter((r) => {
+        const matchesLevel = historyLevel === 'ALL' || r.level === historyLevel;
+        const skillNames = (r.skillResults || []).map((s) => s.skillName || '').join(' ').toLowerCase();
+        const q = historyQuery.trim().toLowerCase();
+        const matchesQuery = !q || skillNames.includes(q) || (r.level || '').toLowerCase().includes(q);
+        return matchesLevel && matchesQuery;
+    });
+
+    const latestAttempt = results[0] || null;
+    const latestPct = latestAttempt?.percentage != null ? `${Math.round(Number(latestAttempt.percentage))}%` : 'Not available';
+
     return (
-        <div className="max-w-5xl mx-auto space-y-8">
+        <div className="max-w-6xl mx-auto space-y-6">
+            <PageHeader
+                eyebrow="Get Started"
+                icon="clipboardCheck"
+                title="Domain Assessments"
+                description="Pick a technology stack, choose the skills to evaluate, and take a combined proficiency quiz."
+                badge={
+                    profile?.domainName
+                        ? { variant: 'primary', label: `${profile.branchName || 'Branch'} · ${profile.domainName}` }
+                        : null
+                }
+            />
 
-            <header className="border-b border-gray-100 pb-5">
-                <h1 className="text-3xl font-bold text-gray-900">Domain Assessments</h1>
-                <p className="mt-1.5 text-sm text-gray-500">
-                    Pick a Technology Stack → choose skills → take a combined domain quiz.
-                </p>
-            </header>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard
+                    icon="compass"
+                    label="Domain"
+                    value={profile?.domainName || 'Not available'}
+                    sub={profile?.branchName || 'Set in profile'}
+                    tone="primary"
+                />
+                <KpiCard
+                    icon="layers"
+                    label="Tech Stacks"
+                    value={technologies.length}
+                    sub="available for testing"
+                    tone="info"
+                />
+                <KpiCard
+                    icon="clipboardCheck"
+                    label="Attempts"
+                    value={results.length}
+                    sub={totalPages > 1 ? `Page ${currentPage + 1} of ${totalPages}` : 'recorded attempts'}
+                    tone="success"
+                />
+                <KpiCard
+                    icon="target"
+                    label="Latest Score"
+                    value={latestPct}
+                    sub={latestAttempt?.level || 'No quiz completed'}
+                    tone="warning"
+                />
+            </div>
 
-            {profile && (
-                <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 to-violet-50 px-6 py-4 flex flex-wrap gap-4 items-center">
-                    <span className="text-lg">🎓</span>
-                    <div className="flex flex-wrap gap-4 text-sm text-indigo-700">
-                        <span>
-                            <strong className="font-semibold">Branch:</strong>{' '}
-                            {profile.branchName || 'Not selected'}
-                        </span>
-                        <span className="text-indigo-300">·</span>
-                        <span>
-                            <strong className="font-semibold">Domain:</strong>{' '}
-                            {profile.domainName || 'Not selected'}
-                        </span>
-                    </div>
-                </div>
-            )}
+            {error && <ErrorState message={error} onRetry={loadDashboard} />}
 
-            {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
-            )}
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Technology Stacks */}
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col">
-                    <div className="px-6 py-4 border-b border-gray-50 bg-gray-50/80">
-                        <h2 className="text-base font-semibold text-gray-800">Technology Stacks</h2>
-                        <p className="text-xs text-gray-500 mt-0.5">Pick a stack to choose skills and generate a quiz</p>
-                    </div>
-                    <div className="p-6 flex-1">
-                        {technologies.length === 0 ? (
-                            <div className="space-y-2 text-center py-4">
-                                <span className="text-3xl">🔍</span>
-                                <p className="text-gray-500 text-sm">No technology stacks found for your domain.</p>
-                                <p className="text-xs text-gray-400">Update your profile with a Branch and Domain first.</p>
-                            </div>
+                <Card className="flex flex-col">
+                    <CardHeader>
+                        <CardTitle>Technology Stacks</CardTitle>
+                        <p className="text-sm sm:text-xs text-ink-secondary mt-0.5">Pick a stack to choose skills and start a quiz</p>
+                    </CardHeader>
+                    <CardBody className="flex-1 space-y-4">
+                        {technologies.length > 0 && (
+                            <Input
+                                label="Search stacks"
+                                type="search"
+                                placeholder="Filter technologies..."
+                                value={techQuery}
+                                onChange={(e) => setTechQuery(e.target.value)}
+                            />
+                        )}
+
+                        {filteredTechnologies.length === 0 ? (
+                            <EmptyState
+                                icon="search"
+                                title={technologies.length === 0 ? 'No technology stacks found' : 'No matching stacks'}
+                                description={
+                                    technologies.length === 0
+                                        ? 'Update your Student Profile with a Branch and Domain first.'
+                                        : 'Try a different search term.'
+                                }
+                            />
                         ) : (
                             <div className="space-y-2.5">
-                                {technologies.map(tech => (
+                                {filteredTechnologies.map(tech => (
                                     <button
                                         key={tech.id}
                                         type="button"
                                         onClick={() => loadSkillsForTech(tech)}
                                         disabled={techLoading}
-                                        className="w-full text-left flex justify-between items-center p-4 rounded-xl border border-gray-100 hover:border-indigo-200 hover:bg-indigo-50/50 transition-all group disabled:opacity-50 shadow-sm hover:shadow-indigo-100"
+                                        className="w-full min-h-[44px] text-left flex justify-between items-center p-3.5 rounded-card border border-border hover:border-primary hover:bg-accent-soft/50 transition-colors group disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary"
                                     >
-                                        <div>
-                                            <span className="font-semibold text-gray-800 group-hover:text-indigo-700 block">{tech.name}</span>
-                                        </div>
-                                        <svg className="w-5 h-5 text-gray-300 group-hover:text-indigo-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                        </svg>
+                                        <span className="font-semibold text-ink-primary group-hover:text-primary text-sm">{tech.name}</span>
+                                        <Icon name="chevronRight" className="w-4 h-4 text-ink-muted-text group-hover:text-primary" />
                                     </button>
                                 ))}
                             </div>
                         )}
-                    </div>
-                </div>
+                    </CardBody>
+                </Card>
 
                 {/* Assessment History */}
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col">
-                    <div className="px-6 py-4 border-b border-gray-50 bg-gray-50/80 flex items-center justify-between">
-                        <div>
-                            <h2 className="text-base font-semibold text-gray-800">Assessment History</h2>
-                            {totalPages > 0 && (
-                                <p className="text-xs text-gray-400 mt-0.5">Page {currentPage + 1} of {totalPages}</p>
-                            )}
-                        </div>
-                        {historyLoading && (
-                            <svg className="animate-spin h-4 w-4 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                            </svg>
-                        )}
-                    </div>
-                    <div className="p-6 flex-1 flex flex-col">
-                        {results.length === 0 ? (
-                            <div className="flex-1 flex flex-col items-center justify-center py-8 text-center gap-3">
-                                <span className="text-4xl">🎯</span>
-                                <p className="text-gray-500 text-sm">No assessments taken yet.</p>
-                                <p className="text-xs text-gray-400">Pick a technology stack on the left to get started!</p>
+                <Card className="flex flex-col">
+                    <CardHeader
+                        actions={
+                            totalPages > 0 ? (
+                                <span className="text-xs font-medium text-ink-muted-text">
+                                    Page {currentPage + 1} of {totalPages}
+                                </span>
+                            ) : null
+                        }
+                    >
+                        <CardTitle>Assessment History</CardTitle>
+                        <p className="text-sm sm:text-xs text-ink-secondary mt-0.5">Your evaluated skill attempts and proficiencies</p>
+                    </CardHeader>
+                    <CardBody className="flex-1 flex flex-col space-y-4">
+                        {results.length > 0 && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <Input
+                                    label="Filter by skill"
+                                    type="search"
+                                    placeholder="e.g. Python, React..."
+                                    value={historyQuery}
+                                    onChange={(e) => setHistoryQuery(e.target.value)}
+                                />
+                                <Select
+                                    label="Filter by level"
+                                    value={historyLevel}
+                                    onChange={(e) => setHistoryLevel(e.target.value)}
+                                >
+                                    <option value="ALL">All levels</option>
+                                    <option value="BEGINNER">Beginner</option>
+                                    <option value="INTERMEDIATE">Intermediate</option>
+                                    <option value="ADVANCED">Advanced</option>
+                                </Select>
                             </div>
+                        )}
+
+                        {historyLoading ? (
+                            <SkeletonCard lines={4} />
+                        ) : filteredResults.length === 0 ? (
+                            <EmptyState
+                                icon="target"
+                                title={results.length === 0 ? 'No assessments taken yet' : 'No matching attempts'}
+                                description={
+                                    results.length === 0
+                                        ? 'Pick a technology stack on the left to start your first quiz.'
+                                        : 'Clear filters to view all loaded assessment attempts.'
+                                }
+                            />
                         ) : (
                             <>
                                 <div className="space-y-3 flex-1 overflow-y-auto max-h-[420px] pr-1">
-                                    {results.map(r => {
+                                    {filteredResults.map(r => {
                                         const pct = Number(r.percentage) || 0;
                                         const skillNames = r.skillResults?.map(s => s.skillName).filter(Boolean) || [];
                                         return (
-                                            <div key={r.id} className="p-4 border border-gray-100 rounded-2xl bg-gray-50/80 hover:border-indigo-100 hover:bg-indigo-50/30 transition-colors">
+                                            <div key={r.id} className="p-4 border border-border rounded-card bg-surface-secondary hover:border-primary/40 transition-colors">
                                                 <div className="flex justify-between items-start gap-3 mb-2">
                                                     <div className="min-w-0">
-                                                        <p className="text-sm font-semibold text-gray-800 truncate">
+                                                        <p className="text-sm font-semibold text-ink-primary truncate">
                                                             Domain Assessment
                                                         </p>
-                                                        <p className="text-xs text-gray-400 mt-0.5">{fmt(r.createdAt)}</p>
+                                                        <p className="text-sm sm:text-xs text-ink-muted-text mt-0.5">{fmt(r.createdAt)}</p>
                                                     </div>
-                                                    <div className="text-right shrink-0">
-                                                        <span className={`inline-block px-2.5 py-0.5 text-xs font-bold uppercase rounded-full border ${levelBadge(r.level)}`}>
-                                                            {r.level}
-                                                        </span>
-                                                        <p className={`text-sm font-bold mt-1 ${levelRing(pct)}`}>
-                                                            {pct.toFixed(0)}%
-                                                        </p>
+                                                    <div className="text-right shrink-0 flex flex-col items-end gap-1">
+                                                        <Badge size="sm" variant={levelVariant(r.level)}>{r.level}</Badge>
+                                                        <span className={`text-sm font-bold ${levelRing(pct)}`}>{pct.toFixed(0)}%</span>
                                                     </div>
                                                 </div>
 
-                                                {/* Progress bar */}
-                                                <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden mb-3">
+                                                <div className="h-1.5 bg-surface-subtle rounded-full overflow-hidden mb-3">
                                                     <div
-                                                        className={`h-full rounded-full transition-all ${pct >= 75 ? 'bg-emerald-500' : pct >= 50 ? 'bg-blue-500' : pct >= 25 ? 'bg-amber-400' : 'bg-red-400'}`}
+                                                        className={`h-full rounded-full ${
+                                                            pct >= 75
+                                                                ? 'bg-success'
+                                                                : pct >= 50
+                                                                    ? 'bg-primary'
+                                                                    : pct >= 25
+                                                                        ? 'bg-warning'
+                                                                        : 'bg-danger'
+                                                        }`}
                                                         style={{ width: `${pct}%` }}
                                                     />
                                                 </div>
@@ -647,18 +772,13 @@ const Assessments = () => {
                                                         {skillNames.slice(0, 5).map((name, idx) => {
                                                             const sr = r.skillResults[idx];
                                                             return (
-                                                                <span
-                                                                    key={sr?.skillId ?? idx}
-                                                                    className={`text-xs px-2 py-0.5 rounded-full border font-medium ${levelBadge(sr?.level)}`}
-                                                                >
+                                                                <Badge key={sr?.skillId ?? idx} size="sm" variant={levelVariant(sr?.level)}>
                                                                     {name} · {Number(sr?.percentage || 0).toFixed(0)}%
-                                                                </span>
+                                                                </Badge>
                                                             );
                                                         })}
                                                         {skillNames.length > 5 && (
-                                                            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">
-                                                                +{skillNames.length - 5} more
-                                                            </span>
+                                                            <Badge size="sm" variant="neutral">+{skillNames.length - 5} more</Badge>
                                                         )}
                                                     </div>
                                                 )}
@@ -668,34 +788,38 @@ const Assessments = () => {
                                 </div>
 
                                 {totalPages > 1 && (
-                                    <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
-                                        <button
-                                            type="button"
+                                    <div className="flex items-center justify-between pt-4 border-t border-divider">
+                                        <Button
+                                            variant="outline"
+                                            size="md"
+                                            className="min-h-[44px]"
                                             disabled={!hasPrevious || historyLoading}
                                             onClick={() => loadResults(currentPage - 1)}
-                                            className="px-4 py-1.5 text-sm font-medium border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                         >
-                                            ← Prev
-                                        </button>
+                                            <Icon name="chevronLeft" className="w-4 h-4" />
+                                            <span>Prev</span>
+                                        </Button>
 
-                                        <span className="text-xs text-gray-500">
+                                        <span className="text-xs font-medium text-ink-secondary">
                                             {currentPage + 1} / {totalPages}
                                         </span>
 
-                                        <button
-                                            type="button"
+                                        <Button
+                                            variant="outline"
+                                            size="md"
+                                            className="min-h-[44px]"
                                             disabled={!hasNext || historyLoading}
                                             onClick={() => loadResults(currentPage + 1)}
-                                            className="px-4 py-1.5 text-sm font-medium border border-gray-200 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                                         >
-                                            Next →
-                                        </button>
+                                            <span>Next</span>
+                                            <Icon name="chevronRight" className="w-4 h-4" />
+                                        </Button>
                                     </div>
                                 )}
                             </>
                         )}
-                    </div>
-                </div>
+                    </CardBody>
+                </Card>
             </div>
         </div>
     );

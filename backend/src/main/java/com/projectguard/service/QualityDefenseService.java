@@ -31,7 +31,7 @@ public class QualityDefenseService {
     @Value("${projectguard.ai.provider:none}")
     private String aiProvider;
 
-    @Value("${gemini.api.key:}")
+    @Value("${gemini.api.key:${projectguard.ai.api-key:}}")
     private String geminiApiKey;
 
     private final ProjectQualityAuditRepository auditRepository;

@@ -69,6 +69,7 @@ public class RecommendationEngineService {
         }
 
         // Include any approved student-specific projects
+        Set<Long> studentOwnedIds = new HashSet<>();
         if (studentProfile.getId() != null) {
             try {
                 List<Project> studentProjects = projectRepository.findByStudentProfileId(studentProfile.getId());
@@ -77,6 +78,7 @@ public class RecommendationEngineService {
                     for (Project sp : studentProjects) {
                         if (sp.getQualityApproved() != null && sp.getQualityApproved()) {
                             merged.add(sp);
+                            studentOwnedIds.add(sp.getId());
                         }
                     }
                     catalog = merged;
@@ -160,9 +162,15 @@ public class RecommendationEngineService {
         unseenScored.sort(comparator);
         previouslySeenScored.sort(comparator);
 
-        // Fresh unseen alternatives appear first; backfill previously seen up to target capacity
+        // Fresh unseen alternatives appear first; preserve student-owned projects and backfill up to target capacity
         List<ProjectRecommendationResponse> combined = new ArrayList<>(unseenScored);
         int targetCapacity = Math.max(catalogEligibleCount, unseenScored.size());
+        for (ProjectRecommendationResponse seen : previouslySeenScored) {
+            if (studentOwnedIds.contains(seen.getProjectId())
+                    && combined.stream().noneMatch(c -> c.getProjectId().equals(seen.getProjectId()))) {
+                combined.add(seen);
+            }
+        }
         for (ProjectRecommendationResponse seen : previouslySeenScored) {
             if (combined.size() >= targetCapacity) {
                 break;
@@ -677,6 +685,35 @@ public class RecommendationEngineService {
         r.setQualityEvaluation(project.getQualityEvaluation());
 
         return r;
+    }
+
+    public List<AssessedSkillMatchDto> evaluateSkillMatches(StudentProfile studentProfile, Project project) {
+        if (studentProfile == null || project == null) {
+            return Collections.emptyList();
+        }
+        Map<Long, AssessmentResult> latestSkillAssessments = new HashMap<>();
+        if (studentProfile.getId() != null) {
+            for (AssessmentResult ar : assessmentResultRepository.findByStudentProfileIdOrderByCreatedAtDesc(studentProfile.getId())) {
+                if (ar.getSkill() != null) {
+                    Long skillId = ar.getSkill().getId();
+                    AssessmentResult existing = latestSkillAssessments.get(skillId);
+                    if (existing == null || isLaterAssessment(existing, ar)) {
+                        latestSkillAssessments.put(skillId, ar);
+                    }
+                }
+            }
+        }
+        Map<Long, StudentSkill> declaredSkills = new HashMap<>();
+        if (studentProfile.getStudentSkills() != null) {
+            for (StudentSkill ss : studentProfile.getStudentSkills()) {
+                if (ss.getSkill() != null) {
+                    declaredSkills.put(ss.getSkill().getId(), ss);
+                }
+            }
+        }
+        List<AssessedSkillMatchDto> skillMatches = new ArrayList<>();
+        computeSkillFit(project, latestSkillAssessments, declaredSkills, skillMatches, new ArrayList<>(), new ArrayList<>());
+        return skillMatches;
     }
 
     private double round1(double val) {

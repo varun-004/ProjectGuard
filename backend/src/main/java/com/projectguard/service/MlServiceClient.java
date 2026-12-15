@@ -81,7 +81,7 @@ public class MlServiceClient {
             log.warn("ML Service health check failed at {}: {}", url, e.getMessage());
             result.put("status", "UNREACHABLE");
             result.put("serviceUrl", getCleanBaseUrl());
-            result.put("message", "Python ML service is offline or unreachable: " + e.getMessage());
+            result.put("message", formatUnreachableMessage(e));
             return result;
         }
     }
@@ -130,7 +130,7 @@ public class MlServiceClient {
             log.warn("Failed to communicate with ML Service pipeline at {}: {}", url, e.getMessage());
             result.put("status", "UNREACHABLE");
             result.put("serviceUrl", getCleanBaseUrl());
-            result.put("message", "Python ML Service is unavailable: " + e.getMessage());
+            result.put("message", formatUnreachableMessage(e));
             return result;
         }
     }
@@ -159,7 +159,7 @@ public class MlServiceClient {
         } catch (Exception e) {
             log.warn("Failed to get model status from {}: {}", url, e.getMessage());
             result.put("model_available", false);
-            result.put("message", "Python ML service unreachable: " + e.getMessage());
+            result.put("message", formatUnreachableMessage(e));
             return result;
         }
     }
@@ -204,7 +204,7 @@ public class MlServiceClient {
         } catch (Exception e) {
             log.warn("Failed to trigger model training at {}: {}", url, e.getMessage());
             result.put("status", "UNREACHABLE");
-            result.put("message", "Python ML service unreachable: " + e.getMessage());
+            result.put("message", formatUnreachableMessage(e));
             return result;
         }
     }
@@ -233,7 +233,7 @@ public class MlServiceClient {
         } catch (Exception e) {
             log.warn("Failed to get model metrics from {}: {}", url, e.getMessage());
             result.put("status", "UNREACHABLE");
-            result.put("message", "Python ML service unreachable: " + e.getMessage());
+            result.put("message", formatUnreachableMessage(e));
             return result;
         }
     }
@@ -268,7 +268,7 @@ public class MlServiceClient {
         } catch (Exception e) {
             log.warn("Failed to execute prediction at {}: {}", url, e.getMessage());
             result.put("status", "UNREACHABLE");
-            result.put("message", "Python ML service unreachable: " + e.getMessage());
+            result.put("message", formatUnreachableMessage(e));
             return result;
         }
     }
@@ -297,7 +297,7 @@ public class MlServiceClient {
         } catch (Exception e) {
             log.warn("Failed to list model versions from {}: {}", url, e.getMessage());
             result.put("total_versions", 0);
-            result.put("message", "Python ML service unreachable: " + e.getMessage());
+            result.put("message", formatUnreachableMessage(e));
             return result;
         }
     }
@@ -326,9 +326,100 @@ public class MlServiceClient {
         } catch (Exception e) {
             log.warn("Failed to activate model version at {}: {}", url, e.getMessage());
             result.put("status", "UNREACHABLE");
-            result.put("message", "Python ML service unreachable: " + e.getMessage());
+            result.put("message", formatUnreachableMessage(e));
             return result;
         }
+    }
+
+    /**
+     * Fetches status and measured metrics for the auxiliary Public-Data Risk benchmark model.
+     * Completely isolated from the production ML model registry and 50-record gate.
+     */
+    public Map<String, Object> getPublicRiskStatus() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        String url = getCleanBaseUrl() + "/public-risk/status";
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(timeoutSeconds))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                return objectMapper.readValue(response.body(), new TypeReference<>() {});
+            } else {
+                result.put("model_available", false);
+                result.put("status", "MODEL_UNAVAILABLE");
+                result.put("label", "Estimated from public IT-project data. Not a ProjectGuard-verified model.");
+                result.put("message", "Public-data risk model unavailable (HTTP " + response.statusCode() + ")");
+                return result;
+            }
+        } catch (Exception e) {
+            log.warn("Failed to get public-risk model status from {}: {}", url, e.getMessage());
+            result.put("model_available", false);
+            result.put("status", "UNREACHABLE");
+            result.put("label", "Estimated from public IT-project data. Not a ProjectGuard-verified model.");
+            result.put("message", formatUnreachableMessage(e));
+            return result;
+        }
+    }
+
+    /**
+     * Requests an auxiliary risk estimate using strictly overlapping public-data features.
+     */
+    public Map<String, Object> predictPublicRisk(Map<String, Object> payload) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        String url = getCleanBaseUrl() + "/public-risk/predict";
+        try {
+            String requestBody = objectMapper.writeValueAsString(payload);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(timeoutSeconds))
+                    .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                return objectMapper.readValue(response.body(), new TypeReference<>() {});
+            } else if (response.statusCode() == 404) {
+                result.put("status", "MODEL_UNAVAILABLE");
+                result.put("model_available", false);
+                result.put("label", "Estimated from public IT-project data. Not a ProjectGuard-verified model.");
+                result.put("message", "Public-data risk model is unavailable (trained artifact not found).");
+                return result;
+            } else if (response.statusCode() == 422) {
+                Map<String, Object> body = objectMapper.readValue(response.body(), new TypeReference<>() {});
+                Object detail = body.get("detail");
+                if (detail instanceof Map<?, ?> mapDetail) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> cast = (Map<String, Object>) mapDetail;
+                    return new LinkedHashMap<>(cast);
+                }
+                result.put("status", "INSUFFICIENT_INPUT");
+                result.put("label", "Estimated from public IT-project data. Not a ProjectGuard-verified model.");
+                result.put("message", "Insufficient overlapping features for public-data risk estimation.");
+                return result;
+            } else {
+                result.put("status", "ERROR");
+                result.put("label", "Estimated from public IT-project data. Not a ProjectGuard-verified model.");
+                result.put("message", "Public-data risk request failed with HTTP " + response.statusCode());
+                return result;
+            }
+        } catch (Exception e) {
+            log.warn("Failed to execute public-risk prediction at {}: {}", url, e.getMessage());
+            result.put("status", "UNREACHABLE");
+            result.put("label", "Estimated from public IT-project data. Not a ProjectGuard-verified model.");
+            result.put("message", formatUnreachableMessage(e));
+            return result;
+        }
+    }
+
+    private String formatUnreachableMessage(Exception e) {
+        String detail = e != null ? e.getMessage() : null;
+        if (detail == null || detail.isBlank() || "null".equalsIgnoreCase(detail.trim())) {
+            return "ML service unreachable. Start it on port 8000";
+        }
+        return "ML service unreachable. Start it on port 8000 (" + detail.trim() + ")";
     }
 
     public String getCleanBaseUrl() {

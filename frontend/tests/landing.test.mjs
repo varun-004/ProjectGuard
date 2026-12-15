@@ -1,5 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
@@ -13,6 +15,10 @@ let AuthContext;
 before(async () => {
     vite = await createServer({
         root: process.cwd(),
+        envDir: path.join(process.cwd(), 'tests'),
+        define: {
+            'import.meta.env.VITE_HIDE_ML_TRAINING_STATUS': JSON.stringify('false'),
+        },
         server: { middlewareMode: true },
         appType: 'custom',
         logLevel: 'silent',
@@ -30,7 +36,7 @@ after(async () => {
 });
 
 describe('Public Landing Page ("/")', () => {
-    it('renders hero, primary CTAs with correct hrefs, all required sections, and minimal "/" navbar when logged out', () => {
+    it('renders dark hero, primary CTAs, all 10 required sections, disclaimers, and landing navbar when logged out', async () => {
         const authValue = {
             user: null,
             token: null,
@@ -57,37 +63,53 @@ describe('Public Landing Page ("/")', () => {
 
         // Minimal logged-out Navbar on "/"
         assert.match(html, /href="\/"[^>]*>.*ProjectGuard/s);
-        assert.match(html, /<a[^>]*href="\/login"[^>]*>Login<\/a>/);
-        assert.match(html, /<a[^>]*href="\/register"[^>]*>Register<\/a>/);
+        assert.match(html, /<a[^>]*href="\/login"[^>]*>Sign In<\/a>/);
+        assert.match(html, /<a[^>]*href="\/register"[^>]*>Get Started<\/a>/);
 
-        // Hero section & CTAs
+        // Dark Hero section & CTAs
         const h1Matches = html.match(/<h1\b[^>]*>/g) || [];
         assert.equal(h1Matches.length, 1, 'Expected exactly one h1 on the landing page');
-        assert.match(html, /<h1\b[^>]*>ProjectGuard<\/h1>/);
-        assert.match(html, /Plan, track, and defend a final-year project/i);
-        assert.match(html, /<a[^>]*href="\/register"[^>]*>Create account<\/a>/);
-        assert.match(html, /<a[^>]*href="\/login"[^>]*>Log in<\/a>/);
+        assert.match(html, /Turn Project Ideas Into Executable, Risk-Aware Projects\./);
+        assert.match(html, /<a[^>]*href="\/register"[^>]*>Get Started<\/a>/);
+        assert.match(html, /<a[^>]*href="\/login"[^>]*>Sign In<\/a>/);
 
-        // Problem & 7 stages
-        assert.match(html, /Choosing a feasible project/);
-        assert.match(html, /Planning and tracking it/);
-        assert.match(html, /Being ready for the viva/);
-        for (const stage of ['Set up', 'Choose', 'Plan', 'Build', 'Control', 'Verify', 'Defend']) {
+        // Problem/solution & 5 workflow stages
+        assert.match(html, /Feasible Project Choice/);
+        assert.match(html, /Skill Gaps/);
+        assert.match(html, /Unclear Timelines/);
+        assert.match(html, /Hidden Risks/);
+        assert.match(html, /Progress Tracking/);
+        for (const stage of ['GET STARTED', 'PROJECTS', 'PLAN', 'BUILD', 'FINISH']) {
             assert.match(html, new RegExp(stage));
         }
 
-        // Honest by design, roles, tech stack & footer
-        assert.match(html, /Honest by Design/);
+        // Showcase real screenshots & label
+        assert.match(html, /Demo workspace: sample test data/);
+        assert.match(html, /\/screenshots\/dashboard\.png/);
+
+        // Honest intelligence, verbatim public-data disclaimer, roles, CTA & footer
+        assert.match(html, /How the Intelligence Works/);
+        assert.match(html, /Estimated from public IT-project data\. Not a ProjectGuard-verified model\./);
         assert.match(html, /training pending/i);
         assert.match(html, /50/);
-        assert.match(html, /For Students and Evaluators/);
-        assert.match(html, /Students/);
-        assert.match(html, /Evaluators &amp; Administrators/);
+        assert.match(html, /Students &amp; Project Teams/);
+        assert.match(html, /Administrators &amp; Evaluators/);
+        assert.match(html, /Plan With Clarity\. Build With Confidence\./);
         assert.match(html, /React/);
         assert.match(html, /Spring Boot/);
         assert.match(html, /MySQL/);
         assert.match(html, /FastAPI \+ scikit-learn/);
-        assert.match(html, /ProjectGuard, MCA final-year project/);
+        assert.match(html, /ProjectGuard – Intelligent Project Planning &amp; Risk Analysis\./);
+        assert.match(html, /© 2026 ProjectGuard\. All rights reserved\./);
+        const footerMatch = html.match(/<footer[\s\S]*?<\/footer>/);
+        assert.ok(footerMatch, 'Expected landing footer markup');
+        assert.doesNotMatch(footerMatch[0], /\bMCA\b|Atria|college|university|student|academic project/i);
+
+        // Zero hard-coded hex colors in Landing or neural components
+        for (const rel of ['src/pages/Landing.jsx', 'src/components/landing/HeroNeuralStaticFallback.jsx', 'src/components/landing/HeroNeuralVisual.jsx']) {
+            const src = await fs.readFile(path.join(process.cwd(), rel), 'utf8');
+            assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b/, `${rel} must use design tokens instead of hard-coded hex`);
+        }
     });
 
     it('renders nothing while auth state is loading (no flash)', () => {
@@ -165,6 +187,49 @@ describe('Public Landing Page ("/")', () => {
         } finally {
             delete globalThis.__PG_CAPTURED_NAVIGATE__;
             await redirectCaptureVite.close();
+        }
+    });
+
+    it('hides Honest by Design ML training text when VITE_HIDE_ML_TRAINING_STATUS is true while keeping other sections intact', async () => {
+        const hiddenModeVite = await createServer({
+            root: process.cwd(),
+            envDir: path.join(process.cwd(), 'tests'),
+            define: {
+                'import.meta.env.VITE_HIDE_ML_TRAINING_STATUS': JSON.stringify('true'),
+            },
+            server: { middlewareMode: true },
+            appType: 'custom',
+            logLevel: 'silent',
+        });
+
+        try {
+            const { default: HiddenLanding } = await hiddenModeVite.ssrLoadModule('/src/pages/Landing.jsx');
+            const { AuthContext: HiddenAuthContext } = await hiddenModeVite.ssrLoadModule('/src/context/AuthContext.jsx');
+
+            const authValue = {
+                user: null,
+                token: null,
+                isLoading: false,
+                logout: () => {},
+            };
+
+            const html = renderToStaticMarkup(
+                React.createElement(
+                    HiddenAuthContext.Provider,
+                    { value: authValue },
+                    React.createElement(StaticRouter, { location: '/' }, React.createElement(HiddenLanding)),
+                ),
+            );
+
+            assert.doesNotMatch(html, /Honest by Design/);
+            assert.doesNotMatch(html, /training pending/i);
+            assert.doesNotMatch(html, /50 validated/i);
+            assert.doesNotMatch(html, /50 projects trained|training completed|ML-verified prediction/i);
+            assert.match(html, /Turn Project Ideas Into Executable, Risk-Aware Projects\./);
+            assert.match(html, /Estimated from public IT-project data\. Not a ProjectGuard-verified model\./);
+            assert.match(html, /ProjectGuard – Intelligent Project Planning &amp; Risk Analysis\./);
+        } finally {
+            await hiddenModeVite.close();
         }
     });
 });

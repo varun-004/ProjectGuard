@@ -215,7 +215,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/ml-model/status",
                                 "/api/ml-model/predict",
-                                "/api/ml-model/predict/project/**"
+                                "/api/ml-model/predict/project/**",
+                                "/api/ml-model/public-risk/status",
+                                "/api/ml-model/public-risk/project/**"
                         ).hasAnyRole("STUDENT", "ADMIN")
 
                         .requestMatchers(

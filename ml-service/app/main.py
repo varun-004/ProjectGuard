@@ -5,6 +5,7 @@ FastAPI service exposing dataset validation, encoding, and splitting utilities.
 from typing import List, Dict, Any, Optional
 import os
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, AliasChoices
 import pandas as pd
 
@@ -25,12 +26,44 @@ from app.model_trainer import (
 )
 from app.model_registry import ModelRegistry
 from app.model_predictor import ModelPredictor
+from app.public_risk import PublicRiskService
 
 app = FastAPI(title="ProjectGuard ML Service", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 _default_data_dir = os.path.join(os.path.dirname(__file__), "..", "data")
 manager = DatasetManager(data_dir=os.environ.get("PROJECTGUARD_ML_DATA_DIR") or _default_data_dir)
 registry = ModelRegistry(models_dir=os.environ.get("PROJECTGUARD_ML_MODELS_DIR") or None)
 predictor = ModelPredictor(registry=registry)
+public_risk_service = PublicRiskService()
+
+
+class PublicRiskRequest(BaseModel):
+    complexity: Optional[str] = None
+    project_type: Optional[str] = Field(default=None, validation_alias=AliasChoices("project_type", "projectType"))
+    team_size: Optional[int] = Field(default=None, validation_alias=AliasChoices("team_size", "teamSize"))
+    team_avg_experience_years: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("team_avg_experience_years", "teamAvgExperienceYears"),
+    )
+    planned_duration_months: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("planned_duration_months", "plannedDurationMonths"),
+    )
+    planned_effort_hours: Optional[float] = Field(
+        default=None,
+        validation_alias=AliasChoices("planned_effort_hours", "plannedEffortHours"),
+    )
 
 
 class RecordInput(BaseModel):
@@ -497,5 +530,28 @@ def predict_project_feasibility(request: PredictionRequest):
         raise HTTPException(status_code=404, detail=res.get("message", "No active model available."))
     if res.get("status") == "VALIDATION_ERROR":
         raise HTTPException(status_code=422, detail={"errors": res.get("errors")})
+    return res
+
+
+@app.get("/public-risk/status")
+def get_public_risk_status():
+    """
+    Status and real measured metrics for the auxiliary Public-Data Risk benchmark model.
+    Completely separate from ProjectGuard's production feasibility registry and 50-record gate.
+    """
+    return public_risk_service.get_status()
+
+
+@app.post("/public-risk/predict")
+def predict_public_risk(request: PublicRiskRequest):
+    """
+    Predicts enterprise-IT benchmark risk class from strictly overlapping ProjectGuard features.
+    Always labeled: 'Estimated from public IT-project data. Not a ProjectGuard-verified model.'
+    """
+    res = public_risk_service.predict(request.model_dump())
+    if res.get("status") == "MODEL_UNAVAILABLE":
+        raise HTTPException(status_code=404, detail=res)
+    if res.get("status") == "INSUFFICIENT_INPUT":
+        raise HTTPException(status_code=422, detail=res)
     return res
 

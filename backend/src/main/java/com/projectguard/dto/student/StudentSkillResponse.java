@@ -6,7 +6,7 @@ public class StudentSkillResponse {
     private Long skillId;
     private String skillName;
     private String proficiencyLevel;
-    private Double yearsOfExperience;
+    private Double yearsOfExperience; private boolean verifiedByAssessment; private String latestAssessedLevel; private Double latestAssessedPercentage;
 
     public StudentSkillResponse() {
     }
@@ -59,4 +59,11 @@ public class StudentSkillResponse {
     public void setYearsOfExperience(Double yearsOfExperience) {
         this.yearsOfExperience = yearsOfExperience;
     }
+
+    public boolean isVerifiedByAssessment() { return verifiedByAssessment; }
+    public void setVerifiedByAssessment(boolean verifiedByAssessment) { this.verifiedByAssessment = verifiedByAssessment; }
+    public String getLatestAssessedLevel() { return latestAssessedLevel; }
+    public void setLatestAssessedLevel(String latestAssessedLevel) { this.latestAssessedLevel = latestAssessedLevel; }
+    public Double getLatestAssessedPercentage() { return latestAssessedPercentage; }
+    public void setLatestAssessedPercentage(Double latestAssessedPercentage) { this.latestAssessedPercentage = latestAssessedPercentage; }
 }
