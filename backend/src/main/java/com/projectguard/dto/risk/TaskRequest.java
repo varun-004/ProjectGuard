@@ -3,12 +3,14 @@ package com.projectguard.dto.risk;
 import com.projectguard.entity.enums.TaskPriority;
 import com.projectguard.entity.enums.TaskStatus;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
 public class TaskRequest {
 
     @NotBlank(message = "Title is required")
+    @Size(max = 200, message = "Task title must not exceed 200 characters")
     private String title;
 
     private String description;

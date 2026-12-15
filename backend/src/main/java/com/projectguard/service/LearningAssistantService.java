@@ -36,7 +36,7 @@ public class LearningAssistantService {
 
     private static final Logger log = LoggerFactory.getLogger(LearningAssistantService.class);
 
-    @Value("${gemini.api.key:}")
+    @Value("${gemini.api.key:${projectguard.ai.api-key:}}")
     private String geminiApiKey;
 
     @Value("${projectguard.ai.provider:none}")

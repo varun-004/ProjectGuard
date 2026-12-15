@@ -167,7 +167,7 @@ public class ProjectExecutionService {
         task.setTeam(milestone.getTeam() != null
                 ? milestone.getTeam()
                 : resolveActiveTeamForProject(milestone.getProject().getId(), user));
-        task.setTitle(request.getTitle().trim());
+        task.setTitle(validateTaskTitle(request.getTitle(), true));
         task.setDescription(request.getDescription());
         task.setPriority(request.getPriority() != null ? request.getPriority() : com.projectguard.entity.enums.TaskPriority.MEDIUM);
         task.setStatus(request.getStatus() != null ? request.getStatus() : TaskStatus.NOT_STARTED);
@@ -221,7 +221,7 @@ public class ProjectExecutionService {
         validateTaskOwnership(task, user);
 
         if (request.getTitle() != null && !request.getTitle().isBlank()) {
-            task.setTitle(request.getTitle().trim());
+            task.setTitle(validateTaskTitle(request.getTitle(), true));
         }
         if (request.getDescription() != null) {
             task.setDescription(request.getDescription());
@@ -782,5 +782,19 @@ public class ProjectExecutionService {
         }
         res.setCreatedAt(l.getCreatedAt());
         return res;
+    }
+
+    private String validateTaskTitle(String rawTitle, boolean required) {
+        if (rawTitle == null || rawTitle.isBlank()) {
+            if (required) {
+                throw new BadRequestException("Title is required");
+            }
+            return null;
+        }
+        String trimmed = rawTitle.trim();
+        if (trimmed.length() > 200) {
+            throw new BadRequestException("Task title must not exceed 200 characters");
+        }
+        return trimmed;
     }
 }

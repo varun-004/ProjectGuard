@@ -174,7 +174,7 @@ public class EffortEstimationService {
         response.setNoRequirements(noRequirements);
         response.setRequirementCountFallbackUsed(false);
         response.setAssumedRequirementCount(null);
-        response.setActualRequirementCount(actualReqCount);
+        response.setActualRequirementCount(actualReqCount); response.setTeamSize(teamSize); response.setWeeklyAvailabilityHours(weeklyHours);
         response.setPhases(phases);
         response.setDelayFactors(delayFactors);
         response.setEstimatedAt(saved.getEstimatedAt());
@@ -230,8 +230,8 @@ public class EffortEstimationService {
                 Math.round(totalHours * 0.22 * 10.0) / 10.0, "React views, state management, API integration, responsiveness"));
         phases.add(new PhaseEffortItemDto("Automated Testing & Security QA", "TESTING_QA", 14.0,
                 Math.round(totalHours * 0.14 * 10.0) / 10.0, "Unit tests, integration harnesses, regression verification"));
-        phases.add(new PhaseEffortItemDto("Deployment, CI/CD & Final Presentation", "DEPLOYMENT", 8.0,
-                Math.round(totalHours * 0.08 * 10.0) / 10.0, "Production build, containerization, documentation, demo"));
+        double phaseSumFirstSix = phases.stream().mapToDouble(PhaseEffortItemDto::getEstimatedHours).sum(); phases.add(new PhaseEffortItemDto("Deployment, CI/CD & Final Presentation", "DEPLOYMENT", 8.0, Math.max(0.0, Math.round((totalHours - phaseSumFirstSix) * 10.0) / 10.0), "Production build, containerization, documentation, demo"));
+
         return phases;
     }
 
@@ -289,7 +289,7 @@ public class EffortEstimationService {
         res.setNoRequirements(noReqs);
         res.setRequirementCountFallbackUsed(false);
         res.setAssumedRequirementCount(null);
-        res.setEstimatedAt(est.getEstimatedAt());
+        res.setEstimatedAt(est.getEstimatedAt()); res.setTeamSize(extractTeamSize(est)); res.setWeeklyAvailabilityHours(extractWeeklyHours(est));
 
         try {
             if (est.getPhaseBreakdownJson() != null) {
@@ -305,7 +305,7 @@ public class EffortEstimationService {
         return res;
     }
 
-    private String toJson(Object obj) {
+    private Integer extractTeamSize(ProjectEffortEstimation est) { if (est.getAssumptions() != null) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("Assumes\\s+(\\d+)\\s+team\\s+member").matcher(est.getAssumptions()); if (m.find()) return Integer.parseInt(m.group(1)); } return (est.getStudentProfile() != null && est.getStudentProfile().getTeamSize() != null && est.getStudentProfile().getTeamSize() > 0) ? est.getStudentProfile().getTeamSize() : 2; } private Double extractWeeklyHours(ProjectEffortEstimation est) { if (est.getAssumptions() != null) { java.util.regex.Matcher m = java.util.regex.Pattern.compile("dedicating\\s+(\\d+(?:\\.\\d+)?)\\s+hours/week").matcher(est.getAssumptions()); if (m.find()) return Double.parseDouble(m.group(1)); } return 20.0; } private String toJson(Object obj) {
         try {
             return objectMapper.writeValueAsString(obj);
         } catch (Exception e) {

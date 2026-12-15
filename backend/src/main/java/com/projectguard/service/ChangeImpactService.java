@@ -592,8 +592,19 @@ public class ChangeImpactService {
         changeTask.setMilestone(targetMilestone);
         changeTask.setProject(project);
         changeTask.setStudentProfile(profile);
-        changeTask.setTitle("[Change " + chg.getChangeCode() + "] " + chg.getRequirementTitleAfter());
-        changeTask.setDescription(chg.getImplementationImpactSummary());
+        String rawChangeTitle = "[Change " + chg.getChangeCode() + "] "
+                + (chg.getRequirementTitleAfter() != null ? chg.getRequirementTitleAfter().trim() : "Requirement Update");
+        String changeDesc = chg.getImplementationImpactSummary();
+        if (rawChangeTitle.length() > 200) {
+            String truncated = rawChangeTitle.substring(0, 197).trim() + "...";
+            changeTask.setTitle(truncated);
+            changeDesc = (changeDesc == null || changeDesc.isBlank())
+                    ? "Full task title: " + rawChangeTitle
+                    : "Full task title: " + rawChangeTitle + "\n\n" + changeDesc;
+        } else {
+            changeTask.setTitle(rawChangeTitle);
+        }
+        changeTask.setDescription(changeDesc);
         changeTask.setEstimatedHours(addedHours);
         changeTask.setPriority(chg.getImpactLevel() == ImpactLevel.CRITICAL || chg.getImpactLevel() == ImpactLevel.HIGH
                 ? TaskPriority.HIGH : TaskPriority.MEDIUM);

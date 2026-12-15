@@ -12,9 +12,22 @@ api.interceptors.request.use(
         }
         return config;
     },
+    (error) => Promise.reject(error),
+);
+
+api.interceptors.response.use(
+    (response) => response,
     (error) => {
+        const status = error?.response?.status;
+        const url = error?.config?.url || '';
+        const hadToken = Boolean(localStorage.getItem('token'));
+        const isAuthEndpoint = url.includes('/auth/login') || url.includes('/auth/register');
+
+        if (status === 401 && hadToken && !isAuthEndpoint) {
+            window.dispatchEvent(new CustomEvent('pg:session-expired'));
+        }
         return Promise.reject(error);
-    }
+    },
 );
 
 export default api;

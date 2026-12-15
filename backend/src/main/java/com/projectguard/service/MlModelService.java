@@ -8,7 +8,9 @@ import com.projectguard.entity.User;
 import com.projectguard.entity.enums.ProjectComplexity;
 import com.projectguard.exception.BadRequestException;
 import com.projectguard.exception.ResourceNotFoundException;
+import com.projectguard.repository.ProjectEffortEstimationRepository;
 import com.projectguard.repository.ProjectRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.projectguard.repository.StudentProfileRepository;
 import com.projectguard.repository.UserRepository;
 import org.slf4j.Logger;
@@ -29,6 +31,9 @@ public class MlModelService {
     private final UserRepository userRepository;
     private final StudentProfileRepository studentProfileRepository;
     private final ProjectRepository projectRepository;
+
+    @Autowired(required = false)
+    private ProjectEffortEstimationRepository effortEstimationRepository;
 
     public MlModelService(MlServiceClient mlServiceClient,
                           MlDatasetService mlDatasetService,
@@ -439,5 +444,95 @@ public class MlModelService {
         }
 
         return dto;
+    }
+
+    // ─── Auxiliary Public-Data Risk Benchmark (Completely Isolated) ────────
+
+    private static final String PUBLIC_RISK_LABEL = "Estimated from public IT-project data. Not a ProjectGuard-verified model.";
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getPublicRiskStatus() {
+        Map<String, Object> raw = mlServiceClient.getPublicRiskStatus();
+        Map<String, Object> out = raw != null ? new LinkedHashMap<>(raw) : new LinkedHashMap<>();
+        out.putIfAbsent("label", PUBLIC_RISK_LABEL);
+        out.put("production_gate_isolated", true);
+        return out;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> predictPublicRiskForStudent(String username, Long projectId) {
+        User user = userRepository.findByEmail(username)
+                .or(() -> userRepository.findByUsername(username))
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
+
+        StudentProfile profile = studentProfileRepository.findByUserId(user.getId())
+                .orElseThrow(() -> new BadRequestException("Student profile not found for user: " + user.getUsername()));
+
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found: " + projectId));
+
+        ProjectComplexity complexity = ProjectComplexity.fromStringOrNull(project.getComplexityLevel());
+        String complexityStr = complexity != null ? complexity.name() : null;
+        Integer teamSize = profile.getTeamSize() != null && profile.getTeamSize() >= 1 ? profile.getTeamSize() : null;
+        Double expYears = mlDatasetService.extractPreviousExperience(profile);
+        String projectType = project.getDomain() != null ? project.getDomain().getName() : null;
+
+        Double plannedDurationMonths = null;
+        Double plannedEffortHours = null;
+        if (effortEstimationRepository != null) {
+            var estOpt = effortEstimationRepository
+                    .findTopByProjectIdAndStudentProfileIdOrderByEstimatedAtDesc(project.getId(), profile.getId());
+            if (estOpt.isPresent()) {
+                var est = estOpt.get();
+                if (est.getTotalEstimatedHours() != null && est.getTotalEstimatedHours() > 0) {
+                    plannedEffortHours = Math.round(est.getTotalEstimatedHours() * 100.0) / 100.0;
+                }
+                if (est.getEstimatedDurationWeeks() != null && est.getEstimatedDurationWeeks() > 0) {
+                    plannedDurationMonths = Math.round((est.getEstimatedDurationWeeks() / 4.33) * 100.0) / 100.0;
+                }
+            }
+        }
+        if (plannedDurationMonths == null && project.getEstimatedWeeks() != null && project.getEstimatedWeeks() > 0) {
+            plannedDurationMonths = Math.round((project.getEstimatedWeeks() / 4.33) * 100.0) / 100.0;
+        }
+        if (plannedEffortHours == null) {
+            Double committedHours = mlDatasetService.findCommittedHoursPerWeek(profile.getId(), project.getId());
+            plannedEffortHours = mlDatasetService.calculateEstimatedEffort(project, committedHours);
+        }
+
+        List<String> missingFeatures = new ArrayList<>();
+        if (complexityStr == null) missingFeatures.add("complexity");
+        if (teamSize == null) missingFeatures.add("team_size");
+        if (plannedDurationMonths == null || plannedDurationMonths <= 0) missingFeatures.add("planned_duration_months");
+        if (plannedEffortHours == null || plannedEffortHours <= 0) missingFeatures.add("planned_effort_hours");
+
+        if (!missingFeatures.isEmpty()) {
+            Map<String, Object> insufficient = new LinkedHashMap<>();
+            insufficient.put("status", "INSUFFICIENT_INPUT");
+            insufficient.put("project_id", project.getId());
+            insufficient.put("project_title", project.getTitle());
+            insufficient.put("label", PUBLIC_RISK_LABEL);
+            insufficient.put("missing_features", missingFeatures);
+            insufficient.put("message", "Missing real inputs required for public-data risk estimation (no values invented): "
+                    + String.join(", ", missingFeatures));
+            insufficient.put("production_gate_isolated", true);
+            return insufficient;
+        }
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("complexity", complexityStr);
+        payload.put("project_type", projectType);
+        payload.put("team_size", teamSize);
+        payload.put("team_avg_experience_years", expYears);
+        payload.put("planned_duration_months", plannedDurationMonths);
+        payload.put("planned_effort_hours", plannedEffortHours);
+
+        Map<String, Object> raw = mlServiceClient.predictPublicRisk(payload);
+        Map<String, Object> out = raw != null ? new LinkedHashMap<>(raw) : new LinkedHashMap<>();
+        out.put("project_id", project.getId());
+        out.put("project_title", project.getTitle());
+        out.put("label", PUBLIC_RISK_LABEL);
+        out.put("production_gate_isolated", true);
+        return out;
     }
 }

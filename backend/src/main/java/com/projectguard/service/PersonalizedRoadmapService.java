@@ -706,8 +706,8 @@ public class PersonalizedRoadmapService {
         t.setMilestone(ms);
         t.setProject(project);
         t.setStudentProfile(profile);
-        t.setTitle(title);
-        t.setDescription(desc);
+        t.setTitle(truncateTaskTitle(title));
+        t.setDescription(enrichTaskDescription(title, desc));
         t.setPriority(priority);
         t.setStatus(TaskStatus.NOT_STARTED);
         t.setStartDate(start);
@@ -717,7 +717,7 @@ public class PersonalizedRoadmapService {
         t.setIsBlocked(false);
         t.setPhaseCategory(phaseCategory);
         t.setRequiredSkills(requiredSkills);
-        return t;
+        return t; } private static String truncateTaskTitle(String rawTitle) { String n = rawTitle != null ? rawTitle.trim() : "Project Task"; if (n.length() <= 200) return n; int cut = 197; int sp = n.lastIndexOf(' ', cut); if (sp > 100) cut = sp; return n.substring(0, cut).trim() + "..."; } private static String enrichTaskDescription(String rawTitle, String desc) { if (rawTitle == null || rawTitle.trim().length() <= 200) return desc; String prefix = "Full task title: " + rawTitle.trim(); return (desc == null || desc.isBlank()) ? prefix : prefix + "\n\n" + desc;
     }
 
     private RoadmapResponse buildAdminRoadmapResponse(String username, Project project) {

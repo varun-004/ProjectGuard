@@ -105,5 +105,26 @@ public class MlModelController {
     public ResponseEntity<Map<String, Object>> activateVersion(@PathVariable String version) {
         return ResponseEntity.ok(mlModelService.activateVersion(version));
     }
+
+    /**
+     * Status and real metrics for the auxiliary Public-Data Risk benchmark model.
+     * Accessible by both STUDENT and ADMIN roles; completely isolated from production gate.
+     */
+    @GetMapping("/public-risk/status")
+    public ResponseEntity<Map<String, Object>> getPublicRiskStatus() {
+        return ResponseEntity.ok(mlModelService.getPublicRiskStatus());
+    }
+
+    /**
+     * Computes an auxiliary enterprise IT-project risk benchmark using strictly overlapping
+     * ProjectGuard features. Always carries non-verified public-data disclaimer.
+     */
+    @GetMapping("/public-risk/project/{projectId}")
+    public ResponseEntity<Map<String, Object>> predictPublicRiskForProject(
+            @PathVariable Long projectId,
+            Authentication authentication) {
+        String username = authentication != null ? authentication.getName() : null;
+        return ResponseEntity.ok(mlModelService.predictPublicRiskForStudent(username, projectId));
+    }
 }
 

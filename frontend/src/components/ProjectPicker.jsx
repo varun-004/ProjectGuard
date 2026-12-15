@@ -1,23 +1,20 @@
-import React, { useContext } from 'react';
+import React, { useContext, useId } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useActiveProject } from '../context/ActiveProjectContext';
+import { EmptyState, Icon, Skeleton } from './ui';
 
-export const EmptyProjectState = ({ title = 'Select a project first', description = 'Choose a recommended project before viewing or editing this stage.' }) => (
-    <div className="bg-white rounded-2xl border border-gray-200 p-8 sm:p-10 text-center shadow-sm space-y-3">
-        <div className="text-3xl" aria-hidden="true">🧭</div>
-        <h3 className="text-base font-bold text-gray-900">{title}</h3>
-        <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">{description}</p>
-        <div className="pt-1">
-            <Link
-                to="/recommendations"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors"
-            >
-                <span>Go to Recommendations</span>
-                <span>→</span>
-            </Link>
-        </div>
-    </div>
+export const EmptyProjectState = ({
+    title = 'Select a project first',
+    description = 'Choose a recommended project before viewing or editing this stage.',
+}) => (
+    <EmptyState
+        icon="compass"
+        title={title}
+        description={description}
+        actionLabel="Go to Recommendations"
+        actionTo="/recommendations"
+    />
 );
 
 const ProjectPicker = ({
@@ -28,7 +25,7 @@ const ProjectPicker = ({
     allowEmpty = false,
     emptyLabel,
     variant = 'light',
-    id,
+    id: providedId,
     className = '',
     updateContext = true,
 }) => {
@@ -38,8 +35,10 @@ const ProjectPicker = ({
     const setActiveProjectId = activeCtx?.setActiveProjectId;
     const projects = activeCtx?.projects ?? [];
     const loading = activeCtx?.loading ?? false;
+    const autoId = useId();
+    const selectId = providedId || autoId;
 
-    const isStudent = user?.role === 'STUDENT';
+    const isStudent = user?.role === 'STUDENT' || user?.role === 'ROLE_STUDENT';
     const currentVal = value !== undefined ? (value ?? '') : (activeProjectId ?? '');
     const isDark = variant === 'dark';
 
@@ -56,7 +55,13 @@ const ProjectPicker = ({
 
     if (!isStudent && projects.length === 0) {
         return (
-            <div className={`text-xs rounded-lg px-3 py-2 ${isDark ? 'bg-white/10 text-indigo-200 border border-white/15' : 'bg-slate-50 text-slate-600 border border-slate-200'} ${className}`}>
+            <div
+                className={`text-xs rounded-control px-3 py-2 ${
+                    isDark
+                        ? 'bg-sidebar-hover text-ink-secondary-on-dark border border-sidebar-active'
+                        : 'bg-surface-secondary text-ink-secondary border border-border'
+                } ${className}`}
+            >
                 Project selector is active for student accounts.
             </div>
         );
@@ -64,50 +69,64 @@ const ProjectPicker = ({
 
     if (loading && projects.length === 0) {
         return (
-            <div className={`text-xs animate-pulse ${isDark ? 'text-indigo-200' : 'text-gray-500'} ${className}`}>
-                Loading projects...
+            <div className={`space-y-1.5 ${className}`} aria-label="Loading projects">
+                <Skeleton className={`h-3 w-24 ${isDark ? 'bg-sidebar-active' : ''}`} />
+                <Skeleton className={`h-10 w-full ${isDark ? 'bg-sidebar-hover' : ''}`} />
             </div>
         );
     }
 
     if (projects.length === 0 && !allowEmpty) {
         return (
-            <div className={`text-xs rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 ${isDark ? 'bg-white/10 text-indigo-100 border border-white/15' : 'bg-amber-50 text-amber-900 border border-amber-200'} ${className}`}>
+            <div
+                className={`text-sm sm:text-xs rounded-control px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
+                    isDark
+                        ? 'bg-sidebar-hover text-ink-on-dark border border-sidebar-active'
+                        : 'bg-warning-bg text-warning-fg border border-warning/30'
+                } ${className}`}
+            >
                 <span>Select a project first — no projects loaded yet.</span>
                 <Link
                     to="/recommendations"
-                    className={`font-semibold underline ${isDark ? 'text-white hover:text-indigo-200' : 'text-indigo-700 hover:text-indigo-900'}`}
+                    className={`inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-2 py-1 text-sm font-semibold underline ${
+                        isDark ? 'text-ink-on-dark hover:text-ink-secondary-on-dark' : 'text-primary hover:text-primary-hover'
+                    }`}
                 >
-                    Recommendations →
+                    <span>Recommendations</span>
+                    <Icon name="arrowRight" className="w-3 h-3" />
                 </Link>
             </div>
         );
     }
 
     const selectClass = isDark
-        ? 'w-full bg-white/90 text-gray-900 text-sm font-semibold rounded-lg px-3 py-2 border-0 shadow focus:ring-2 focus:ring-indigo-400'
+        ? 'w-full max-w-full min-w-0 min-h-[44px] sm:min-h-[40px] bg-surface text-ink-primary text-sm font-medium rounded-control px-3 py-2 border border-input-border shadow-card focus-visible:outline-2 focus-visible:outline-primary truncate'
         : variant === 'compact'
-            ? 'text-xs bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-xs'
-            : 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+            ? 'w-full sm:w-auto max-w-full min-w-0 min-h-[44px] sm:min-h-[38px] text-sm sm:text-xs bg-surface-secondary border border-input-border rounded-control px-3 py-2 font-medium text-ink-primary focus-visible:outline-2 focus-visible:outline-primary sm:max-w-xs truncate'
+            : 'w-full max-w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3 py-2 border border-input-border rounded-control text-sm bg-surface text-ink-primary hover:border-ink-muted focus-visible:outline-2 focus-visible:outline-primary truncate';
 
     return (
-        <div className={className}>
-            {label && (
+        <div className={`min-w-0 max-w-full ${className}`}>
+            {label ? (
                 <label
-                    htmlFor={id}
+                    htmlFor={selectId}
                     className={`block mb-1.5 ${
                         isDark
-                            ? 'text-xs font-medium text-indigo-200'
+                            ? 'text-sm sm:text-xs font-medium text-ink-secondary-on-dark'
                             : variant === 'compact'
-                                ? 'text-xs font-semibold text-gray-600'
-                                : 'text-sm font-medium text-gray-700'
+                                ? 'text-sm sm:text-xs font-medium text-ink-secondary'
+                                : 'text-[13px] font-medium text-ink-primary'
                     }`}
                 >
                     {label}
                 </label>
+            ) : (
+                <label htmlFor={selectId} className="sr-only">
+                    Active project
+                </label>
             )}
             <select
-                id={id}
+                id={selectId}
                 value={currentVal}
                 onChange={handleChange}
                 className={selectClass}
@@ -119,7 +138,7 @@ const ProjectPicker = ({
                     const statusLabel = p.status || p.complexityLevel || p.complexity;
                     return (
                         <option key={pid} value={pid}>
-                            {statusLabel ? `${title} (${statusLabel})` : title}
+                            {title}{statusLabel ? ` (${statusLabel})` : ''}
                         </option>
                     );
                 })}

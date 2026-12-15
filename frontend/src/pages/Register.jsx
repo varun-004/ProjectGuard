@@ -1,24 +1,35 @@
-import React, { useState, useContext } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useContext, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
+import { Button, Card, CardBody, Icon, Input, LogoMark } from '../components/ui';
 
 const Register = () => {
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
+
     const { register } = useContext(AuthContext);
     const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
-        setIsSubmitting(true);
 
-        const result = await register(username, email, password);
-        
+        if (username.trim().length < 3) {
+            setError('Username must be at least 3 characters long.');
+            return;
+        }
+        if (password.length < 8) {
+            setError('Password must be at least 8 characters long.');
+            return;
+        }
+
+        setIsSubmitting(true);
+        const result = await register(username.trim(), email.trim(), password);
+
         if (result.success) {
             navigate('/login', { state: { message: 'Registration successful! Please login.' } });
         } else {
@@ -28,92 +39,143 @@ const Register = () => {
     };
 
     return (
-        <div className="flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 min-h-[calc(100vh-8rem)]">
-            <div className="max-w-md w-full space-y-8 bg-white p-8 sm:p-10 rounded-xl shadow-lg border border-gray-100">
-                <div>
-                    <h2 className="text-center text-3xl font-extrabold text-gray-900">
-                        Create Account
-                    </h2>
-                    <p className="mt-2 text-center text-sm text-gray-600">
-                        Join ProjectGuard
+        <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center py-8 sm:py-12">
+            <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                {/* Editorial Onboarding Panel */}
+                <div className="hidden lg:flex lg:col-span-5 rounded-panel bg-navy text-ink-on-dark p-8 border border-sidebar-active shadow-card flex-col justify-between">
+                    <div className="space-y-5">
+                        <div className="flex items-center gap-3">
+                            <LogoMark className="w-9 h-9" />
+                            <div>
+                                <p className="text-base font-bold text-ink-on-dark leading-tight">ProjectGuard</p>
+                                <p className="text-[11px] uppercase tracking-wider text-ink-secondary-on-dark">
+                                    Student Onboarding
+                                </p>
+                            </div>
+                        </div>
+                        <h2 className="text-2xl font-bold tracking-tight text-ink-on-dark leading-snug">
+                            Build a defensible engineering project from day one.
+                        </h2>
+                        <ul className="space-y-3 text-sm text-ink-secondary-on-dark">
+                            <li className="flex items-start gap-2.5">
+                                <Icon name="user" className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                                <span>Set up your academic profile and assessed skill inventory.</span>
+                            </li>
+                            <li className="flex items-start gap-2.5">
+                                <Icon name="sparkles" className="w-4 h-4 text-success shrink-0 mt-0.5" />
+                                <span>Compare ranked project options matched to your team capacity.</span>
+                            </li>
+                            <li className="flex items-start gap-2.5">
+                                <Icon name="graduationCap" className="w-4 h-4 text-info shrink-0 mt-0.5" />
+                                <span>Generate tailored viva defense questions and export readiness reports.</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <p className="text-xs text-ink-secondary-on-dark border-t border-sidebar-hover pt-4">
+                        Your workspace keeps every milestone, risk entry, and traceability link organized.
                     </p>
                 </div>
-                
-                {error && (
-                    <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-md text-sm" role="alert">
-                        {error}
-                    </div>
-                )}
-                
-                <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-                    <div className="space-y-4">
-                        <div>
-                            <label htmlFor="username" className="block text-sm font-medium text-gray-700">
-                                Username
-                            </label>
-                            <input
-                                id="username"
-                                name="username"
-                                type="text"
-                                required
-                                minLength={3}
-                                value={username}
-                                onChange={(e) => setUsername(e.target.value)}
-                                className="mt-1 appearance-none block w-full px-3 py-2.5 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors"
-                            />
+
+                {/* Registration Form Card */}
+                <Card className="lg:col-span-7 rounded-panel shadow-elevated border-border">
+                    <CardBody className="p-6 sm:p-8 space-y-6">
+                        <div className="space-y-1.5">
+                            <div className="flex items-center gap-2.5 lg:hidden mb-2">
+                                <LogoMark className="w-8 h-8" />
+                                <span className="text-base font-bold text-ink-primary">ProjectGuard</span>
+                            </div>
+                            <h1 className="text-2xl sm:text-3xl font-bold text-ink-primary tracking-tight">
+                                Create Account
+                            </h1>
+                            <p className="text-sm text-ink-secondary">
+                                Join ProjectGuard to plan, track, and defend your final-year project
+                            </p>
                         </div>
 
-                        <div>
-                            <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                                Email
-                            </label>
-                            <input
+                        {error && (
+                            <div
+                                className="bg-danger-bg border border-danger/30 text-danger-fg px-4 py-3 rounded-control text-sm font-medium flex items-start gap-2.5"
+                                role="alert"
+                            >
+                                <Icon name="alertTriangle" className="w-4 h-4 shrink-0 mt-0.5" />
+                                <span>{error}</span>
+                            </div>
+                        )}
+
+                        <form className="space-y-4" onSubmit={handleSubmit}>
+                            <Input
+                                id="username"
+                                name="username"
+                                label="Username"
+                                type="text"
+                                autoComplete="username"
+                                autoCapitalize="none"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                required
+                                value={username}
+                                onChange={(e) => setUsername(e.target.value)}
+                                placeholder="Choose a username"
+                                hint="At least 3 characters."
+                            />
+
+                            <Input
                                 id="email"
                                 name="email"
+                                label="Email Address"
                                 type="email"
+                                autoComplete="email"
                                 required
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                className="mt-1 appearance-none block w-full px-3 py-2.5 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors"
+                                placeholder="you@example.com"
                             />
-                        </div>
-                        
-                        <div>
-                            <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-                                Password
-                            </label>
-                            <input
+
+                            <Input
                                 id="password"
                                 name="password"
-                                type="password"
+                                label="Password"
+                                type={showPassword ? 'text' : 'password'}
+                                autoComplete="new-password"
                                 required
-                                minLength={8}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                className="mt-1 appearance-none block w-full px-3 py-2.5 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors"
+                                placeholder="Create a strong password"
+                                hint="At least 8 characters."
+                                rightAdornment={
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                        className="px-3 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-sm sm:text-xs font-medium text-ink-secondary hover:text-ink-primary cursor-pointer"
+                                    >
+                                        {showPassword ? 'Hide' : 'Show'}
+                                    </button>
+                                }
                             />
-                        </div>
-                    </div>
 
-                    <div>
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-70 disabled:cursor-not-allowed transition-colors"
-                        >
-                            {isSubmitting ? 'Registering...' : 'Register'}
-                        </button>
-                    </div>
-                </form>
-                
-                <div className="text-center mt-4">
-                    <p className="text-sm text-gray-600">
-                        Already have an account?{' '}
-                        <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-500">
-                            Login here
-                        </Link>
-                    </p>
-                </div>
+                            <Button
+                                type="submit"
+                                loading={isSubmitting}
+                                variant="primary"
+                                size="lg"
+                                className="w-full"
+                            >
+                                {isSubmitting ? 'Creating Account...' : 'Register'}
+                            </Button>
+                        </form>
+
+                        <p className="text-center text-sm text-ink-secondary">
+                            Already have an account?{' '}
+                            <Link
+                                to="/login"
+                                className="font-semibold text-primary hover:text-violet-text hover:underline rounded-control"
+                            >
+                                Login here
+                            </Link>
+                        </p>
+                    </CardBody>
+                </Card>
             </div>
         </div>
     );

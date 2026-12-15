@@ -9,68 +9,36 @@ import projectRiskService from '../services/projectRiskService';
 import traceabilityService from '../services/traceabilityService';
 import qualityService from '../services/qualityService';
 import readinessService from '../services/readinessService';
+import {
+    Badge,
+    Card,
+    CardBody,
+    CardHeader,
+    CardTitle,
+    EmptyState,
+    ErrorState,
+    Icon,
+    KpiCard,
+    PageHeader,
+    Skeleton,
+    SkeletonCard,
+    StatusIndicator,
+    ChartWrapper,
+    buttonClasses,
+} from '../components/ui';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const levelColor = (level) => {
-    if (level === 'ADVANCED')     return 'bg-green-100 text-green-700 border-green-200';
-    if (level === 'INTERMEDIATE') return 'bg-blue-100 text-blue-700 border-blue-200';
-    return 'bg-gray-100 text-gray-600 border-gray-200';
+const levelVariant = (level) => {
+    if (level === 'ADVANCED') return 'success';
+    if (level === 'INTERMEDIATE') return 'info';
+    return 'neutral';
 };
 
-const profColor = {
-    BEGINNER:     'bg-slate-100 text-slate-700',
-    INTERMEDIATE: 'bg-blue-100 text-blue-700',
-    ADVANCED:     'bg-indigo-100 text-indigo-700',
-    EXPERT:       'bg-violet-100 text-violet-700',
+const profBadgeVariant = {
+    BEGINNER: 'neutral',
+    INTERMEDIATE: 'info',
+    ADVANCED: 'primary',
+    EXPERT: 'primary',
 };
-
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
-
-const Skeleton = ({ className = '' }) => (
-    <div className={`animate-pulse bg-gray-200 rounded-lg ${className}`} />
-);
-
-// ─── Stat Card ────────────────────────────────────────────────────────────────
-
-const StatCard = ({ label, value, sub, color = 'indigo', icon }) => {
-    const colors = {
-        indigo: 'from-indigo-500 to-indigo-600',
-        violet: 'from-violet-500 to-violet-600',
-        emerald: 'from-emerald-500 to-emerald-600',
-        amber:   'from-amber-400 to-amber-500',
-    };
-
-    return (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center gap-4 hover:shadow-md transition-shadow">
-            <div className={`h-12 w-12 rounded-xl bg-gradient-to-br ${colors[color]} flex items-center justify-center shrink-0 shadow-sm`}>
-                <span className="text-white text-xl">{icon}</span>
-            </div>
-            <div className="min-w-0">
-                <p className="text-2xl font-bold text-gray-900 leading-tight">{value}</p>
-                <p className="text-sm font-medium text-gray-500 truncate">{label}</p>
-                {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
-            </div>
-        </div>
-    );
-};
-
-// ─── Section Card ─────────────────────────────────────────────────────────────
-
-const SectionCard = ({ title, icon, action, children }) => (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-50 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-                <span className="text-lg">{icon}</span>
-                <h2 className="text-base font-semibold text-gray-800">{title}</h2>
-            </div>
-            {action}
-        </div>
-        <div className="p-6">{children}</div>
-    </div>
-);
-
-// ─── Profile Completion ───────────────────────────────────────────────────────
 
 const getProfileCompletion = (profile) => {
     if (!profile) return 0;
@@ -85,8 +53,6 @@ const getProfileCompletion = (profile) => {
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 };
 
-// ─── Main Dashboard ───────────────────────────────────────────────────────────
-
 const Dashboard = () => {
     const { user } = useContext(AuthContext);
     const isAdmin = user?.role === 'ADMIN' || user?.role === 'ROLE_ADMIN';
@@ -95,14 +61,14 @@ const Dashboard = () => {
     const activeProjects = activeProjectCtx?.projects ?? [];
     const activeProjectLoading = activeProjectCtx?.loading ?? false;
 
-    const [profile,       setProfile]       = useState(null);
+    const [profile, setProfile] = useState(null);
     const [recentResults, setRecentResults] = useState([]);
     const [assessmentTotal, setAssessmentTotal] = useState(null);
     const [profileLoading, setProfileLoading] = useState(true);
-    const [assessLoading,  setAssessLoading]  = useState(true);
-    const [hasProfile,    setHasProfile]    = useState(null); // null = unknown
-    const [profileError,  setProfileError]  = useState(null);
-    const [assessError,   setAssessError]   = useState(null);
+    const [assessLoading, setAssessLoading] = useState(true);
+    const [hasProfile, setHasProfile] = useState(null);
+    const [profileError, setProfileError] = useState(null);
+    const [assessError, setAssessError] = useState(null);
 
     const [journeyLoading, setJourneyLoading] = useState(false);
     const [journeyData, setJourneyData] = useState({
@@ -125,7 +91,6 @@ const Dashboard = () => {
         setProfileError(null);
         setAssessError(null);
 
-        // Load profile
         studentService.getMyProfile()
             .then(res => {
                 if (isCancelled()) return;
@@ -144,7 +109,6 @@ const Dashboard = () => {
                 if (!isCancelled()) setProfileLoading(false);
             });
 
-        // Load last 3 assessment results + real totalElements count
         assessmentService.getMyResults(0, 3)
             .then(res => {
                 if (isCancelled()) return;
@@ -296,423 +260,557 @@ const Dashboard = () => {
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
+    // Real analytics series derived strictly from API responses
+    const assessmentScoreItems = recentResults.slice(0, 5).map((r, idx) => {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(r.percentage) || 0)));
+        const firstSkill = r.skillResults?.[0]?.skillName || `Attempt #${r.id || idx + 1}`;
+        const label = r.skillResults?.length > 1 ? `${firstSkill} +${r.skillResults.length - 1}` : firstSkill;
+        return {
+            label,
+            value: pct,
+            text: `${pct}% (${r.level || 'Recorded'})`,
+            tone: pct >= 75 ? 'success' : pct >= 50 ? 'primary' : 'warning',
+        };
+    });
+
+    const skillLevelOrder = ['EXPERT', 'ADVANCED', 'INTERMEDIATE', 'BEGINNER'];
+    const totalRegisteredSkills = profile?.skills?.length || 0;
+    const skillMixItems = totalRegisteredSkills > 0
+        ? skillLevelOrder
+            .map((lvl) => {
+                const count = profile.skills.filter((s) => (s.proficiencyLevel || 'BEGINNER') === lvl).length;
+                if (count === 0) return null;
+                return {
+                    label: lvl.charAt(0) + lvl.slice(1).toLowerCase(),
+                    value: Math.round((count / totalRegisteredSkills) * 100),
+                    text: `${count} skill${count === 1 ? '' : 's'}`,
+                    tone: lvl === 'EXPERT' || lvl === 'ADVANCED' ? 'success' : lvl === 'INTERMEDIATE' ? 'info' : 'neutral',
+                };
+            })
+            .filter(Boolean)
+        : [];
+
+    const setupStatus = (profileLoading || assessLoading)
+        ? 'unknown'
+        : (hasProfile === true && (assessmentTotal ?? 0) > 0)
+            ? 'done'
+            : (hasProfile === false || assessmentTotal === 0)
+                ? 'pending'
+                : 'unknown';
+
+    const chooseStatus = activeProjectLoading
+        ? 'unknown'
+        : activeProjectId
+            ? 'done'
+            : 'pending';
+
+    const stages = [
+        {
+            key: 'setup',
+            title: 'Set up',
+            to: hasProfile === false ? '/profile' : '/assessments',
+            status: setupStatus,
+            desc: 'Profile & assessments',
+        },
+        {
+            key: 'choose',
+            title: 'Choose',
+            to: '/recommendations',
+            status: chooseStatus,
+            desc: 'Pick a recommended project',
+        },
+        {
+            key: 'plan',
+            title: 'Plan',
+            to: activeProjectId ? `/roadmap/${activeProjectId}` : '/roadmap',
+            status: journeyLoading ? 'unknown' : journeyData.plan,
+            desc: 'Tech check, effort & roadmap',
+        },
+        {
+            key: 'build',
+            title: 'Build',
+            to: activeProjectId ? `/risks/${activeProjectId}` : '/risks',
+            status: journeyLoading ? 'unknown' : journeyData.build,
+            desc: 'Tasks, effort & risks',
+        },
+        {
+            key: 'control',
+            title: 'Control',
+            to: '/traceability',
+            status: journeyLoading ? 'unknown' : journeyData.control,
+            desc: 'Changes & traceability',
+        },
+        {
+            key: 'verify',
+            title: 'Verify',
+            to: '/quality',
+            status: journeyLoading ? 'unknown' : journeyData.verify,
+            desc: 'Quality checks & score',
+        },
+        {
+            key: 'defend',
+            title: 'Defend',
+            to: '/readiness',
+            status: journeyLoading ? 'unknown' : journeyData.defend,
+            desc: 'Viva & final readiness',
+        },
+    ];
+
+    const currentStage = stages.find((s) => s.status !== 'done') || stages[stages.length - 1];
+    const activeProjObj = activeProjects.find((p) => Number(p.projectId || p.id) === Number(activeProjectId));
+    const latestR = journeyData.latestReadiness;
+    const missingDimsCount = latestR
+        ? (Array.isArray(latestR.missingEvidence)
+            ? latestR.missingEvidence.length
+            : (latestR.totalDimensionsCount != null && latestR.evaluatedDimensionsCount != null
+                ? Math.max(0, latestR.totalDimensionsCount - latestR.evaluatedDimensionsCount)
+                : 0))
+        : null;
+    const doneCount = stages.filter((s) => s.status === 'done').length;
+
+    const statusVariant = (st) => {
+        if (st === 'done') return 'success';
+        if (st === 'in_progress') return 'primary';
+        if (st === 'pending') return 'neutral';
+        return 'warning';
+    };
+
+    const statusLabel = (st) => {
+        if (st === 'done') return 'Done';
+        if (st === 'in_progress') return 'In progress';
+        if (st === 'pending') return 'Pending';
+        return 'Unknown';
+    };
+
+    const stageChartItems = stages.map((st, idx) => ({
+        label: `0${idx + 1} · ${st.title}`,
+        value: st.status === 'done' ? 100 : st.status === 'in_progress' ? 50 : 0,
+        text: statusLabel(st.status),
+        tone: st.status === 'done' ? 'success' : st.status === 'in_progress' ? 'primary' : 'warning',
+    }));
+
     return (
-        <div className="max-w-6xl mx-auto space-y-8">
+        <div className="max-w-6xl mx-auto space-y-6">
+            <PageHeader
+                eyebrow={greeting}
+                icon="dashboard"
+                title={user?.username || 'Student Dashboard'}
+                description={
+                    hasProfile === false
+                        ? 'Set up your profile to get started with assessments and project matching.'
+                        : profile
+                            ? `${profile.branchName || profile.branch?.name || 'No branch'} · ${profile.domainName || profile.domain?.name || 'No domain'}`
+                            : 'Loading your profile...'
+                }
+                actions={
+                    <div className="flex flex-wrap gap-2.5">
+                        <Link to="/profile" className={buttonClasses({ variant: 'outline', size: 'md' })}>
+                            <Icon name="user" className="w-4 h-4" />
+                            <span>{hasProfile === false ? 'Create Profile' : 'My Profile'}</span>
+                        </Link>
+                        <Link to="/recommendations" className={buttonClasses({ variant: 'primary', size: 'md' })}>
+                            <Icon name="sparkles" className="w-4 h-4" />
+                            <span>Recommendations</span>
+                        </Link>
+                    </div>
+                }
+            />
 
-            {/* ─── Hero Header ──────────────────────────────────────────────── */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-8 text-white shadow-xl shadow-indigo-200">
-                {/* Decorative blobs */}
-                <div className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-                <div className="absolute bottom-0 left-1/3 h-32 w-32 rounded-full bg-violet-400/20 blur-2xl pointer-events-none" />
-
-                <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
-                    <div>
-                        <p className="text-indigo-200 text-sm font-medium mb-1">{greeting} 👋</p>
-                        <h1 className="text-3xl font-bold">{user?.username}</h1>
-                        <p className="text-indigo-200 text-sm mt-2">
-                            {hasProfile === false
-                                ? 'Set up your profile to get started with assessments and project matching.'
-                                : profile
-                                    ? `${profile.branchName || profile.branch?.name || 'No branch'} · ${profile.domainName || profile.domain?.name || 'No domain'}`
-                                    : 'Loading your profile…'}
+            {/* Enterprise Workspace Command Strip */}
+            <section
+                aria-label="Active workspace summary"
+                className="rounded-panel bg-navy text-ink-on-dark border border-sidebar-active shadow-elevated p-5 sm:p-6"
+            >
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                    <div className="min-w-0 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sidebar-active text-ink-on-dark border border-white/10">
+                                <Icon name="compass" className="w-3.5 h-3.5 text-accent" />
+                                <span>Workspace Telemetry</span>
+                            </span>
+                            <span className="text-xs font-medium text-ink-secondary-on-dark">
+                                {doneCount} of {stages.length} stages completed
+                            </span>
+                        </div>
+                        <h2 className="text-lg sm:text-xl font-bold text-ink-on-dark break-words">
+                            {activeProjectLoading
+                                ? 'Loading active project...'
+                                : activeProjObj
+                                    ? (activeProjObj.title || activeProjObj.projectTitle)
+                                    : 'No active project selected yet'}
+                        </h2>
+                        <p className="text-sm text-ink-secondary-on-dark max-w-2xl">
+                            {activeProjObj
+                                ? `Current stage: ${currentStage.title} (${currentStage.desc}). ${latestR ? `Latest readiness verdict: ${latestR.finalVerdict}.` : 'Readiness report pending.'}`
+                                : 'Complete your academic profile and select a recommended project to activate planning, execution, and readiness tracking.'}
                         </p>
                     </div>
 
-                    <div className="flex gap-3 shrink-0">
-                        <Link
-                            to="/profile"
-                            className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-white text-indigo-700 rounded-xl hover:bg-indigo-50 shadow-md transition-colors"
-                        >
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                            </svg>
-                            {hasProfile === false ? 'Create Profile' : 'My Profile'}
-                        </Link>
-                        <Link
-                            to="/recommendations"
-                            className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-white/20 text-white border border-white/30 rounded-xl hover:bg-white/30 transition-colors"
-                        >
-                            <span>✨</span>
-                            Recommendations
-                        </Link>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+                        <div className="grid grid-cols-2 gap-3 px-4 py-3 rounded-card bg-sidebar-hover border border-white/10">
+                            <div>
+                                <p className="text-[11px] uppercase tracking-wider text-ink-secondary-on-dark font-semibold">Profile</p>
+                                <p className="text-base font-bold text-ink-on-dark tabular-nums">
+                                    {profileLoading ? '—' : hasProfile ? `${completion}%` : '0%'}
+                                </p>
+                            </div>
+                            <div>
+                                <p className="text-[11px] uppercase tracking-wider text-ink-secondary-on-dark font-semibold">Readiness</p>
+                                <p className="text-base font-bold text-ink-on-dark truncate max-w-[120px]">
+                                    {latestR ? latestR.finalVerdict : 'Pending'}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2.5">
+                            <Link
+                                to={currentStage.to}
+                                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-control bg-primary hover:bg-primary-hover text-ink-on-dark text-sm font-semibold transition-colors"
+                            >
+                                <span>Continue: {currentStage.title}</span>
+                                <Icon name="arrowRight" className="w-4 h-4" />
+                            </Link>
+                            <Link
+                                to="/predict"
+                                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-control bg-sidebar-hover hover:bg-sidebar-active text-ink-on-dark border border-white/15 text-sm font-medium transition-colors"
+                            >
+                                <Icon name="barChart" className="w-4 h-4" />
+                                <span>Feasibility</span>
+                            </Link>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            {/* ─── Stats Row ────────────────────────────────────────────────── */}
+            {/* Stats Row */}
             {profileLoading ? (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                    {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-24" />)}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {[...Array(4)].map((_, i) => <SkeletonCard key={i} lines={1} />)}
                 </div>
             ) : (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                    <StatCard
-                        icon="🎓"
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <KpiCard
+                        icon="graduationCap"
                         label="Skills"
-                        value={profile?.skills?.length ?? '—'}
+                        value={profile?.skills?.length ?? 'Not available'}
                         sub="registered skills"
-                        color="indigo"
+                        tone="primary"
                     />
-                    <StatCard
-                        icon="📝"
+                    <KpiCard
+                        icon="clipboardCheck"
                         label="Assessments"
                         value={assessLoading ? '—' : (assessmentTotal ?? recentResults.length)}
-                        sub="taken so far"
-                        color="violet"
+                        sub="completed assessments"
+                        tone="info"
                     />
-                    <StatCard
-                        icon="⏱"
+                    <KpiCard
+                        icon="clock"
                         label="Dev Time"
-                        value={profile?.availableTimeWeeks ? `${profile.availableTimeWeeks}w` : '—'}
-                        sub="available time"
-                        color="emerald"
+                        value={profile?.availableTimeWeeks ? `${profile.availableTimeWeeks}w` : 'Not available'}
+                        sub="available timeline"
+                        tone="success"
                     />
-                    <StatCard
-                        icon="👥"
+                    <KpiCard
+                        icon="users"
                         label="Team Size"
-                        value={profile?.teamSize ?? '—'}
+                        value={profile?.teamSize ?? 'Not available'}
                         sub="preferred size"
-                        color="amber"
+                        tone="warning"
                     />
                 </div>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-                {/* ─── Profile Card ─────────────────────────────────────────── */}
+                {/* Profile Summary Card */}
                 <div className="lg:col-span-1">
-                    <SectionCard
-                        title="Profile"
-                        icon="◎"
-                        action={
-                            <Link to="/profile" className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
-                                Edit →
-                            </Link>
-                        }
-                    >
-                        {profileLoading ? (
-                            <div className="space-y-3">
-                                <Skeleton className="h-4 w-3/4" />
-                                <Skeleton className="h-4 w-1/2" />
-                                <Skeleton className="h-2 w-full mt-4" />
-                            </div>
-                        ) : profileError ? (
-                            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 space-y-2">
-                                <p>{profileError}</p>
-                                <button
-                                    type="button"
-                                    onClick={() => loadDashboardInitialData()}
-                                    className="px-3 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700"
-                                >
-                                    Retry
-                                </button>
-                            </div>
-                        ) : hasProfile === false ? (
-                            <div className="text-center py-4 space-y-3">
-                                <div className="h-14 w-14 mx-auto rounded-full bg-indigo-50 border-2 border-dashed border-indigo-200 flex items-center justify-center">
-                                    <span className="text-2xl">👤</span>
-                                </div>
-                                <p className="text-sm text-gray-500">No profile yet.</p>
+                    <Card className="h-full flex flex-col">
+                        <CardHeader
+                            actions={
                                 <Link
                                     to="/profile"
-                                    className="inline-block px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+                                    className="inline-flex items-center justify-center sm:justify-start gap-1 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 py-1 text-sm sm:text-xs font-semibold text-primary hover:text-primary-hover"
                                 >
-                                    Create Profile
+                                    <span>Edit</span>
+                                    <Icon name="arrowRight" className="w-3.5 h-3.5" />
                                 </Link>
-                            </div>
-                        ) : profile ? (
-                            <div className="space-y-4">
-                                {/* Avatar + name */}
-                                <div className="flex items-center gap-3">
-                                    <div className="h-12 w-12 rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center overflow-hidden shrink-0 shadow-md">
-                                        {profile.photoUrl
-                                            ? <img src={profile.photoUrl} alt={user?.username} className="h-full w-full object-cover" />
-                                            : <span className="text-white text-lg font-bold uppercase">{user?.username?.charAt(0)}</span>
-                                        }
-                                    </div>
-                                    <div>
-                                        <p className="font-semibold text-gray-900">{user?.username}</p>
-                                        <p className="text-xs text-gray-500">{profile.branchName || '—'}</p>
-                                    </div>
+                            }
+                        >
+                            <CardTitle className="flex items-center gap-2">
+                                <Icon name="user" className="w-4 h-4 text-primary" />
+                                <span>Profile</span>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardBody className="flex-1">
+                            {profileLoading ? (
+                                <div className="space-y-3">
+                                    <Skeleton className="h-4 w-3/4" />
+                                    <Skeleton className="h-4 w-1/2" />
+                                    <Skeleton className="h-2 w-full mt-4" />
                                 </div>
-
-                                {/* Info */}
-                                <div className="space-y-1.5 text-sm">
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-500">Domain</span>
-                                        <span className="font-medium text-gray-800 text-right max-w-[160px] truncate">{profile.domainName || '—'}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-500">Level</span>
-                                        <span className="font-medium text-gray-800">{profile.academicLevel || '—'}</span>
-                                    </div>
-                                </div>
-
-                                {/* Completion bar */}
-                                <div>
-                                    <div className="flex justify-between text-xs mb-1">
-                                        <span className="text-gray-500 font-medium">Profile Completion</span>
-                                        <span className={`font-bold ${completion === 100 ? 'text-emerald-600' : 'text-indigo-600'}`}>{completion}%</span>
-                                    </div>
-                                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                                        <div
-                                            className={`h-full rounded-full transition-all duration-700 ${completion === 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-indigo-500 to-violet-500'}`}
-                                            style={{ width: `${completion}%` }}
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Skills preview */}
-                                {profile.skills?.length > 0 && (
-                                    <div>
-                                        <p className="text-xs font-semibold text-gray-500 mb-2">Skills</p>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {profile.skills.slice(0, 6).map((s, i) => (
-                                                <span key={i} className={`text-xs px-2 py-0.5 rounded-full font-medium ${profColor[s.proficiencyLevel] || 'bg-gray-100 text-gray-700'}`}>
-                                                    {s.skillName}
-                                                </span>
-                                            ))}
-                                            {profile.skills.length > 6 && (
-                                                <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
-                                                    +{profile.skills.length - 6} more
-                                                </span>
-                                            )}
+                            ) : profileError ? (
+                                <ErrorState
+                                    title="Profile error"
+                                    message={profileError}
+                                    onRetry={() => loadDashboardInitialData()}
+                                />
+                            ) : hasProfile === false ? (
+                                <EmptyState
+                                    icon="user"
+                                    title="No profile yet"
+                                    description="Create your academic profile to unlock skill assessments and project matching."
+                                    actionLabel="Create Profile"
+                                    actionTo="/profile"
+                                />
+                            ) : profile ? (
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-3">
+                                        <div className="h-12 w-12 rounded-full bg-accent-soft border border-primary/20 flex items-center justify-center overflow-hidden shrink-0">
+                                            {profile.photoUrl
+                                                ? <img src={profile.photoUrl} alt={user?.username} className="h-full w-full object-cover" />
+                                                : <span className="text-primary text-lg font-bold uppercase">{user?.username?.charAt(0)}</span>
+                                            }
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="font-semibold text-ink-primary truncate">{user?.username}</p>
+                                            <p className="text-sm sm:text-xs text-ink-secondary truncate">{profile.branchName || 'Not specified'}</p>
                                         </div>
                                     </div>
-                                )}
-                            </div>
-                        ) : null}
-                    </SectionCard>
+
+                                    <div className="space-y-2 text-sm border-t border-divider pt-3">
+                                        <div className="flex justify-between gap-2">
+                                            <span className="text-ink-secondary">Domain</span>
+                                            <span className="font-medium text-ink-primary text-right truncate">{profile.domainName || 'Not specified'}</span>
+                                        </div>
+                                        <div className="flex justify-between gap-2">
+                                            <span className="text-ink-secondary">Level</span>
+                                            <span className="font-medium text-ink-primary">{profile.academicLevel || 'Not specified'}</span>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div className="flex justify-between text-xs mb-1.5">
+                                            <span className="text-ink-secondary font-medium">Profile Completion</span>
+                                            <span className={`font-bold ${completion === 100 ? 'text-success-fg' : 'text-primary'}`}>{completion}%</span>
+                                        </div>
+                                        <div className="h-2 bg-surface-subtle rounded-full overflow-hidden">
+                                            <div
+                                                className={`h-full rounded-full transition-all ${completion === 100 ? 'bg-success' : 'bg-primary'}`}
+                                                style={{ width: `${completion}%` }}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {profile.skills?.length > 0 && (
+                                        <div>
+                                            <p className="text-sm sm:text-xs font-semibold text-ink-secondary mb-2">Skills</p>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {profile.skills.slice(0, 6).map((s, i) => (
+                                                    <Badge key={i} size="sm" variant={profBadgeVariant[s.proficiencyLevel] || 'neutral'}>
+                                                        {s.skillName}
+                                                    </Badge>
+                                                ))}
+                                                {profile.skills.length > 6 && (
+                                                    <Badge size="sm" variant="neutral">
+                                                        +{profile.skills.length - 6} more
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : null}
+                        </CardBody>
+                    </Card>
                 </div>
 
-                {/* ─── Assessment History ───────────────────────────────────── */}
+                {/* Recent Assessments Card */}
                 <div className="lg:col-span-2">
-                    <SectionCard
-                        title="Recent Assessments"
-                        icon="📋"
-                        action={
-                            <Link to="/assessments" className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
-                                View all →
-                            </Link>
-                        }
-                    >
-                        {assessLoading ? (
-                            <div className="space-y-3">
-                                {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-16" />)}
-                            </div>
-                        ) : assessError ? (
-                            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 space-y-2">
-                                <p>{assessError}</p>
-                                <button
-                                    type="button"
-                                    onClick={() => loadDashboardInitialData()}
-                                    className="px-3 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700"
-                                >
-                                    Retry
-                                </button>
-                            </div>
-                        ) : recentResults.length === 0 ? (
-                            <div className="text-center py-8 space-y-3">
-                                <span className="text-4xl">🎯</span>
-                                <p className="text-sm text-gray-500">No assessments taken yet.</p>
+                    <Card className="h-full flex flex-col">
+                        <CardHeader
+                            actions={
                                 <Link
                                     to="/assessments"
-                                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+                                    className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-2 py-1 text-sm sm:text-xs font-semibold text-primary hover:text-primary-hover"
                                 >
-                                    Start an Assessment
+                                    <span>View all</span>
+                                    <Icon name="arrowRight" className="w-3.5 h-3.5" />
                                 </Link>
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                {recentResults.map((r) => (
-                                    <div key={r.id} className="flex items-center justify-between p-4 rounded-xl bg-gray-50 border border-gray-100 hover:border-indigo-100 hover:bg-indigo-50/30 transition-colors">
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-gray-800 truncate">
-                                                Domain Quiz — {r.skillResults?.map(s => s.skillName).join(', ') || 'Multiple skills'}
-                                            </p>
-                                            <p className="text-xs text-gray-400 mt-0.5">
-                                                {r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
-                                            </p>
+                            }
+                        >
+                            <CardTitle className="flex items-center gap-2">
+                                <Icon name="clipboardCheck" className="w-4 h-4 text-primary" />
+                                <span>Recent Assessments</span>
+                            </CardTitle>
+                        </CardHeader>
+                        <CardBody className="flex-1">
+                            {assessLoading ? (
+                                <div className="space-y-3">
+                                    {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-16" />)}
+                                </div>
+                            ) : assessError ? (
+                                <ErrorState
+                                    title="Assessments error"
+                                    message={assessError}
+                                    onRetry={() => loadDashboardInitialData()}
+                                />
+                            ) : recentResults.length === 0 ? (
+                                <EmptyState
+                                    icon="target"
+                                    title="No assessments taken yet"
+                                    description="Complete a skill assessment to record verified technical proficiency scores."
+                                    actionLabel="Start an Assessment"
+                                    actionTo="/assessments"
+                                />
+                            ) : (
+                                <div className="space-y-3">
+                                    {recentResults.map((r) => (
+                                        <div
+                                            key={r.id}
+                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-4 rounded-card bg-surface-secondary border border-border hover:border-primary/40 transition-colors"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-semibold text-ink-primary truncate">
+                                                    Domain Quiz — {r.skillResults?.map(s => s.skillName).join(', ') || 'Multiple skills'}
+                                                </p>
+                                                <p className="text-sm sm:text-xs text-ink-muted-text mt-0.5">
+                                                    {r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date unavailable'}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-3 shrink-0">
+                                                <span className="text-sm font-bold text-ink-primary">
+                                                    {Number(r.percentage).toFixed(0)}%
+                                                </span>
+                                                <Badge size="sm" variant={levelVariant(r.level)}>
+                                                    {r.level}
+                                                </Badge>
+                                            </div>
                                         </div>
-                                        <div className="flex items-center gap-3 shrink-0 ml-3">
-                                            <span className="text-sm font-bold text-gray-700">
-                                                {Number(r.percentage).toFixed(0)}%
-                                            </span>
-                                            <span className={`inline-block px-2.5 py-0.5 text-xs font-bold uppercase rounded-full border ${levelColor(r.level)}`}>
-                                                {r.level}
-                                            </span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </SectionCard>
+                                    ))}
+                                </div>
+                            )}
+                        </CardBody>
+                    </Card>
                 </div>
             </div>
 
-            {/* ─── Your Project Journey (7 Stages) ───────────────────────────── */}
-            {(() => {
-                const setupStatus = (profileLoading || assessLoading)
-                    ? 'unknown'
-                    : (hasProfile === true && (assessmentTotal ?? 0) > 0)
-                        ? 'done'
-                        : (hasProfile === false || assessmentTotal === 0)
-                            ? 'pending'
-                            : 'unknown';
+            {/* Analytics Telemetry Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <ChartWrapper
+                    title="Recent Assessment Performance"
+                    subtitle="Scores recorded from your submitted domain quizzes"
+                    items={assessmentScoreItems}
+                    valueSuffix="%"
+                    empty={!assessLoading && assessmentScoreItems.length === 0}
+                    emptyTitle="No assessment results yet"
+                    emptyDescription="Take a domain skill assessment to chart your verified scores here."
+                    ariaLabel="Recent assessment score bars"
+                />
+                <ChartWrapper
+                    title="Registered Skill Mix"
+                    subtitle={totalRegisteredSkills > 0 ? `Distribution across ${totalRegisteredSkills} profile skills` : 'Add technical skills in your profile'}
+                    items={skillMixItems}
+                    valueSuffix="%"
+                    empty={!profileLoading && skillMixItems.length === 0}
+                    emptyTitle="No skills registered yet"
+                    emptyDescription="Add your technical stack and proficiency levels in Student Profile."
+                    ariaLabel="Registered skill proficiency mix"
+                />
+            </div>
 
-                const chooseStatus = activeProjectLoading
-                    ? 'unknown'
-                    : activeProjectId
-                        ? 'done'
-                        : 'pending';
+            {/* Your Project Journey (7 Stages) */}
+            <Card>
+                <CardHeader
+                    actions={
+                        <Link
+                            to={currentStage.to}
+                            className={buttonClasses({ variant: 'primary', size: 'sm' })}
+                        >
+                            <span>Continue: {currentStage.title}</span>
+                            <Icon name="arrowRight" className="w-3.5 h-3.5" />
+                        </Link>
+                    }
+                >
+                    <CardTitle className="flex items-center gap-2">
+                        <Icon name="compass" className="w-4 h-4 text-primary" />
+                        <span>Your Project Journey</span>
+                    </CardTitle>
+                </CardHeader>
+                <CardBody className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        {activeProjObj ? (
+                            <p className="text-sm sm:text-xs text-ink-secondary">
+                                Active project: <span className="font-semibold text-ink-primary">{activeProjObj.title || activeProjObj.projectTitle}</span>
+                            </p>
+                        ) : (
+                            <p className="text-sm sm:text-xs text-ink-secondary">
+                                Select a project from recommendations to unlock planning and execution tracking.
+                            </p>
+                        )}
+                        <StatusIndicator
+                            status={doneCount === stages.length ? 'success' : doneCount > 0 ? 'info' : 'neutral'}
+                            label={`${doneCount} of ${stages.length} stages completed`}
+                            size="sm"
+                        />
+                    </div>
 
-                const stages = [
-                    {
-                        key: 'setup',
-                        title: 'Set up',
-                        to: hasProfile === false ? '/profile' : '/assessments',
-                        status: setupStatus,
-                        desc: 'Profile & assessments',
-                    },
-                    {
-                        key: 'choose',
-                        title: 'Choose',
-                        to: '/recommendations',
-                        status: chooseStatus,
-                        desc: 'Pick a recommended project',
-                    },
-                    {
-                        key: 'plan',
-                        title: 'Plan',
-                        to: activeProjectId ? `/roadmap/${activeProjectId}` : '/roadmap',
-                        status: journeyLoading ? 'unknown' : journeyData.plan,
-                        desc: 'Tech check, effort & roadmap',
-                    },
-                    {
-                        key: 'build',
-                        title: 'Build',
-                        to: activeProjectId ? `/risks/${activeProjectId}` : '/risks',
-                        status: journeyLoading ? 'unknown' : journeyData.build,
-                        desc: 'Tasks, effort & risks',
-                    },
-                    {
-                        key: 'control',
-                        title: 'Control',
-                        to: '/traceability',
-                        status: journeyLoading ? 'unknown' : journeyData.control,
-                        desc: 'Changes & traceability',
-                    },
-                    {
-                        key: 'verify',
-                        title: 'Verify',
-                        to: '/quality',
-                        status: journeyLoading ? 'unknown' : journeyData.verify,
-                        desc: 'Quality checks & score',
-                    },
-                    {
-                        key: 'defend',
-                        title: 'Defend',
-                        to: '/readiness',
-                        status: journeyLoading ? 'unknown' : journeyData.defend,
-                        desc: 'Viva & final readiness',
-                    },
-                ];
-
-                const currentStage = stages.find((s) => s.status !== 'done') || stages[stages.length - 1];
-                const activeProjObj = activeProjects.find((p) => Number(p.projectId || p.id) === Number(activeProjectId));
-                const latestR = journeyData.latestReadiness;
-                const missingDimsCount = latestR
-                    ? (Array.isArray(latestR.missingEvidence)
-                        ? latestR.missingEvidence.length
-                        : (latestR.totalDimensionsCount != null && latestR.evaluatedDimensionsCount != null
-                            ? Math.max(0, latestR.totalDimensionsCount - latestR.evaluatedDimensionsCount)
-                            : 0))
-                    : null;
-
-                const statusBadge = (st) => {
-                    if (st === 'done') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-                    if (st === 'in_progress') return 'bg-indigo-100 text-indigo-700 border-indigo-200';
-                    if (st === 'pending') return 'bg-slate-100 text-slate-600 border-slate-200';
-                    return 'bg-amber-50 text-amber-700 border-amber-200';
-                };
-
-                const statusLabel = (st) => {
-                    if (st === 'done') return 'Done';
-                    if (st === 'in_progress') return 'In progress';
-                    if (st === 'pending') return 'Pending';
-                    return 'Unknown';
-                };
-
-                return (
-                    <SectionCard
-                        title="Your Project Journey"
-                        icon="🧭"
-                        action={
-                            <Link
-                                to={currentStage.to}
-                                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
-                            >
-                                <span>Continue: {currentStage.title}</span>
-                                <span>→</span>
-                            </Link>
-                        }
-                    >
-                        <div className="space-y-4">
-                            {activeProjObj && (
-                                <p className="text-xs text-gray-600">
-                                    Active project: <span className="font-semibold text-gray-900">{activeProjObj.title || activeProjObj.projectTitle}</span>
-                                </p>
-                            )}
-
-                            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-                                {stages.map((stage, idx) => {
-                                    const isCurrent = stage.key === currentStage.key;
-                                    return (
-                                        <Link
-                                            key={stage.key}
-                                            to={stage.to}
-                                            className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
-                                                isCurrent
-                                                    ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-300 shadow-sm'
-                                                    : 'border-gray-200 bg-white hover:border-indigo-200 hover:bg-gray-50'
-                                            }`}
-                                        >
-                                            <div className="flex items-center justify-between gap-1">
-                                                <span className="text-[11px] font-bold text-gray-400">0{idx + 1}</span>
-                                                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${statusBadge(stage.status)}`}>
-                                                    {statusLabel(stage.status)}
-                                                </span>
-                                            </div>
-                                            <div>
-                                                <p className={`text-sm font-bold ${isCurrent ? 'text-indigo-800' : 'text-gray-900'}`}>
-                                                    {stage.title}
-                                                </p>
-                                                <p className="text-[11px] text-gray-500 leading-tight mt-0.5">{stage.desc}</p>
-                                            </div>
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-
-                            <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span className="text-gray-600">
-                                    {latestR ? (
-                                        <>
-                                            Readiness verdict: <strong className="text-gray-900">{latestR.finalVerdict}</strong>
-                                            {missingDimsCount != null && ` · ${missingDimsCount} missing dimension${missingDimsCount === 1 ? '' : 's'}`}
-                                        </>
-                                    ) : (
-                                        'No readiness report yet'
-                                    )}
-                                </span>
-                                <Link to="/readiness" className="text-indigo-600 hover:text-indigo-800 font-semibold">
-                                    View Readiness Report →
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                        {stages.map((stage, idx) => {
+                            const isCurrent = stage.key === currentStage.key;
+                            return (
+                                <Link
+                                    key={stage.key}
+                                    to={stage.to}
+                                    className={`p-3 min-h-[44px] rounded-card border transition-colors flex flex-col justify-between gap-2 ${
+                                        isCurrent
+                                            ? 'border-primary bg-accent-soft ring-1 ring-primary/30'
+                                            : 'border-border bg-surface hover:border-primary/40 hover:bg-surface-secondary'
+                                    }`}
+                                >
+                                    <div className="flex items-center justify-between gap-1">
+                                        <span className="text-xs font-bold text-ink-muted-text">0{idx + 1}</span>
+                                        <Badge size="sm" variant={statusVariant(stage.status)}>
+                                            {statusLabel(stage.status)}
+                                        </Badge>
+                                    </div>
+                                    <div>
+                                        <p className={`text-sm font-bold ${isCurrent ? 'text-primary' : 'text-ink-primary'}`}>
+                                            {stage.title}
+                                        </p>
+                                        <p className="text-sm sm:text-xs text-ink-secondary leading-tight mt-0.5">{stage.desc}</p>
+                                    </div>
                                 </Link>
-                            </div>
-                        </div>
-                    </SectionCard>
-                );
-            })()}
+                            );
+                        })}
+                    </div>
+
+                    <div className="pt-2 border-t border-divider">
+                        <ChartWrapper
+                            title="Stage Readiness Overview"
+                            subtitle="Status derived directly from your recorded profile, roadmap, tasks, traceability, quality, and readiness records"
+                            items={stageChartItems}
+                        />
+                    </div>
+
+                    <div className="pt-3 border-t border-divider flex flex-wrap items-center justify-between gap-2 text-sm sm:text-xs">
+                        <span className="text-ink-secondary">
+                            {latestR ? (
+                                <>
+                                    Readiness verdict: <strong className="text-ink-primary">{latestR.finalVerdict}</strong>
+                                    {missingDimsCount != null && ` · ${missingDimsCount} missing dimension${missingDimsCount === 1 ? '' : 's'}`}
+                                </>
+                            ) : (
+                                'No readiness report yet'
+                            )}
+                        </span>
+                        <Link
+                            to="/readiness"
+                            className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] px-2 py-1 text-primary hover:text-primary-hover font-semibold"
+                        >
+                            <span>View Readiness Report</span>
+                            <Icon name="arrowRight" className="w-3.5 h-3.5" />
+                        </Link>
+                    </div>
+                </CardBody>
+            </Card>
         </div>
     );
 };

@@ -4,38 +4,54 @@ import { AuthContext } from '../context/AuthContext';
 import { useActiveProject } from '../context/ActiveProjectContext';
 import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
 import projectRiskService from '../services/projectRiskService';
+import {
+    Button,
+    ChartWrapper,
+    Icon,
+    Input,
+    Modal,
+    Select,
+    Table,
+    TableHead,
+    TableBody,
+    TableRow,
+    TableHeader,
+    TableCell,
+    Tabs,
+    Textarea,
+    buttonClasses,
+} from '../components/ui';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const severityBadge = (severity) => {
     switch (severity?.toUpperCase()) {
         case 'CRITICAL':
-            return 'bg-red-100 text-red-800 border-red-200';
         case 'HIGH':
-            return 'bg-orange-100 text-orange-800 border-orange-200';
+            return 'bg-danger-bg text-danger-fg border-danger/30';
         case 'MEDIUM':
-            return 'bg-amber-100 text-amber-800 border-amber-200';
+            return 'bg-warning-bg text-warning-fg border-warning/30';
         case 'LOW':
-            return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            return 'bg-success-bg text-success-fg border-success/30';
         default:
-            return 'bg-gray-100 text-gray-700 border-gray-200';
+            return 'bg-surface-subtle text-ink-secondary border-border';
     }
 };
 
 const statusBadge = (status) => {
     switch (status?.toUpperCase()) {
         case 'COMPLETED':
-            return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+            return 'bg-success-bg text-success-fg border-success/30';
         case 'IN_PROGRESS':
-            return 'bg-blue-100 text-blue-800 border-blue-200';
+            return 'bg-info-bg text-info-fg border-info/30';
         case 'DELAYED':
         case 'BLOCKED':
-            return 'bg-rose-100 text-rose-800 border-rose-200';
+            return 'bg-danger-bg text-danger-fg border-danger/30';
         case 'UPCOMING':
         case 'NOT_STARTED':
-            return 'bg-slate-100 text-slate-700 border-slate-200';
+            return 'bg-surface-subtle text-ink-secondary border-border';
         default:
-            return 'bg-gray-100 text-gray-700 border-gray-200';
+            return 'bg-surface-subtle text-ink-secondary border-border';
     }
 };
 
@@ -43,24 +59,23 @@ const priorityBadge = (priority) => {
     switch (priority?.toUpperCase()) {
         case 'CRITICAL':
         case 'URGENT':
-            return 'bg-red-50 text-red-700 border-red-200';
         case 'HIGH':
-            return 'bg-orange-50 text-orange-700 border-orange-200';
+            return 'bg-danger-bg text-danger-fg border-danger/30';
         case 'MEDIUM':
-            return 'bg-blue-50 text-blue-700 border-blue-200';
+            return 'bg-info-bg text-info-fg border-info/30';
         default:
-            return 'bg-gray-50 text-gray-600 border-gray-200';
+            return 'bg-surface-secondary text-ink-secondary border-border';
     }
 };
 
 const categoryIcon = (category) => {
     switch (category?.toUpperCase()) {
-        case 'TECHNICAL': return '⚙️';
-        case 'SCHEDULE': return '⏱️';
-        case 'RESOURCE': return '👥';
-        case 'REQUIREMENT': return '📋';
-        case 'QUALITY': return '🧪';
-        default: return '⚠️';
+        case 'TECHNICAL': return 'wrench';
+        case 'SCHEDULE': return 'clock';
+        case 'RESOURCE': return 'users';
+        case 'REQUIREMENT': return 'clipboardCheck';
+        case 'QUALITY': return 'checkCircle';
+        default: return 'alertTriangle';
     }
 };
 
@@ -81,6 +96,8 @@ const ProjectRiskDashboard = () => {
     const [reassessing, setReassessing] = useState(false);
     const [error, setError] = useState(null);
     const [activeTab, setActiveTab] = useState('overview'); // overview, milestones, warnings, risks, mitigations, timeline
+    const [backlogQuery, setBacklogQuery] = useState('');
+    const [backlogStatusFilter, setBacklogStatusFilter] = useState('ALL');
 
     // Modals
     const [showMilestoneModal, setShowMilestoneModal] = useState(false);
@@ -303,13 +320,13 @@ const ProjectRiskDashboard = () => {
     return (
         <div className="space-y-8 pb-16">
             {/* Header & Project Selector */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="bg-surface rounded-card border border-border shadow-card p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-2">
-                        <span className="text-2xl">🛡️</span>
-                        <h1 className="text-2xl font-bold text-gray-900">Project Risk Analysis & Early Warning</h1>
+                        <Icon name="shield" className="w-6 h-6 text-primary shrink-0" />
+                        <h1 className="text-xl sm:text-2xl font-bold text-ink-primary">Project Risk Analysis &amp; Early Warning</h1>
                     </div>
-                    <p className="text-sm text-gray-500 mt-1">
+                    <p className="text-sm text-ink-secondary mt-1">
                         Continuous risk detection, schedule variance tracking, and explainable corrective mitigation.
                     </p>
                 </div>
@@ -323,32 +340,34 @@ const ProjectRiskDashboard = () => {
                             setActiveProjectId(pid);
                             navigate(pid ? `/risks/${pid}` : '/risks');
                         }}
-                        className="flex items-center gap-2"
+                        className="flex flex-wrap items-center gap-2"
                     />
 
-                    <button
+                    <Button
+                        size="md"
+                        className="min-h-[44px]"
                         onClick={handleReassess}
                         disabled={reassessing || !selectedProjectId}
-                        className="px-4 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors flex items-center gap-1.5 shadow-sm shadow-indigo-100"
+                        loading={reassessing}
                     >
-                        {reassessing ? 'Evaluating...' : '⚡ Reassess Risk'}
-                    </button>
+                        {reassessing ? 'Evaluating...' : 'Reassess Risk'}
+                    </Button>
                 </div>
             </div>
 
             {error && (
-                <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex items-center justify-between">
+                <div role="alert" className="p-4 bg-danger-bg border border-danger/30 text-danger-fg rounded-card text-sm flex items-center justify-between gap-3">
                     <span>{error}</span>
-                    <button onClick={() => setError(null)} className="text-xs font-bold underline">Dismiss</button>
+                    <button type="button" onClick={() => setError(null)} className="min-h-[44px] min-w-[44px] px-2 text-xs font-bold underline cursor-pointer">Dismiss</button>
                 </div>
             )}
 
             {/* Loading Indicator */}
             {loading && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center shadow-sm flex flex-col items-center justify-center space-y-3">
-                    <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
-                    <p className="text-sm font-semibold text-gray-700">Loading project risk assessment & execution backlog...</p>
-                    <p className="text-xs text-gray-400">Fetching project-specific milestones, tasks, effort variance, and early warning signals.</p>
+                <div className="bg-surface rounded-card border border-border p-12 text-center shadow-card flex flex-col items-center justify-center space-y-3">
+                    <div className="w-10 h-10 border-4 border-brand-200 border-t-primary rounded-full animate-spin" />
+                    <p className="text-sm font-semibold text-ink-primary">Loading project risk assessment & execution backlog...</p>
+                    <p className="text-xs text-ink-muted-text">Fetching project-specific milestones, tasks, effort variance, and early warning signals.</p>
                 </div>
             )}
 
@@ -356,7 +375,7 @@ const ProjectRiskDashboard = () => {
                 user?.role === 'STUDENT' ? (
                     <EmptyProjectState />
                 ) : (
-                    <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center shadow-sm text-sm text-gray-600">
+                    <div className="bg-surface rounded-card border border-border p-12 text-center shadow-card text-sm text-ink-secondary">
                         Project risk execution view requires a student project selection.
                     </div>
                 )
@@ -366,7 +385,7 @@ const ProjectRiskDashboard = () => {
                 <>
                     {/* Notice when risk score has not been calculated yet */}
                     {!assessment && progress && (
-                        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="p-4 bg-warning-bg border border-warning/30 rounded-card text-xs text-warning-fg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <span>
                                 Risk assessment has not been generated for this project yet. You can manage milestones and log effort below, or run an initial risk calculation.
                             </span>
@@ -374,20 +393,20 @@ const ProjectRiskDashboard = () => {
                                 type="button"
                                 onClick={handleReassess}
                                 disabled={reassessing}
-                                className="px-3 py-1.5 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 disabled:opacity-50 shrink-0"
+                                className="px-3 py-1.5 bg-primary text-ink-on-dark font-semibold rounded-control hover:bg-primary-hover disabled:opacity-50 shrink-0 cursor-pointer"
                             >
-                                {reassessing ? 'Evaluating...' : '⚡ Reassess Risk'}
+                                {reassessing ? 'Evaluating...' : 'Reassess Risk'}
                             </button>
                         </div>
                     )}
 
                     {/* Insufficient Execution Data Alert */}
                     {assessment?.hasExecutionData === false && (
-                        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex items-start gap-3 shadow-xs">
-                            <span className="text-xl">⚠️</span>
+                        <div className="p-4 bg-warning-bg border border-warning/30 rounded-card text-xs text-warning-fg flex items-start gap-3 shadow-card">
+                            <Icon name="alertTriangle" className="w-5 h-5 text-warning-fg shrink-0 mt-0.5" />
                             <div>
-                                <p className="font-bold text-amber-950">Insufficient Execution Data Detected</p>
-                                <p className="mt-0.5 text-amber-800 leading-relaxed">
+                                <p className="font-bold text-ink-primary">Insufficient Execution Data Detected</p>
+                                <p className="mt-0.5 text-warning-fg leading-relaxed">
                                     No milestones or tasks have been established yet for <strong>{assessment.projectTitle}</strong>.
                                     The current risk score ({assessment.overallRiskScore}/100) reflects baseline specification complexity and student skill-gap estimates.
                                     Establish project milestones and assign sprint tasks in the <strong>Milestones & Tasks</strong> tab to activate real-time schedule tracking, velocity monitoring, and early warning detection.
@@ -398,14 +417,14 @@ const ProjectRiskDashboard = () => {
 
                     {/* Risk Score & Explainable Banner */}
                     {assessment && (
-                    <div className="bg-gradient-to-br from-gray-900 to-indigo-950 text-white rounded-2xl p-6 sm:p-8 shadow-xl">
+                    <section className="bg-navy text-ink-on-dark border border-sidebar-active rounded-panel p-6 sm:p-7 shadow-elevated">
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
                         {/* Score Gauge */}
-                        <div className="flex items-center gap-6 border-b lg:border-b-0 lg:border-r border-gray-800 pb-6 lg:pb-0 lg:pr-6">
+                        <div className="flex items-center gap-6 border-b lg:border-b-0 lg:border-r border-white/10 pb-6 lg:pb-0 lg:pr-6">
                             <div className="relative flex items-center justify-center h-28 w-28 shrink-0">
                                 <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
                                     <path
-                                        className="text-gray-800"
+                                        className="text-sidebar-hover"
                                         strokeWidth="3.5"
                                         stroke="currentColor"
                                         fill="none"
@@ -413,10 +432,10 @@ const ProjectRiskDashboard = () => {
                                     />
                                     <path
                                         className={
-                                            assessment.overallRiskScore >= 75 ? 'text-red-500'
-                                                : assessment.overallRiskScore >= 50 ? 'text-orange-500'
-                                                : assessment.overallRiskScore >= 25 ? 'text-amber-400'
-                                                : 'text-emerald-400'
+                                            assessment.overallRiskScore >= 75 ? 'text-danger'
+                                                : assessment.overallRiskScore >= 50 ? 'text-warning'
+                                                : assessment.overallRiskScore >= 25 ? 'text-info'
+                                                : 'text-success'
                                         }
                                         strokeDasharray={`${assessment.overallRiskScore}, 100`}
                                         strokeWidth="3.5"
@@ -427,140 +446,140 @@ const ProjectRiskDashboard = () => {
                                     />
                                 </svg>
                                 <div className="absolute text-center">
-                                    <span className="text-2xl font-black">{assessment.overallRiskScore}</span>
-                                    <span className="block text-3xs uppercase tracking-wider text-gray-400">/ 100</span>
+                                    <span className="text-2xl font-black text-ink-on-dark tabular-nums">{assessment.overallRiskScore}</span>
+                                    <span className="block text-[10px] uppercase tracking-wider text-ink-secondary-on-dark">/ 100</span>
                                 </div>
                             </div>
 
-                            <div>
-                                <div className="flex items-center gap-2 mb-1">
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2 mb-1.5">
                                     <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border ${severityBadge(assessment.riskLevel)}`}>
                                         {assessment.riskLevel} RISK
                                     </span>
                                 </div>
-                                <h3 className="text-lg font-bold text-white leading-tight">{assessment.projectTitle}</h3>
-                                <p className="text-2xs text-gray-400 mt-1">
-                                    Engine: <span className="text-indigo-300 font-semibold">{assessment.assessmentType}</span>
+                                <h3 className="text-lg font-bold text-ink-on-dark leading-tight break-words">{assessment.projectTitle}</h3>
+                                <p className="text-sm sm:text-xs text-ink-secondary-on-dark mt-1">
+                                    Engine: <span className="text-ink-on-dark font-semibold">{assessment.assessmentType}</span>
                                     {assessment.mlModelVersion && ` (${assessment.mlModelVersion})`}
                                 </p>
                             </div>
                         </div>
 
                         {/* Explainable Reasoning */}
-                        <div className="lg:col-span-2 space-y-3">
-                            <h4 className="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
-                                <span>🔍</span> Explainable Risk Evidence
+                        <div className="lg:col-span-2 space-y-3 min-w-0">
+                            <h4 className="text-xs font-bold text-ink-on-dark uppercase tracking-wider flex items-center gap-1.5">
+                                <Icon name="search" className="w-3.5 h-3.5 text-accent" /> Explainable Risk Evidence
                             </h4>
-                            <p className="text-xs text-gray-300 leading-relaxed bg-black/30 p-3.5 rounded-xl border border-white/5">
+                            <p className="text-sm sm:text-xs text-ink-secondary-on-dark leading-relaxed bg-sidebar-hover p-3.5 rounded-card border border-white/10 break-words">
                                 {assessment.explanation}
                             </p>
 
                             {/* 5 Component Bars */}
-                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 text-2xs">
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1 text-[11px]">
                                 <div>
-                                    <div className="flex justify-between text-gray-400 font-medium mb-1">
+                                    <div className="flex justify-between text-ink-secondary-on-dark font-medium mb-1">
                                         <span>Schedule (30%)</span>
-                                        <span className="font-bold text-white">{assessment.scheduleRiskScore}</span>
+                                        <span className="font-bold text-ink-on-dark tabular-nums">{assessment.scheduleRiskScore}</span>
                                     </div>
-                                    <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
-                                        <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${assessment.scheduleRiskScore}%` }} />
+                                    <div className="h-1.5 bg-sidebar-hover rounded-full overflow-hidden">
+                                        <div className="h-full bg-primary rounded-full" style={{ width: `${assessment.scheduleRiskScore}%` }} />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="flex justify-between text-gray-400 font-medium mb-1">
+                                    <div className="flex justify-between text-ink-secondary-on-dark font-medium mb-1">
                                         <span>Technical (25%)</span>
-                                        <span className="font-bold text-white">{assessment.technicalRiskScore}</span>
+                                        <span className="font-bold text-ink-on-dark tabular-nums">{assessment.technicalRiskScore}</span>
                                     </div>
-                                    <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
-                                        <div className="h-full bg-purple-500 rounded-full" style={{ width: `${assessment.technicalRiskScore}%` }} />
+                                    <div className="h-1.5 bg-sidebar-hover rounded-full overflow-hidden">
+                                        <div className="h-full bg-accent rounded-full" style={{ width: `${assessment.technicalRiskScore}%` }} />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="flex justify-between text-gray-400 font-medium mb-1">
+                                    <div className="flex justify-between text-ink-secondary-on-dark font-medium mb-1">
                                         <span>Resource (15%)</span>
-                                        <span className="font-bold text-white">{assessment.resourceRiskScore}</span>
+                                        <span className="font-bold text-ink-on-dark tabular-nums">{assessment.resourceRiskScore}</span>
                                     </div>
-                                    <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
-                                        <div className="h-full bg-blue-500 rounded-full" style={{ width: `${assessment.resourceRiskScore}%` }} />
+                                    <div className="h-1.5 bg-sidebar-hover rounded-full overflow-hidden">
+                                        <div className="h-full bg-info rounded-full" style={{ width: `${assessment.resourceRiskScore}%` }} />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="flex justify-between text-gray-400 font-medium mb-1">
+                                    <div className="flex justify-between text-ink-secondary-on-dark font-medium mb-1">
                                         <span>Scope (15%)</span>
-                                        <span className="font-bold text-white">{assessment.requirementRiskScore}</span>
+                                        <span className="font-bold text-ink-on-dark tabular-nums">{assessment.requirementRiskScore}</span>
                                     </div>
-                                    <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
-                                        <div className="h-full bg-amber-500 rounded-full" style={{ width: `${assessment.requirementRiskScore}%` }} />
+                                    <div className="h-1.5 bg-sidebar-hover rounded-full overflow-hidden">
+                                        <div className="h-full bg-warning rounded-full" style={{ width: `${assessment.requirementRiskScore}%` }} />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <div className="flex justify-between text-gray-400 font-medium mb-1">
+                                    <div className="flex justify-between text-ink-secondary-on-dark font-medium mb-1">
                                         <span>Quality (15%)</span>
-                                        <span className="font-bold text-white">{assessment.qualityRiskScore}</span>
+                                        <span className="font-bold text-ink-on-dark tabular-nums">{assessment.qualityRiskScore}</span>
                                     </div>
-                                    <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
-                                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${assessment.qualityRiskScore}%` }} />
+                                    <div className="h-1.5 bg-sidebar-hover rounded-full overflow-hidden">
+                                        <div className="h-full bg-success rounded-full" style={{ width: `${assessment.qualityRiskScore}%` }} />
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                </section>
                     )}
 
             {/* High-Level KPI Summary Grid */}
             {progress && (
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                    <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
-                        <span className="text-2xs font-semibold text-gray-400 uppercase tracking-wider block">Completion</span>
-                        <span className="text-2xl font-bold text-gray-900 mt-1 block">{progress.completionPercentage}%</span>
-                        <div className="h-1.5 bg-gray-100 rounded-full mt-2 overflow-hidden">
-                            <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${progress.completionPercentage}%` }} />
+                    <div className="bg-surface rounded-card border border-border p-4 shadow-card">
+                        <span className="text-[11px] font-semibold text-ink-muted-text uppercase tracking-wider block">Completion</span>
+                        <span className="text-2xl font-bold text-ink-primary mt-1 block">{progress.completionPercentage}%</span>
+                        <div className="h-1.5 bg-surface-subtle rounded-full mt-2 overflow-hidden">
+                            <div className="h-full bg-success rounded-full" style={{ width: `${progress.completionPercentage}%` }} />
                         </div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
-                        <span className="text-2xs font-semibold text-gray-400 uppercase tracking-wider block">Active Risks</span>
-                        <span className={`text-2xl font-bold mt-1 block ${assessment?.activeRisksCount > 0 ? 'text-orange-600' : 'text-gray-900'}`}>
+                    <div className="bg-surface rounded-card border border-border p-4 shadow-card">
+                        <span className="text-[11px] font-semibold text-ink-muted-text uppercase tracking-wider block">Active Risks</span>
+                        <span className={`text-2xl font-bold mt-1 block ${assessment?.activeRisksCount > 0 ? 'text-warning-fg' : 'text-ink-primary'}`}>
                             {assessment?.activeRisksCount || 0}
                         </span>
-                        <span className="text-2xs text-gray-400 block mt-1">Identified across categories</span>
+                        <span className="text-[11px] text-ink-muted-text block mt-1">Identified across categories</span>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
-                        <span className="text-2xs font-semibold text-gray-400 uppercase tracking-wider block">Critical Alerts</span>
-                        <span className={`text-2xl font-bold mt-1 block ${assessment?.criticalWarningsCount > 0 ? 'text-red-600' : 'text-gray-900'}`}>
+                    <div className="bg-surface rounded-card border border-border p-4 shadow-card">
+                        <span className="text-[11px] font-semibold text-ink-muted-text uppercase tracking-wider block">Critical Alerts</span>
+                        <span className={`text-2xl font-bold mt-1 block ${assessment?.criticalWarningsCount > 0 ? 'text-danger-fg' : 'text-ink-primary'}`}>
                             {assessment?.criticalWarningsCount || 0}
                         </span>
-                        <span className="text-2xs text-gray-400 block mt-1">Requires immediate action</span>
+                        <span className="text-[11px] text-ink-muted-text block mt-1">Requires immediate action</span>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
-                        <span className="text-2xs font-semibold text-gray-400 uppercase tracking-wider block">Delayed Milestones</span>
-                        <span className={`text-2xl font-bold mt-1 block ${progress.delayedMilestones > 0 ? 'text-red-600' : 'text-gray-900'}`}>
+                    <div className="bg-surface rounded-card border border-border p-4 shadow-card">
+                        <span className="text-[11px] font-semibold text-ink-muted-text uppercase tracking-wider block">Delayed Milestones</span>
+                        <span className={`text-2xl font-bold mt-1 block ${progress.delayedMilestones > 0 ? 'text-danger-fg' : 'text-ink-primary'}`}>
                             {progress.delayedMilestones}
                         </span>
-                        <span className="text-2xs text-gray-400 block mt-1">of {progress.totalMilestones} total</span>
+                        <span className="text-[11px] text-ink-muted-text block mt-1">of {progress.totalMilestones} total</span>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
-                        <span className="text-2xs font-semibold text-gray-400 uppercase tracking-wider block">Overdue Tasks</span>
-                        <span className={`text-2xl font-bold mt-1 block ${progress.overdueTasks > 0 ? 'text-amber-600' : 'text-gray-900'}`}>
+                    <div className="bg-surface rounded-card border border-border p-4 shadow-card">
+                        <span className="text-[11px] font-semibold text-ink-muted-text uppercase tracking-wider block">Overdue Tasks</span>
+                        <span className={`text-2xl font-bold mt-1 block ${progress.overdueTasks > 0 ? 'text-warning-fg' : 'text-ink-primary'}`}>
                             {progress.overdueTasks}
                         </span>
-                        <span className="text-2xs text-gray-400 block mt-1">{progress.blockedTasks} currently blocked</span>
+                        <span className="text-[11px] text-ink-muted-text block mt-1">{progress.blockedTasks} currently blocked</span>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
-                        <span className="text-2xs font-semibold text-gray-400 uppercase tracking-wider block">Effort Variance</span>
-                        <span className={`text-2xl font-bold mt-1 block ${progress.effortVarianceHours > 0 ? 'text-rose-600' : 'text-gray-900'}`}>
+                    <div className="bg-surface rounded-card border border-border p-4 shadow-card">
+                        <span className="text-[11px] font-semibold text-ink-muted-text uppercase tracking-wider block">Effort Variance</span>
+                        <span className={`text-2xl font-bold mt-1 block ${progress.effortVarianceHours > 0 ? 'text-danger-fg' : 'text-ink-primary'}`}>
                             {progress.effortVarianceHours > 0 ? `+${progress.effortVarianceHours}` : progress.effortVarianceHours}h
                         </span>
-                        <span className="text-2xs text-gray-400 block mt-1">
+                        <span className="text-[11px] text-ink-muted-text block mt-1">
                             {progress.actualEffortHours}h act / {progress.plannedEffortHours}h plan
                         </span>
                     </div>
@@ -568,79 +587,79 @@ const ProjectRiskDashboard = () => {
             )}
 
             {/* Interactive Tabs Navigation */}
-            <div className="border-b border-gray-200 overflow-x-auto scrollbar-thin">
-                <nav className="flex space-x-2 sm:space-x-4 text-xs sm:text-sm font-semibold min-w-max pb-1" aria-label="Risk Dashboard Navigation">
-                    {[
-                        { id: 'overview', label: '📊 Risk Overview', count: null },
-                        { id: 'milestones', label: '📅 Milestones & Tasks', count: progress?.totalTasks },
-                        { id: 'warnings', label: '🚨 Early Warning Center', count: assessment?.activeWarnings?.length },
-                        { id: 'risks', label: '⚠️ Identified Risks', count: assessment?.activeRisksCount },
-                        { id: 'mitigations', label: '💡 Corrective Mitigations', count: assessment?.recommendedMitigations?.length },
-                        { id: 'timeline', label: '⏱️ Project Timeline', count: null },
-                    ].map((tab) => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`pb-3.5 px-3 border-b-2 flex items-center gap-2 transition-all rounded-t-lg whitespace-nowrap ${
-                                activeTab === tab.id
-                                    ? 'border-indigo-600 text-indigo-600 bg-indigo-50/50 font-bold'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 hover:bg-gray-50/50 font-medium'
-                            }`}
-                        >
-                            <span>{tab.label}</span>
-                            {tab.count !== null && tab.count !== undefined && (
-                                <span className={`px-2 py-0.5 rounded-full text-2xs ${activeTab === tab.id ? 'bg-indigo-100 text-indigo-800 font-bold' : 'bg-gray-100 text-gray-600'}`}>
-                                    {tab.count}
-                                </span>
-                            )}
-                        </button>
-                    ))}
-                </nav>
-            </div>
+            <Tabs
+                tabs={[
+                    { key: 'overview', label: 'Risk Overview', icon: 'trendingUp' },
+                    { key: 'milestones', label: 'Milestones & Tasks', icon: 'clipboardCheck', count: progress?.totalTasks },
+                    { key: 'warnings', label: 'Early Warning Center', icon: 'alertTriangle', count: assessment?.activeWarnings?.length },
+                    { key: 'risks', label: 'Identified Risks', icon: 'shield', count: assessment?.activeRisksCount },
+                    { key: 'mitigations', label: 'Corrective Mitigations', icon: 'sparkles', count: assessment?.recommendedMitigations?.length },
+                    { key: 'timeline', label: 'Project Timeline', icon: 'clock' },
+                ]}
+                activeKey={activeTab}
+                onChange={setActiveTab}
+                ariaLabel="Risk Dashboard Navigation"
+            />
 
             {/* Tab 1: Overview */}
             {activeTab === 'overview' && (
+                <div className="space-y-6">
+                {assessment && (
+                    <ChartWrapper
+                        title="5-Dimension Risk Weight Profile"
+                        subtitle="Measured risk index across schedule, technical, resource, scope, and quality dimensions"
+                        items={[
+                            { label: 'Schedule (30%)', value: Math.round(assessment.scheduleRiskScore || 0), text: `${assessment.scheduleRiskScore ?? 0}/100`, tone: assessment.scheduleRiskScore >= 70 ? 'danger' : assessment.scheduleRiskScore >= 40 ? 'warning' : 'primary' },
+                            { label: 'Technical (25%)', value: Math.round(assessment.technicalRiskScore || 0), text: `${assessment.technicalRiskScore ?? 0}/100`, tone: assessment.technicalRiskScore >= 70 ? 'danger' : assessment.technicalRiskScore >= 40 ? 'warning' : 'primary' },
+                            { label: 'Resource (15%)', value: Math.round(assessment.resourceRiskScore || 0), text: `${assessment.resourceRiskScore ?? 0}/100`, tone: assessment.resourceRiskScore >= 70 ? 'danger' : assessment.resourceRiskScore >= 40 ? 'warning' : 'info' },
+                            { label: 'Scope (15%)', value: Math.round(assessment.requirementRiskScore || 0), text: `${assessment.requirementRiskScore ?? 0}/100`, tone: assessment.requirementRiskScore >= 70 ? 'danger' : assessment.requirementRiskScore >= 40 ? 'warning' : 'info' },
+                            { label: 'Quality (15%)', value: Math.round(assessment.qualityRiskScore || 0), text: `${assessment.qualityRiskScore ?? 0}/100`, tone: assessment.qualityRiskScore >= 70 ? 'danger' : assessment.qualityRiskScore >= 40 ? 'warning' : 'success' },
+                        ]}
+                        valueSuffix=" pts"
+                        ariaLabel="Risk dimensions breakdown chart"
+                    />
+                )}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {/* Schedule & Progress Health */}
-                    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
-                        <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                            <span>⏱️</span> Schedule & Progress Health
+                    <div className="bg-surface rounded-card border border-border shadow-card p-6 space-y-4">
+                        <h3 className="text-base font-bold text-ink-primary flex items-center gap-2">
+                            <Icon name="clock" className="w-4 h-4 text-primary" /> Schedule &amp; Progress Health
                         </h3>
                         <div className="space-y-3">
                             <div className="flex justify-between items-center text-xs">
-                                <span className="text-gray-600">Task Completion Rate:</span>
-                                <span className="font-bold text-gray-900">{progress?.metrics?.taskCompletionRate || 0}%</span>
+                                <span className="text-ink-secondary">Task Completion Rate:</span>
+                                <span className="font-bold text-ink-primary">{progress?.metrics?.taskCompletionRate || 0}%</span>
                             </div>
                             <div className="flex justify-between items-center text-xs">
-                                <span className="text-gray-600">Remaining Effort:</span>
-                                <span className="font-bold text-gray-900">
+                                <span className="text-ink-secondary">Remaining Effort:</span>
+                                <span className="font-bold text-ink-primary">
                                     {Math.max(0, (progress?.plannedEffortHours || 0) - (progress?.actualEffortHours || 0))} hours
                                 </span>
                             </div>
                             <div className="flex justify-between items-center text-xs">
-                                <span className="text-gray-600">Estimated Project Duration Remaining:</span>
-                                <span className="font-bold text-gray-900">{progress?.remainingDurationWeeks || 0} weeks</span>
+                                <span className="text-ink-secondary">Estimated Project Duration Remaining:</span>
+                                <span className="font-bold text-ink-primary">{progress?.remainingDurationWeeks || 0} weeks</span>
                             </div>
                             <div className="flex justify-between items-center text-xs">
-                                <span className="text-gray-600">Target Pace to Complete on Time:</span>
-                                <span className="font-bold text-indigo-600">{progress?.metrics?.velocityHoursPerWeek || 0} hrs/week</span>
+                                <span className="text-ink-secondary">Target Pace to Complete on Time:</span>
+                                <span className="font-bold text-primary">{progress?.metrics?.velocityHoursPerWeek || 0} hrs/week</span>
                             </div>
                         </div>
 
-                        <div className="mt-4 pt-4 border-t border-gray-100">
-                            <h4 className="text-xs font-bold text-gray-800 mb-2">Milestone Completion Summary</h4>
+                        <div className="mt-4 pt-4 border-t border-divider">
+                            <h4 className="text-xs font-bold text-ink-primary mb-2">Milestone Completion Summary</h4>
                             <div className="space-y-2">
                                 {progress?.milestones?.map((m) => (
-                                    <div key={m.id} className="text-xs bg-gray-50 p-2.5 rounded-lg flex items-center justify-between">
+                                    <div key={m.id} className="text-xs bg-surface-secondary border border-border p-2.5 rounded-control flex items-center justify-between">
                                         <div className="min-w-0 pr-2">
-                                            <p className="font-semibold text-gray-800 truncate">{m.title}</p>
-                                            <p className="text-3xs text-gray-400">Due: {m.dueDate || 'no due date'}</p>
+                                            <p className="text-sm sm:text-xs font-semibold text-ink-primary truncate">{m.title}</p>
+                                            <p className="text-sm sm:text-xs text-ink-muted-text">Due: {m.dueDate || 'no due date'}</p>
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
-                                            <span className={`px-2 py-0.5 rounded text-3xs font-bold ${statusBadge(m.status)}`}>
+                                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusBadge(m.status)}`}>
                                                 {m.status}
                                             </span>
-                                            <span className="font-bold text-gray-700">{m.completionPercentage}%</span>
+                                            <span className="font-bold text-ink-primary">{m.completionPercentage}%</span>
                                         </div>
                                     </div>
                                 ))}
@@ -649,39 +668,39 @@ const ProjectRiskDashboard = () => {
                     </div>
 
                     {/* Top Recommended Corrective Actions */}
-                    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
+                    <div className="bg-surface rounded-card border border-border shadow-card p-6 space-y-4">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                                <span>💡</span> Top Recommended Corrective Actions
+                            <h3 className="text-base font-bold text-ink-primary flex items-center gap-2">
+                                <Icon name="sparkles" className="w-4 h-4 text-primary" /> Top Recommended Corrective Actions
                             </h3>
                             <button
                                 onClick={() => setActiveTab('mitigations')}
-                                className="text-xs text-indigo-600 font-semibold hover:underline"
+                                className="min-h-[44px] sm:min-h-0 px-2 py-1 text-sm sm:text-xs text-primary font-semibold hover:underline cursor-pointer"
                             >
                                 View all ({assessment?.recommendedMitigations?.length || 0})
                             </button>
                         </div>
 
                         {assessment?.recommendedMitigations?.length === 0 ? (
-                            <p className="text-xs text-gray-400 italic">No open mitigation actions required. All conditions within bounds.</p>
+                            <p className="text-sm sm:text-xs text-ink-muted-text italic">No open mitigation actions required. All conditions within bounds.</p>
                         ) : (
                             <div className="space-y-3">
                                 {assessment?.recommendedMitigations?.slice(0, 3).map((act) => (
-                                    <div key={act.id} className="p-3.5 bg-gray-50 rounded-xl border border-gray-100 space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <h4 className="text-xs font-bold text-gray-900">{act.actionTitle}</h4>
-                                            <span className={`px-2 py-0.5 rounded text-3xs font-bold border ${priorityBadge(act.priority)}`}>
+                                    <div key={act.id} className="p-3.5 bg-surface-secondary rounded-card border border-border space-y-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h4 className="text-sm sm:text-xs font-bold text-ink-primary">{act.actionTitle}</h4>
+                                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${priorityBadge(act.priority)}`}>
                                                 {act.priority}
                                             </span>
                                         </div>
-                                        <p className="text-2xs text-gray-600">{act.description}</p>
-                                        <div className="flex justify-between items-center text-3xs text-gray-400 pt-1 border-t border-gray-200/50">
+                                        <p className="text-sm sm:text-xs text-ink-secondary">{act.description}</p>
+                                        <div className="flex justify-between items-center text-sm sm:text-xs text-ink-muted-text pt-1 border-t border-divider">
                                             <span>Est. Effort: {act.estimatedHours || 0} hrs</span>
                                             <button
                                                 onClick={() => handleToggleMitigationStatus(act)}
-                                                className="text-indigo-600 font-bold hover:underline"
+                                                className="min-h-[44px] sm:min-h-0 px-2 text-primary font-bold hover:underline cursor-pointer"
                                             >
-                                                Status: {act.status} ➔
+                                                Status: {act.status} →
                                             </button>
                                         </div>
                                     </div>
@@ -690,29 +709,58 @@ const ProjectRiskDashboard = () => {
                         )}
                     </div>
                 </div>
+                </div>
             )}
 
             {/* Tab 2: Milestones & Tasks */}
-            {activeTab === 'milestones' && (
+            {activeTab === 'milestones' && (() => {
+                const normQ = backlogQuery.trim().toLowerCase();
+                const hasFilter = Boolean(normQ || backlogStatusFilter !== 'ALL');
+                return (
                 <div className="space-y-6">
-                    <div className="flex justify-between items-center">
-                        <h3 className="text-base font-bold text-gray-900">Project Execution Backlog</h3>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h3 className="text-base font-bold text-ink-primary">Project Execution Backlog</h3>
                         <button
+                            type="button"
                             onClick={() => setShowMilestoneModal(true)}
-                            className="px-3.5 py-2 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700 transition-colors flex items-center gap-1 shadow-sm"
+                            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 bg-primary text-ink-on-dark text-sm sm:text-xs font-bold rounded-control hover:bg-primary-hover transition-colors flex items-center justify-center gap-1 shadow-card cursor-pointer"
                         >
                             + Add Milestone
                         </button>
                     </div>
 
+                    {progress?.milestones?.length > 0 && (
+                        <div className="bg-surface rounded-card border border-border p-4 shadow-card grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                            <Input
+                                label="Search backlog tasks"
+                                type="search"
+                                placeholder="Filter tasks by title..."
+                                value={backlogQuery}
+                                onChange={(e) => setBacklogQuery(e.target.value)}
+                                containerClassName="sm:col-span-2"
+                            />
+                            <Select
+                                label="Status"
+                                value={backlogStatusFilter}
+                                onChange={(e) => setBacklogStatusFilter(e.target.value)}
+                            >
+                                <option value="ALL">All Statuses</option>
+                                <option value="NOT_STARTED">Not Started</option>
+                                <option value="IN_PROGRESS">In Progress</option>
+                                <option value="BLOCKED">Blocked</option>
+                                <option value="COMPLETED">Completed</option>
+                            </Select>
+                        </div>
+                    )}
+
                     {progress?.milestones?.length === 0 ? (
-                        <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center text-gray-400 space-y-3">
-                            <span className="text-4xl">📅</span>
-                            <p className="text-sm font-semibold text-gray-600">No milestones established yet.</p>
+                        <div className="bg-surface rounded-card border border-border p-12 text-center text-ink-muted-text space-y-3">
+                            <div className="mx-auto w-11 h-11 rounded-full bg-surface-subtle text-ink-secondary flex items-center justify-center"><Icon name="clipboardCheck" className="w-5 h-5" /></div>
+                            <p className="text-sm font-semibold text-ink-primary">No milestones established yet.</p>
                             <p className="text-xs max-w-sm mx-auto">Create project milestones and assign tasks to enable execution tracking and early warning risk signals.</p>
                             <button
                                 onClick={() => setShowMilestoneModal(true)}
-                                className="mt-2 px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-lg"
+                                className="mt-2 px-4 py-2 bg-primary text-ink-on-dark text-xs font-bold rounded-control cursor-pointer"
                             >
                                 Create First Milestone
                             </button>
@@ -720,29 +768,29 @@ const ProjectRiskDashboard = () => {
                     ) : (
                         <div className="space-y-4">
                             {progress?.milestones?.map((m) => (
-                                <div key={m.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                                <div key={m.id} className="bg-surface rounded-card border border-border shadow-card overflow-hidden">
                                     {/* Milestone Header */}
-                                    <div className="p-5 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-gray-50/50">
+                                    <div className="p-5 border-b border-divider flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-secondary">
                                         <div>
                                             <div className="flex items-center gap-2">
-                                                <h4 className="text-sm font-bold text-gray-900">{m.title}</h4>
-                                                <span className={`px-2 py-0.5 rounded text-3xs font-bold border ${statusBadge(m.status)}`}>
+                                                <h4 className="text-sm font-bold text-ink-primary">{m.title}</h4>
+                                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${statusBadge(m.status)}`}>
                                                     {m.status}
                                                 </span>
                                             </div>
-                                            <p className="text-2xs text-gray-500 mt-0.5">{m.description || 'No description provided.'}</p>
+                                            <p className="text-sm sm:text-xs text-ink-secondary mt-0.5">{m.description || 'No description provided.'}</p>
                                         </div>
 
                                         <div className="flex items-center gap-4 text-xs">
                                             <div className="text-right">
-                                                <span className="text-3xs text-gray-400 uppercase font-semibold block">Due Date</span>
-                                                <span className="font-bold text-gray-800">{m.dueDate || 'no due date'}</span>
+                                                <span className="text-[10px] text-ink-muted-text uppercase font-semibold block">Due Date</span>
+                                                <span className="font-bold text-ink-primary">{m.dueDate || 'no due date'}</span>
                                             </div>
 
                                             <div className="w-24">
-                                                <span className="text-3xs text-gray-400 uppercase font-semibold block text-right">{m.completionPercentage}%</span>
-                                                <div className="h-1.5 bg-gray-200 rounded-full mt-1 overflow-hidden">
-                                                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${m.completionPercentage}%` }} />
+                                                <span className="text-[10px] text-ink-muted-text uppercase font-semibold block text-right">{m.completionPercentage}%</span>
+                                                <div className="h-1.5 bg-surface-subtle rounded-full mt-1 overflow-hidden">
+                                                    <div className="h-full bg-success rounded-full" style={{ width: `${m.completionPercentage}%` }} />
                                                 </div>
                                             </div>
 
@@ -751,7 +799,7 @@ const ProjectRiskDashboard = () => {
                                                     setSelectedMilestoneForTask(m);
                                                     setShowTaskModal(true);
                                                 }}
-                                                className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-2xs font-semibold text-gray-700 hover:bg-gray-50 shadow-2xs"
+                                                className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 bg-surface border border-input-border rounded-control text-sm sm:text-xs font-semibold text-ink-primary hover:bg-surface-secondary shadow-card cursor-pointer"
                                             >
                                                 + Add Task
                                             </button>
@@ -760,141 +808,160 @@ const ProjectRiskDashboard = () => {
 
                                     {/* Tasks Table */}
                                     <div className="p-4">
-                                        {m.tasks?.length === 0 ? (
-                                            <p className="text-xs text-gray-400 italic py-2 text-center">No tasks added to this milestone yet.</p>
-                                        ) : (
-                                            <div className="overflow-x-auto">
-                                                <table className="w-full text-left text-xs">
-                                                    <thead>
-                                                        <tr className="text-3xs font-bold text-gray-400 uppercase border-b border-gray-100">
-                                                            <th className="pb-2">Task</th>
-                                                            <th className="pb-2">Priority</th>
-                                                            <th className="pb-2">Status</th>
-                                                            <th className="pb-2">Effort (Act/Plan)</th>
-                                                            <th className="pb-2">Due</th>
-                                                            <th className="pb-2">Blocker</th>
-                                                            <th className="pb-2 text-right">Actions</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody className="divide-y divide-gray-50">
-                                                        {m.tasks?.map((t) => (
-                                                            <tr key={t.id} className={t.isBlocked ? 'bg-red-50/40' : ''}>
-                                                                <td className="py-2.5 font-medium text-gray-800 pr-3">
-                                                                    <span>{t.title}</span>
-                                                                    {t.isOverdue && (
-                                                                        <span className="ml-2 px-1.5 py-0.2 bg-red-100 text-red-700 text-3xs font-bold rounded">OVERDUE</span>
-                                                                    )}
-                                                                </td>
-                                                                <td className="py-2.5">
-                                                                    <span className={`px-1.5 py-0.5 rounded text-3xs font-bold border ${priorityBadge(t.priority)}`}>
-                                                                        {t.priority}
-                                                                    </span>
-                                                                </td>
-                                                                <td className="py-2.5">
-                                                                    <select
-                                                                        value={t.status}
-                                                                        onChange={(e) => handleUpdateTaskStatus(t, e.target.value)}
-                                                                        className={`text-3xs font-bold px-2 py-1 rounded border ${statusBadge(t.status)}`}
-                                                                    >
-                                                                        <option value="NOT_STARTED">NOT_STARTED</option>
-                                                                        <option value="IN_PROGRESS">IN_PROGRESS</option>
-                                                                        <option value="BLOCKED">BLOCKED</option>
-                                                                        <option value="COMPLETED">COMPLETED</option>
-                                                                    </select>
-                                                                </td>
-                                                                <td className="py-2.5 text-gray-600 font-medium">
-                                                                    {t.actualHours || 0}h / {t.estimatedHours || 0}h
-                                                                </td>
-                                                                <td className="py-2.5 text-gray-500">{t.dueDate || 'no due date'}</td>
-                                                                <td className="py-2.5">
-                                                                    <button
-                                                                        onClick={() => handleToggleTaskBlocker(t)}
-                                                                        className={`text-3xs font-bold px-2 py-0.5 rounded border ${t.isBlocked ? 'bg-red-600 text-white border-red-700' : 'bg-gray-100 text-gray-600 border-gray-200'}`}
-                                                                    >
-                                                                        {t.isBlocked ? '🚫 Blocked' : 'Clear'}
-                                                                    </button>
-                                                                </td>
-                                                                <td className="py-2.5 text-right space-x-2">
-                                                                    <button
-                                                                        onClick={() => {
-                                                                            setSelectedTaskForEffort(t);
-                                                                            setShowEffortModal(true);
-                                                                        }}
-                                                                        className="text-indigo-600 font-semibold hover:underline text-2xs"
-                                                                    >
-                                                                        Log Effort
-                                                                    </button>
-                                                                </td>
-                                                            </tr>
-                                                        ))}
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        )}
+                                        {(() => {
+                                            const rawTasks = m.tasks || [];
+                                            const filteredTasks = hasFilter
+                                                ? rawTasks.filter((t) => {
+                                                    if (backlogStatusFilter !== 'ALL' && t.status !== backlogStatusFilter) return false;
+                                                    if (normQ && !(t.title || '').toLowerCase().includes(normQ) && !(t.description || '').toLowerCase().includes(normQ)) return false;
+                                                    return true;
+                                                })
+                                                : rawTasks;
+                                            if (filteredTasks.length === 0) {
+                                                return (
+                                                    <p className="text-xs text-ink-muted-text italic py-2 text-center">
+                                                        {hasFilter ? 'No tasks match current search/status filters.' : 'No tasks added to this milestone yet.'}
+                                                    </p>
+                                                );
+                                            }
+                                            return (
+                                            <Table stackOnMobile ariaLabel={`Tasks for ${m.title}`}>
+                                                <TableHead>
+                                                    <TableRow>
+                                                        <TableHeader>Task</TableHeader>
+                                                        <TableHeader>Priority</TableHeader>
+                                                        <TableHeader>Status</TableHeader>
+                                                        <TableHeader>Effort (Act/Plan)</TableHeader>
+                                                        <TableHeader>Due</TableHeader>
+                                                        <TableHeader>Blocker</TableHeader>
+                                                        <TableHeader className="text-right">Actions</TableHeader>
+                                                    </TableRow>
+                                                </TableHead>
+                                                <TableBody>
+                                                    {filteredTasks.map((t) => (
+                                                        <TableRow key={t.id} className={`text-xs ${t.isBlocked ? 'bg-danger-bg/40' : ''}`}>
+                                                            <TableCell label="Task" className="font-medium text-ink-primary pr-3">
+                                                                <span>{t.title}</span>
+                                                                {t.isOverdue && (
+                                                                    <span className="ml-2 px-1.5 py-0.5 bg-danger-bg text-danger-fg text-[10px] font-bold rounded">OVERDUE</span>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell label="Priority">
+                                                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${priorityBadge(t.priority)}`}>
+                                                                    {t.priority}
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell label="Status">
+                                                                <select
+                                                                    aria-label={`Status for ${t.title}`}
+                                                                    value={t.status}
+                                                                    onChange={(e) => handleUpdateTaskStatus(t, e.target.value)}
+                                                                    className={`text-sm sm:text-xs font-bold px-2 py-1.5 min-h-[44px] sm:min-h-[38px] rounded border cursor-pointer ${statusBadge(t.status)}`}
+                                                                >
+                                                                    <option value="NOT_STARTED">NOT_STARTED</option>
+                                                                    <option value="IN_PROGRESS">IN_PROGRESS</option>
+                                                                    <option value="BLOCKED">BLOCKED</option>
+                                                                    <option value="COMPLETED">COMPLETED</option>
+                                                                </select>
+                                                            </TableCell>
+                                                            <TableCell label="Effort (Act/Plan)" className="text-ink-secondary font-medium">
+                                                                {t.actualHours || 0}h / {t.estimatedHours || 0}h
+                                                            </TableCell>
+                                                            <TableCell label="Due" className="text-ink-muted-text">{t.dueDate || 'no due date'}</TableCell>
+                                                            <TableCell label="Blocker">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleToggleTaskBlocker(t)}
+                                                                    className={`text-sm sm:text-xs font-bold px-2.5 py-1.5 min-h-[44px] sm:min-h-[38px] rounded border cursor-pointer ${t.isBlocked ? 'bg-danger text-ink-on-dark border-danger' : 'bg-surface-subtle text-ink-secondary border-border'}`}
+                                                                >
+                                                                    {t.isBlocked ? 'Blocked' : 'Clear'}
+                                                                </button>
+                                                            </TableCell>
+                                                            <TableCell label="Actions" className="text-right">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setSelectedTaskForEffort(t);
+                                                                        setShowEffortModal(true);
+                                                                    }}
+                                                                    className="min-h-[44px] sm:min-h-[38px] px-2.5 text-primary font-semibold hover:text-violet-text hover:underline text-sm sm:text-xs cursor-pointer"
+                                                                >
+                                                                    Log Effort
+                                                                </button>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                            );
+                                        })()}
                                     </div>
                                 </div>
                             ))}
                         </div>
                     )}
                 </div>
-            )}
+                );
+            })()}
 
             {/* Tab 3: Early Warning Center */}
             {activeTab === 'warnings' && (
                 <div className="space-y-4">
                     <div className="flex justify-between items-center">
-                        <h3 className="text-base font-bold text-gray-900">Active Early Warning Signals</h3>
-                        <span className="text-xs text-gray-500 font-medium">Auto-deduplicated proactive alerts</span>
+                        <h3 className="text-base font-bold text-ink-primary">Active Early Warning Signals</h3>
+                        <span className="text-xs text-ink-muted-text font-medium">Auto-deduplicated proactive alerts</span>
                     </div>
 
                     {assessment?.activeWarnings?.length === 0 ? (
-                        <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center text-gray-400 space-y-2">
-                            <span className="text-4xl">🟢</span>
-                            <p className="text-sm font-semibold text-gray-700">No Active Early Warnings</p>
+                        <div className="bg-surface rounded-card border border-border p-12 text-center text-ink-muted-text space-y-2">
+                            <div className="mx-auto w-11 h-11 rounded-full bg-success-bg text-success-fg flex items-center justify-center"><Icon name="checkCircle" className="w-5 h-5" /></div>
+                            <p className="text-sm font-semibold text-ink-primary">No Active Early Warnings</p>
                             <p className="text-xs">Milestones and development pace are within expected tolerances.</p>
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {assessment?.activeWarnings?.map((w) => (
-                                <div key={w.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm space-y-3">
+                                <div key={w.id} className="bg-surface rounded-card border border-border p-5 shadow-card space-y-3">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
-                                            <span className="text-xl">{categoryIcon(w.category)}</span>
-                                            <h4 className="text-sm font-bold text-gray-900">{w.title}</h4>
+                                            <Icon name={categoryIcon(w.category)} className="w-4 h-4 text-primary" />
+                                            <h4 className="text-sm font-bold text-ink-primary">{w.title}</h4>
                                         </div>
-                                        <span className={`px-2.5 py-0.5 rounded text-3xs font-bold border ${severityBadge(w.severity)}`}>
+                                        <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold border ${severityBadge(w.severity)}`}>
                                             {w.severity}
                                         </span>
                                     </div>
 
                                     <div className="space-y-1.5 text-xs">
-                                        <p className="text-gray-700 font-medium bg-red-50/50 p-2.5 rounded-lg border border-red-100/60">
+                                        <p className="text-ink-primary font-medium bg-danger-bg/60 p-2.5 rounded-control border border-danger/25">
                                             <strong>Trigger:</strong> {w.triggerReason}
                                         </p>
                                         {w.supportingData && (
-                                            <p className="text-2xs text-gray-500 font-mono">
+                                            <p className="text-[11px] text-ink-muted-text font-mono">
                                                 {w.supportingData}
                                             </p>
                                         )}
-                                        <p className="text-xs text-indigo-900 bg-indigo-50/50 p-2.5 rounded-lg border border-indigo-100/60">
+                                        <p className="text-xs text-primary bg-accent-soft/75 p-2.5 rounded-control border border-primary/20">
                                             <strong>Recommended Action:</strong> {w.recommendedAction}
                                         </p>
                                     </div>
 
-                                    <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-2xs">
-                                        <span className="text-gray-400">Detected: {new Date(w.detectedAt).toLocaleDateString()}</span>
-                                        <div className="space-x-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-divider text-[11px]">
+                                        <span className="text-ink-muted-text">Detected: {new Date(w.detectedAt).toLocaleDateString()}</span>
+                                        <div className="flex flex-wrap gap-2">
                                             {!w.isAcknowledged && (
                                                 <button
+                                                    type="button"
                                                     onClick={() => handleAcknowledgeWarning(w.id)}
-                                                    className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded text-3xs"
+                                                    className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 bg-surface-subtle hover:bg-divider text-ink-primary font-semibold rounded text-xs sm:text-[11px] cursor-pointer"
                                                 >
                                                     Acknowledge
                                                 </button>
                                             )}
                                             <button
+                                                type="button"
                                                 onClick={() => handleResolveWarning(w.id)}
-                                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded text-3xs"
+                                                className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 bg-success hover:opacity-90 text-ink-on-dark font-semibold rounded text-xs sm:text-[11px] cursor-pointer"
                                             >
                                                 Mark Resolved
                                             </button>
@@ -910,42 +977,42 @@ const ProjectRiskDashboard = () => {
             {/* Tab 4: Identified Risks */}
             {activeTab === 'risks' && (
                 <div className="space-y-4">
-                    <h3 className="text-base font-bold text-gray-900">Categorized Project Risks</h3>
+                    <h3 className="text-base font-bold text-ink-primary">Categorized Project Risks</h3>
 
                     {assessment?.identifiedRisks?.length === 0 ? (
-                        <div className="bg-white rounded-2xl border border-gray-100 p-12 text-center text-gray-400">
-                            <span className="text-4xl">🛡️</span>
-                            <p className="text-sm font-semibold text-gray-600 mt-2">Zero Active Risks Detected</p>
+                        <div className="bg-surface rounded-card border border-border p-12 text-center text-ink-muted-text">
+                            <div className="mx-auto w-11 h-11 rounded-full bg-success-bg text-success-fg flex items-center justify-center"><Icon name="shield" className="w-5 h-5" /></div>
+                            <p className="text-sm font-semibold text-ink-primary mt-2">Zero Active Risks Detected</p>
                         </div>
                     ) : (
                         <div className="space-y-3">
                             {assessment?.identifiedRisks?.map((r) => (
-                                <div key={r.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm space-y-2.5">
+                                <div key={r.id} className="bg-surface rounded-card border border-border p-5 shadow-card space-y-2.5">
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                         <div className="flex items-center gap-2">
-                                            <span className="text-lg">{categoryIcon(r.category)}</span>
-                                            <h4 className="text-sm font-bold text-gray-900">{r.title}</h4>
-                                            <span className="text-3xs text-gray-400 uppercase font-bold tracking-wider">({r.category})</span>
+                                            <Icon name={categoryIcon(r.category)} className="w-4 h-4 text-primary" />
+                                            <h4 className="text-sm font-bold text-ink-primary">{r.title}</h4>
+                                            <span className="text-[10px] text-ink-muted-text uppercase font-bold tracking-wider">({r.category})</span>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <span className="text-3xs font-semibold text-gray-500">Likelihood: {r.likelihood}</span>
-                                            <span className="text-3xs font-semibold text-gray-500">Impact: {r.impact}</span>
-                                            <span className={`px-2 py-0.5 rounded text-3xs font-bold border ${severityBadge(r.severity)}`}>
+                                            <span className="text-[10px] font-semibold text-ink-muted-text">Likelihood: {r.likelihood}</span>
+                                            <span className="text-[10px] font-semibold text-ink-muted-text">Impact: {r.impact}</span>
+                                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${severityBadge(r.severity)}`}>
                                                 {r.severity}
                                             </span>
                                         </div>
                                     </div>
 
-                                    <p className="text-xs text-gray-700">{r.detectionReason}</p>
+                                    <p className="text-xs text-ink-secondary">{r.detectionReason}</p>
 
                                     {r.supportingEvidence && (
-                                        <div className="text-2xs bg-gray-50 p-2 rounded-lg text-gray-500">
+                                        <div className="text-[11px] bg-surface-secondary p-2 rounded-control text-ink-secondary">
                                             <strong>Evidence:</strong> {r.supportingEvidence}
                                         </div>
                                     )}
 
-                                    <div className="text-2xs text-indigo-800 bg-indigo-50/60 p-2.5 rounded-lg border border-indigo-100 flex items-start gap-2">
-                                        <span>💡</span>
+                                    <div className="text-[11px] text-primary bg-accent-soft/75 p-2.5 rounded-control border border-primary/20 flex items-start gap-2">
+                                        <Icon name="sparkles" className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                                         <div>
                                             <strong>Mitigation:</strong> {r.recommendedMitigation}
                                         </div>
@@ -962,12 +1029,13 @@ const ProjectRiskDashboard = () => {
                 <div className="space-y-4">
                     <div className="flex justify-between items-center">
                         <div>
-                            <h3 className="text-base font-bold text-gray-900">Personalized Corrective Actions</h3>
-                            <p className="text-xs text-gray-500">Deterministic recommendations tailored to your project's bottlenecks.</p>
+                            <h3 className="text-base font-bold text-ink-primary">Personalized Corrective Actions</h3>
+                            <p className="text-xs text-ink-secondary">Deterministic recommendations tailored to your project's bottlenecks.</p>
                         </div>
                         <button
+                            type="button"
                             onClick={() => setShowCustomMitigationModal(true)}
-                            className="px-3.5 py-2 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700 shadow-sm"
+                            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 bg-primary text-ink-on-dark text-sm sm:text-xs font-bold rounded-control hover:bg-primary-hover shadow-card cursor-pointer shrink-0"
                         >
                             + Custom Action
                         </button>
@@ -975,29 +1043,30 @@ const ProjectRiskDashboard = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {assessment?.recommendedMitigations?.map((m) => (
-                            <div key={m.id} className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm space-y-3">
+                            <div key={m.id} className="bg-surface rounded-card border border-border p-5 shadow-card space-y-3">
                                 <div className="flex items-center justify-between">
-                                    <h4 className="text-sm font-bold text-gray-900">{m.actionTitle}</h4>
-                                    <span className={`px-2 py-0.5 rounded text-3xs font-bold border ${priorityBadge(m.priority)}`}>
+                                    <h4 className="text-sm font-bold text-ink-primary">{m.actionTitle}</h4>
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${priorityBadge(m.priority)}`}>
                                         {m.priority}
                                     </span>
                                 </div>
 
-                                <p className="text-xs text-gray-600">{m.description}</p>
+                                <p className="text-xs text-ink-secondary">{m.description}</p>
 
                                 {m.expectedBenefit && (
-                                    <div className="text-2xs bg-emerald-50 text-emerald-800 p-2 rounded-lg border border-emerald-100">
+                                    <div className="text-[11px] bg-success-bg text-success-fg p-2 rounded-control border border-success/25">
                                         <strong>Expected Benefit:</strong> {m.expectedBenefit}
                                     </div>
                                 )}
 
-                                <div className="flex justify-between items-center text-xs pt-2 border-t border-gray-100">
-                                    <span className="text-2xs text-gray-400">Est. Hours: {m.estimatedHours || 0}h</span>
+                                <div className="flex justify-between items-center text-xs pt-2 border-t border-divider">
+                                    <span className="text-[11px] text-ink-muted-text">Est. Hours: {m.estimatedHours || 0}h</span>
                                     <button
+                                        type="button"
                                         onClick={() => handleToggleMitigationStatus(m)}
-                                        className={`px-3 py-1 rounded-lg text-2xs font-bold border ${statusBadge(m.status)} hover:opacity-80 transition-opacity`}
+                                        className={`min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-control text-xs sm:text-[11px] font-bold border ${statusBadge(m.status)} hover:opacity-80 transition-opacity cursor-pointer`}
                                     >
-                                        Status: {m.status} ➔
+                                        Status: {m.status} →
                                     </button>
                                 </div>
                             </div>
@@ -1008,23 +1077,23 @@ const ProjectRiskDashboard = () => {
 
             {/* Tab 6: Timeline */}
             {activeTab === 'timeline' && (
-                <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm space-y-4">
-                    <h3 className="text-base font-bold text-gray-900">Project Gantt & Delivery Timeline</h3>
-                    <div className="relative pl-6 border-l-2 border-indigo-200 space-y-6">
+                <div className="bg-surface rounded-card border border-border p-6 shadow-card space-y-4">
+                    <h3 className="text-base font-bold text-ink-primary">Project Gantt & Delivery Timeline</h3>
+                    <div className="relative pl-6 border-l-2 border-brand-200 space-y-6">
                         {progress?.timeline?.map((item, idx) => (
                             <div key={idx} className="relative">
-                                <div className={`absolute -left-[31px] top-1 h-4 w-4 rounded-full border-2 border-white ${item.type === 'MILESTONE' ? 'bg-indigo-600' : 'bg-blue-400'}`} />
-                                <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-1">
+                                <div className={`absolute -left-[31px] top-1 h-4 w-4 rounded-full border-2 border-surface ${item.type === 'MILESTONE' ? 'bg-primary' : 'bg-accent'}`} />
+                                <div className="bg-surface-secondary p-4 rounded-card border border-border space-y-1">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
-                                            <span className="text-2xs font-bold uppercase tracking-wider text-gray-400">[{item.type}]</span>
-                                            <h4 className="text-xs font-bold text-gray-800">{item.title}</h4>
+                                            <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted-text">[{item.type}]</span>
+                                            <h4 className="text-xs font-bold text-ink-primary">{item.title}</h4>
                                         </div>
-                                        <span className={`px-2 py-0.5 rounded text-3xs font-bold ${statusBadge(item.status)}`}>
+                                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${statusBadge(item.status)}`}>
                                             {item.status}
                                         </span>
                                     </div>
-                                    <div className="flex justify-between text-2xs text-gray-500">
+                                    <div className="flex justify-between text-[11px] text-ink-secondary">
                                         <span>Target Due: {item.dueDate || 'Unscheduled'}</span>
                                         <span>Progress: {item.completionPercentage}%</span>
                                     </div>
@@ -1038,234 +1107,192 @@ const ProjectRiskDashboard = () => {
             )}
 
             {/* Modal: Add Milestone */}
-            {showMilestoneModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-                        <h3 className="text-base font-bold text-gray-900">Add Project Milestone</h3>
-                        <form onSubmit={handleCreateMilestone} className="space-y-3 text-xs">
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Milestone Title</label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={milestoneForm.title}
-                                    onChange={(e) => setMilestoneForm({ ...milestoneForm, title: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                    placeholder="e.g. Data Pipeline & Baseline Ingestion"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Target Due Date</label>
-                                <input
-                                    type="date"
-                                    required
-                                    value={milestoneForm.dueDate}
-                                    onChange={(e) => setMilestoneForm({ ...milestoneForm, dueDate: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Deliverables</label>
-                                <textarea
-                                    value={milestoneForm.deliverables}
-                                    onChange={(e) => setMilestoneForm({ ...milestoneForm, deliverables: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                    rows="2"
-                                    placeholder="Key deliverables produced by this milestone"
-                                />
-                            </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setShowMilestoneModal(false)} className="px-3 py-1.5 border rounded-lg">Cancel</button>
-                                <button type="submit" className="px-4 py-1.5 bg-indigo-600 text-white rounded-lg font-bold">Save Milestone</button>
-                            </div>
-                        </form>
+            <Modal
+                open={showMilestoneModal}
+                onClose={() => setShowMilestoneModal(false)}
+                title="Add Project Milestone"
+                size="sm"
+            >
+                <form onSubmit={handleCreateMilestone} className="space-y-4">
+                    <Input
+                        label="Milestone Title"
+                        type="text"
+                        required
+                        value={milestoneForm.title}
+                        onChange={(e) => setMilestoneForm({ ...milestoneForm, title: e.target.value })}
+                        placeholder="e.g. Data Pipeline & Baseline Ingestion"
+                    />
+                    <Input
+                        label="Target Due Date"
+                        type="date"
+                        required
+                        value={milestoneForm.dueDate}
+                        onChange={(e) => setMilestoneForm({ ...milestoneForm, dueDate: e.target.value })}
+                    />
+                    <Textarea
+                        label="Deliverables"
+                        value={milestoneForm.deliverables}
+                        onChange={(e) => setMilestoneForm({ ...milestoneForm, deliverables: e.target.value })}
+                        rows={2}
+                        placeholder="Key deliverables produced by this milestone"
+                    />
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" size="md" onClick={() => setShowMilestoneModal(false)}>Cancel</Button>
+                        <Button type="submit" size="md">Save Milestone</Button>
                     </div>
-                </div>
-            )}
+                </form>
+            </Modal>
 
             {/* Modal: Add Task */}
-            {showTaskModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-                        <h3 className="text-base font-bold text-gray-900">Add Task to {selectedMilestoneForTask?.title}</h3>
-                        <form onSubmit={handleCreateTask} className="space-y-3 text-xs">
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Task Title</label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={taskForm.title}
-                                    onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                    placeholder="e.g. Implement Kafka message consumer"
-                                />
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-gray-700 font-semibold mb-1">Priority</label>
-                                    <select
-                                        value={taskForm.priority}
-                                        onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value })}
-                                        className="w-full border border-gray-300 rounded-lg p-2"
-                                    >
-                                        <option value="LOW">LOW</option>
-                                        <option value="MEDIUM">MEDIUM</option>
-                                        <option value="HIGH">HIGH</option>
-                                        <option value="CRITICAL">CRITICAL</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-gray-700 font-semibold mb-1">Estimated Hours</label>
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        value={taskForm.estimatedHours}
-                                        onChange={(e) => setTaskForm({ ...taskForm, estimatedHours: Number(e.target.value) })}
-                                        className="w-full border border-gray-300 rounded-lg p-2"
-                                    />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Task Due Date</label>
-                                <input
-                                    type="date"
-                                    value={taskForm.dueDate}
-                                    onChange={(e) => setTaskForm({ ...taskForm, dueDate: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                />
-                            </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setShowTaskModal(false)} className="px-3 py-1.5 border rounded-lg">Cancel</button>
-                                <button type="submit" className="px-4 py-1.5 bg-indigo-600 text-white rounded-lg font-bold">Save Task</button>
-                            </div>
-                        </form>
+            <Modal
+                open={showTaskModal}
+                onClose={() => setShowTaskModal(false)}
+                title={`Add Task to ${selectedMilestoneForTask?.title || 'Milestone'}`}
+                size="sm"
+            >
+                <form onSubmit={handleCreateTask} className="space-y-4">
+                    <Input
+                        label="Task Title"
+                        type="text"
+                        required
+                        value={taskForm.title}
+                        onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
+                        placeholder="e.g. Implement Kafka message consumer"
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            label="Priority"
+                            value={taskForm.priority}
+                            onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value })}
+                        >
+                            <option value="LOW">LOW</option>
+                            <option value="MEDIUM">MEDIUM</option>
+                            <option value="HIGH">HIGH</option>
+                            <option value="CRITICAL">CRITICAL</option>
+                        </Select>
+                        <Input
+                            label="Estimated Hours"
+                            type="number"
+                            min="1"
+                            value={taskForm.estimatedHours}
+                            onChange={(e) => setTaskForm({ ...taskForm, estimatedHours: Number(e.target.value) })}
+                        />
                     </div>
-                </div>
-            )}
+                    <Input
+                        label="Task Due Date"
+                        type="date"
+                        value={taskForm.dueDate}
+                        onChange={(e) => setTaskForm({ ...taskForm, dueDate: e.target.value })}
+                    />
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" size="md" onClick={() => setShowTaskModal(false)}>Cancel</Button>
+                        <Button type="submit" size="md">Save Task</Button>
+                    </div>
+                </form>
+            </Modal>
 
             {/* Modal: Log Effort */}
-            {showEffortModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-                        <h3 className="text-base font-bold text-gray-900">Log Actual Effort Hours</h3>
-                        <p className="text-xs text-gray-500">For task: <strong>{selectedTaskForEffort?.title}</strong></p>
-                        <form onSubmit={handleLogEffort} className="space-y-3 text-xs">
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Hours Spent</label>
-                                <input
-                                    type="number"
-                                    step="0.5"
-                                    min="0.5"
-                                    required
-                                    value={effortForm.hoursSpent}
-                                    onChange={(e) => setEffortForm({ ...effortForm, hoursSpent: Number(e.target.value) })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Work Date</label>
-                                <input
-                                    type="date"
-                                    required
-                                    value={effortForm.logDate}
-                                    onChange={(e) => setEffortForm({ ...effortForm, logDate: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Work Description</label>
-                                <textarea
-                                    value={effortForm.description}
-                                    onChange={(e) => setEffortForm({ ...effortForm, description: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                    rows="2"
-                                    placeholder="Brief summary of activities completed"
-                                />
-                            </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setShowEffortModal(false)} className="px-3 py-1.5 border rounded-lg">Cancel</button>
-                                <button type="submit" className="px-4 py-1.5 bg-indigo-600 text-white rounded-lg font-bold">Record Effort</button>
-                            </div>
-                        </form>
+            <Modal
+                open={showEffortModal}
+                onClose={() => setShowEffortModal(false)}
+                title="Log Actual Effort Hours"
+                description={selectedTaskForEffort?.title ? `For task: ${selectedTaskForEffort.title}` : undefined}
+                size="sm"
+            >
+                <form onSubmit={handleLogEffort} className="space-y-4">
+                    <Input
+                        label="Hours Spent"
+                        type="number"
+                        step="0.5"
+                        min="0.5"
+                        required
+                        value={effortForm.hoursSpent}
+                        onChange={(e) => setEffortForm({ ...effortForm, hoursSpent: Number(e.target.value) })}
+                    />
+                    <Input
+                        label="Work Date"
+                        type="date"
+                        required
+                        value={effortForm.logDate}
+                        onChange={(e) => setEffortForm({ ...effortForm, logDate: e.target.value })}
+                    />
+                    <Textarea
+                        label="Work Description"
+                        value={effortForm.description}
+                        onChange={(e) => setEffortForm({ ...effortForm, description: e.target.value })}
+                        rows={2}
+                        placeholder="Brief summary of activities completed"
+                    />
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" size="md" onClick={() => setShowEffortModal(false)}>Cancel</Button>
+                        <Button type="submit" size="md">Record Effort</Button>
                     </div>
-                </div>
-            )}
+                </form>
+            </Modal>
 
             {/* Modal: Custom Mitigation */}
-            {showCustomMitigationModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-                        <h3 className="text-base font-bold text-gray-900">Add Custom Mitigation Action</h3>
-                        <form onSubmit={handleCreateCustomMitigation} className="space-y-3 text-xs">
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Action Title</label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={mitigationForm.actionTitle}
-                                    onChange={(e) => setMitigationForm({ ...mitigationForm, actionTitle: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                    placeholder="e.g. Schedule Peer Review on DB Indexing"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-gray-700 font-semibold mb-1">Description</label>
-                                <textarea
-                                    value={mitigationForm.description}
-                                    onChange={(e) => setMitigationForm({ ...mitigationForm, description: e.target.value })}
-                                    className="w-full border border-gray-300 rounded-lg p-2"
-                                    rows="2"
-                                />
-                            </div>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label className="block text-gray-700 font-semibold mb-1">Priority</label>
-                                    <select
-                                        value={mitigationForm.priority}
-                                        onChange={(e) => setMitigationForm({ ...mitigationForm, priority: e.target.value })}
-                                        className="w-full border border-gray-300 rounded-lg p-2"
-                                    >
-                                        <option value="LOW">LOW</option>
-                                        <option value="MEDIUM">MEDIUM</option>
-                                        <option value="HIGH">HIGH</option>
-                                        <option value="URGENT">URGENT</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-gray-700 font-semibold mb-1">Estimated Hours</label>
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        value={mitigationForm.estimatedHours}
-                                        onChange={(e) => setMitigationForm({ ...mitigationForm, estimatedHours: Number(e.target.value) })}
-                                        className="w-full border border-gray-300 rounded-lg p-2"
-                                    />
-                                </div>
-                            </div>
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button type="button" onClick={() => setShowCustomMitigationModal(false)} className="px-3 py-1.5 border rounded-lg">Cancel</button>
-                                <button type="submit" className="px-4 py-1.5 bg-indigo-600 text-white rounded-lg font-bold">Save Action</button>
-                            </div>
-                        </form>
+            <Modal
+                open={showCustomMitigationModal}
+                onClose={() => setShowCustomMitigationModal(false)}
+                title="Add Custom Mitigation Action"
+                size="sm"
+            >
+                <form onSubmit={handleCreateCustomMitigation} className="space-y-4">
+                    <Input
+                        label="Action Title"
+                        type="text"
+                        required
+                        value={mitigationForm.actionTitle}
+                        onChange={(e) => setMitigationForm({ ...mitigationForm, actionTitle: e.target.value })}
+                        placeholder="e.g. Schedule Peer Review on DB Indexing"
+                    />
+                    <Textarea
+                        label="Description"
+                        value={mitigationForm.description}
+                        onChange={(e) => setMitigationForm({ ...mitigationForm, description: e.target.value })}
+                        rows={2}
+                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Select
+                            label="Priority"
+                            value={mitigationForm.priority}
+                            onChange={(e) => setMitigationForm({ ...mitigationForm, priority: e.target.value })}
+                        >
+                            <option value="LOW">LOW</option>
+                            <option value="MEDIUM">MEDIUM</option>
+                            <option value="HIGH">HIGH</option>
+                            <option value="URGENT">URGENT</option>
+                        </Select>
+                        <Input
+                            label="Estimated Hours"
+                            type="number"
+                            min="1"
+                            value={mitigationForm.estimatedHours}
+                            onChange={(e) => setMitigationForm({ ...mitigationForm, estimatedHours: Number(e.target.value) })}
+                        />
                     </div>
-                </div>
-            )}
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="outline" size="md" onClick={() => setShowCustomMitigationModal(false)}>Cancel</Button>
+                        <Button type="submit" size="md">Save Action</Button>
+                    </div>
+                </form>
+            </Modal>
 
             {/* Next Step Journey Card */}
-            <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="mt-8 bg-accent-soft/75 border border-primary/20 rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
-                    <h3 className="text-base font-bold text-gray-900 mt-0.5">Verify quality and prepare your defense</h3>
-                    <p className="text-xs text-gray-600 mt-0.5">
+                    <p className="text-sm sm:text-xs font-bold uppercase tracking-wider text-primary">Next Step</p>
+                    <h3 className="text-base font-bold text-ink-primary mt-0.5">Verify quality and prepare your defense</h3>
+                    <p className="text-sm sm:text-xs text-ink-secondary mt-0.5">
                         Run quality checks, record software quality metrics, and practice viva questions before your final readiness check.
                     </p>
                 </div>
                 <Link
                     to="/quality"
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
+                    className={buttonClasses({ variant: 'primary', size: 'md', className: 'shrink-0' })}
                 >
                     <span>Next: Quality &amp; Viva</span>
-                    <span>→</span>
+                    <Icon name="arrowRight" className="w-4 h-4" />
                 </Link>
             </div>
         </div>

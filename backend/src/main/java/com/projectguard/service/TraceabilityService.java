@@ -224,6 +224,18 @@ public class TraceabilityService {
     @Transactional(readOnly = true)
     public TraceabilitySummaryResponse getTraceabilitySummary(String username, Long projectId) {
         User user = executionService.getUser(username);
+        if (user.getRole() == Role.ADMIN) {
+            Project project = executionService.getAuthorizedProject(projectId, null, user);
+            StudentProfile ownerProfile = project.getStudentProfile();
+            if (ownerProfile == null) {
+                TraceabilitySummaryResponse emptyAdmin = new TraceabilitySummaryResponse();
+                emptyAdmin.setProjectId(project.getId());
+                emptyAdmin.setProjectTitle(project.getTitle());
+                emptyAdmin.setInsufficientData(true);
+                return emptyAdmin;
+            }
+            return computeSummary(project, ownerProfile);
+        }
         StudentProfile profile = executionService.resolveStudentProfile(user);
         Project project = executionService.getAuthorizedProject(projectId, profile, user);
         return computeSummary(project, profile);
@@ -232,13 +244,23 @@ public class TraceabilityService {
     @Transactional(readOnly = true)
     public TraceabilitySummaryResponse computeSummary(Project project, StudentProfile profile) {
         Long projectId = project.getId();
-        Long studentProfileId = profile.getId();
+        Long studentProfileId = profile != null ? profile.getId() : null;
 
-        List<ProjectRequirement> requirements = requirementRepository.findEffectiveRequirements(projectId, studentProfileId);
-        List<TraceabilityDesignItem> designs = designRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, studentProfileId);
-        List<TraceabilityImplItem> impls = implRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, studentProfileId);
-        List<TraceabilityTestItem> tests = testRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, studentProfileId);
-        List<TraceabilityLink> links = linkRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, studentProfileId);
+        List<ProjectRequirement> requirements = studentProfileId != null
+                ? requirementRepository.findEffectiveRequirements(projectId, studentProfileId)
+                : requirementRepository.findByProjectId(projectId);
+        List<TraceabilityDesignItem> designs = studentProfileId != null
+                ? designRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, studentProfileId)
+                : Collections.emptyList();
+        List<TraceabilityImplItem> impls = studentProfileId != null
+                ? implRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, studentProfileId)
+                : Collections.emptyList();
+        List<TraceabilityTestItem> tests = studentProfileId != null
+                ? testRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, studentProfileId)
+                : Collections.emptyList();
+        List<TraceabilityLink> links = studentProfileId != null
+                ? linkRepository.findByProjectIdAndStudentProfileIdOrderByIdAsc(projectId, studentProfileId)
+                : Collections.emptyList();
 
         Map<Long, TraceabilityDesignItem> designMap = designs.stream().collect(Collectors.toMap(TraceabilityDesignItem::getId, d -> d));
         Map<Long, TraceabilityImplItem> implMap = impls.stream().collect(Collectors.toMap(TraceabilityImplItem::getId, i -> i));
@@ -352,11 +374,12 @@ public class TraceabilityService {
             }
 
             TraceabilityMatrixRowDto row = new TraceabilityMatrixRowDto();
+            String safeReqText = req.getRequirementText() != null ? req.getRequirementText() : "";
             row.setRequirementId(req.getId());
             row.setReqCode(req.getReqCode() != null ? req.getReqCode() : "REQ-" + req.getId());
             row.setRequirementTitle(req.getTitle() != null ? req.getTitle()
-                    : (req.getRequirementText().length() > 70 ? req.getRequirementText().substring(0, 70) + "..." : req.getRequirementText()));
-            row.setRequirementText(req.getRequirementText());
+                    : (safeReqText.length() > 70 ? safeReqText.substring(0, 70) + "..." : safeReqText));
+            row.setRequirementText(safeReqText);
             row.setDesignReferences(linkedDesigns.stream().map(d -> d.getDesignCode() + ": " + d.getTitle()).toList());
             row.setImplementationReferences(linkedImpls.stream().map(i -> i.getImplCode() + ": " + i.getFileOrClassRef()).toList());
             row.setTestReferences(linkedTests.stream().map(t -> t.getTestCode() + ": " + t.getTitle() + " [" + t.getExecutionStatus() + "]").toList());
@@ -521,9 +544,10 @@ public class TraceabilityService {
         dto.setId(r.getId());
         dto.setProjectId(r.getProject().getId());
         dto.setReqCode(r.getReqCode() != null ? r.getReqCode() : "REQ-" + r.getId());
+        String safeReqText = r.getRequirementText() != null ? r.getRequirementText() : "";
         dto.setTitle(r.getTitle() != null ? r.getTitle()
-                : (r.getRequirementText().length() > 70 ? r.getRequirementText().substring(0, 70) + "..." : r.getRequirementText()));
-        dto.setRequirementText(r.getRequirementText());
+                : (safeReqText.length() > 70 ? safeReqText.substring(0, 70) + "..." : safeReqText));
+        dto.setRequirementText(safeReqText);
         dto.setCategory(r.getCategory());
         dto.setPriority(r.getPriority());
         dto.setComplexityLevel(r.getComplexityLevel());

@@ -24,10 +24,10 @@ public class ProjectIdeaGeneratorService {
     @Value("${projectguard.ai.provider:none}")
     private String aiProvider;
 
-    @Value("${projectguard.ai.api-key:}")
+    @Value("${projectguard.ai.api-key:${gemini.api.key:}}")
     private String aiApiKey;
 
-    @Value("${projectguard.ai.model:gemini-1.5-flash}")
+    @Value("${projectguard.ai.model:${gemini.api.model:gemini-3.5-flash-lite}}")
     private String aiModel;
 
     private final ProjectRepository projectRepository;

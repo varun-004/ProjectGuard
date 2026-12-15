@@ -4,18 +4,19 @@ import readinessService from '../services/readinessService';
 import { AuthContext } from '../context/AuthContext';
 import { useActiveProject } from '../context/ActiveProjectContext';
 import ProjectPicker, { EmptyProjectState } from '../components/ProjectPicker';
+import { ChartWrapper, Icon, KpiCard, buttonClasses } from '../components/ui';
 
 const VERDICT_STYLES = {
-  PROJECT_READY: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-  PROJECT_READY_WITH_IMPROVEMENTS: 'bg-amber-100 text-amber-800 border-amber-300',
-  NOT_READY: 'bg-red-100 text-red-800 border-red-300',
-  INSUFFICIENT_DATA: 'bg-slate-200 text-slate-800 border-slate-300',
+  PROJECT_READY: 'bg-success-bg text-success-fg border-success/30',
+  PROJECT_READY_WITH_IMPROVEMENTS: 'bg-warning-bg text-warning-fg border-warning/30',
+  NOT_READY: 'bg-danger-bg text-danger-fg border-danger/30',
+  INSUFFICIENT_DATA: 'bg-surface-subtle text-ink-secondary border-border',
 };
 
 const DIM_STATUS_BADGE = {
-  AVAILABLE: 'bg-green-100 text-green-700',
-  STALE: 'bg-amber-100 text-amber-800',
-  INSUFFICIENT_DATA: 'bg-gray-200 text-gray-700',
+  AVAILABLE: 'bg-success-bg text-success-fg',
+  STALE: 'bg-warning-bg text-warning-fg',
+  INSUFFICIENT_DATA: 'bg-surface-subtle text-ink-secondary',
 };
 
 const resolveFixLink = (text, projectId) => {
@@ -167,44 +168,44 @@ export default function ProjectReadinessReport({ embedded = false }) {
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6 print:hidden">
         {!embedded ? (
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">📜 Unified Project Readiness Report</h1>
-            <p className="text-gray-500 text-sm mt-1">
-              Integrates Phases 7, 10, 11, 13, 14, 15, 20, 21, 22 & 23 into a weighted verdict without hiding missing or stale evidence.
+            <h1 className="text-2xl font-bold text-ink-primary flex items-center gap-2.5"><Icon name="fileCheck" className="w-6 h-6 text-primary" /><span>Unified Project Readiness Report</span></h1>
+            <p className="text-ink-secondary text-sm mt-1">
+              Consolidates feasibility, skills, stack validation, effort, roadmap, risks, traceability, quality, and defense into a weighted verdict without hiding missing or stale evidence.
             </p>
           </div>
         ) : (
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Unified Project Readiness Report</h2>
-            <p className="text-xs text-gray-500 mt-0.5">Generates persisted readiness snapshots and downloadable PDF reports.</p>
+            <h2 className="text-lg font-semibold text-ink-primary">Unified Project Readiness Report</h2>
+            <p className="text-sm sm:text-xs text-ink-secondary mt-0.5">Generates persisted readiness snapshots and downloadable PDF reports.</p>
           </div>
         )}
         {report && (
-          <div className="flex gap-2">
-            <button onClick={() => window.print()}
-              className="bg-slate-700 text-white px-4 py-2 rounded-lg text-sm hover:bg-slate-800">
-              🖨️ Print Report
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 min-h-[44px] bg-navy text-ink-on-dark px-4 py-2 rounded-control text-sm font-medium hover:bg-sidebar-hover cursor-pointer">
+              <Icon name="printer" className="w-4 h-4" /><span>Print Report</span>
             </button>
-            <button onClick={() => handleDownloadPdf(report.id)}
-              className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700">
-              ⬇️ Download PDF
+            <button type="button" onClick={() => handleDownloadPdf(report.id)}
+              className="inline-flex items-center gap-1.5 min-h-[44px] bg-primary text-ink-on-dark px-4 py-2 rounded-control text-sm font-medium hover:bg-primary-hover cursor-pointer">
+              <Icon name="download" className="w-4 h-4" /><span>Download PDF</span>
             </button>
           </div>
         )}
       </div>
 
-      {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm print:hidden">{error}</div>}
-      {success && <div className="mb-4 p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm print:hidden">{success}</div>}
+      {error && <div role="alert" className="mb-4 p-3 bg-danger-bg border border-danger/30 text-danger-fg rounded-control text-sm print:hidden">{error}</div>}
+      {success && <div role="status" className="mb-4 p-3 bg-success-bg border border-success/30 text-success-fg rounded-control text-sm print:hidden">{success}</div>}
 
-      <div className="bg-white rounded-xl shadow-sm border p-4 mb-6 flex flex-wrap gap-3 items-end print:hidden">
+      <div className="bg-surface rounded-card shadow-card border border-border p-4 mb-6 flex flex-wrap gap-3 items-end print:hidden">
         {!embedded && (
-          <div className="flex-1 min-w-64">
+          <div className="flex-1 min-w-0 w-full">
             <ProjectPicker label="Select Project" value={activeProjectId} onChange={handleProjectChange} />
           </div>
         )}
         {selectedProjectId && (
           <button onClick={handleGenerate} disabled={generating}
-            className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-60">
-            {generating ? '⏳ Generating...' : '✨ Generate New Readiness Report'}
+            className="min-h-[44px] bg-primary text-ink-on-dark px-5 py-2 rounded-control text-sm font-semibold hover:bg-primary-hover cursor-pointer disabled:opacity-60">
+            {generating ? 'Generating...' : 'Generate New Readiness Report'}
           </button>
         )}
       </div>
@@ -213,90 +214,140 @@ export default function ProjectReadinessReport({ embedded = false }) {
         <EmptyProjectState />
       )}
 
-      {loading && <p className="text-sm text-gray-400">Loading reports...</p>}
+      {loading && <p className="text-sm text-ink-muted-text">Loading reports...</p>}
 
       {report && (
         <div className="space-y-6">
           {/* Official Printable Report Card */}
-          <div className="bg-white rounded-2xl shadow-sm border p-6 space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
-              <div>
-                <div className="text-xs font-mono text-indigo-700 font-bold">PROJECTGUARD READINESS REPORT · {report.reportCode}</div>
-                <h2 className="text-2xl font-bold text-gray-900 mt-1">{report.projectTitle}</h2>
-                <div className="text-xs text-gray-600 mt-1 space-y-0.5">
-                  <div>Student: <span className="font-medium">{report.studentName}</span> (@{report.studentUsername}) · Branch: <span className="font-medium">{report.engineeringBranch}</span></div>
-                  <div>Domain: <span className="font-medium">{report.projectDomain}</span> · Generated: {report.generatedAt ? new Date(report.generatedAt).toLocaleString() : ''}</div>
+          <div className="bg-surface rounded-card shadow-card border border-border overflow-hidden">
+            <section className="bg-navy text-ink-on-dark print:bg-surface print:text-ink-primary p-6 border-b border-sidebar-active print:border-divider flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="text-xs font-mono text-ink-secondary-on-dark print:text-primary font-bold">
+                  PROJECTGUARD READINESS REPORT · {report.reportCode}
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-ink-on-dark print:text-ink-primary break-words">
+                  {report.projectTitle}
+                </h2>
+                <div className="text-xs text-ink-secondary-on-dark print:text-ink-secondary pt-1 space-y-0.5 break-words">
+                  <div>
+                    Student: <span className="font-semibold text-ink-on-dark print:text-ink-primary">{report.studentName}</span> (@{report.studentUsername}) · Branch: <span className="font-semibold text-ink-on-dark print:text-ink-primary">{report.engineeringBranch}</span>
+                  </div>
+                  <div>
+                    Domain: <span className="font-semibold text-ink-on-dark print:text-ink-primary">{report.projectDomain}</span> · Generated: {report.generatedAt ? new Date(report.generatedAt).toLocaleString() : ''}
+                  </div>
                   {report.technologies?.length > 0 && <div>Technologies: {report.technologies.join(', ')}</div>}
                 </div>
               </div>
 
-              <div className={`px-4 py-3 rounded-xl border text-center min-w-52 ${VERDICT_STYLES[report.finalVerdict] || ''}`}>
+              <div className={`px-4 py-3 rounded-card border text-center min-w-[210px] shrink-0 ${VERDICT_STYLES[report.finalVerdict] || ''}`}>
                 <div className="text-xs uppercase font-bold tracking-wide">Final Readiness Result</div>
                 <div className="text-lg font-black mt-0.5">{report.finalVerdict?.replace(/_/g, ' ')}</div>
                 <div className="text-sm font-semibold mt-0.5">
                   {report.overallWeightedScore != null ? `Weighted Score: ${report.overallWeightedScore}%` : 'Score: INSUFFICIENT DATA'}
                 </div>
               </div>
-            </div>
+            </section>
 
-            <div className="p-4 bg-gray-50 rounded-xl text-sm text-gray-800">
-              <span className="font-semibold">Verdict Summary:</span> {report.finalExplanation}
-            </div>
-
-            {/* 9-Dimension Breakdown */}
-            <div>
-              <h3 className="font-semibold text-gray-800 mb-3">
-                Evaluation Dimensions ({report.availableDimensionsCount}/{report.totalDimensionsCount} evaluated · {report.staleDimensionsCount} stale)
-              </h3>
-              <div className="space-y-2.5">
-                {(report.dimensions || []).map(dim => (
-                  <div key={dim.dimensionName} className="p-3 border rounded-lg bg-white">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-gray-900">{dim.dimensionName}</span>
-                        <span className="text-xs text-gray-400">[{dim.phaseSource}]</span>
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${DIM_STATUS_BADGE[dim.status] || ''}`}>
-                          {dim.status}
-                        </span>
-                        <span className="text-xs text-gray-400">Weight: {dim.weight}%</span>
-                      </div>
-                      <span className="text-sm font-bold text-indigo-700">
-                        {dim.score != null ? `${dim.score}%` : 'INSUFFICIENT DATA'}
-                      </span>
-                    </div>
-                    {dim.score != null && (
-                      <div className="w-full bg-gray-200 rounded-full h-1.5 mb-1">
-                        <div className={`h-1.5 rounded-full ${dim.stale ? 'bg-amber-500' : 'bg-indigo-600'}`}
-                          style={{ width: `${Math.min(100, dim.score)}%` }} />
-                      </div>
-                    )}
-                    <div className="text-xs text-gray-600">{dim.summary}</div>
-                    {dim.staleReason && <div className="text-xs text-amber-700 mt-0.5">⚠️ {dim.staleReason}</div>}
-                  </div>
-                ))}
+            <div className="p-6 space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
+                <KpiCard
+                  icon="fileCheck"
+                  label="Weighted Score"
+                  value={report.overallWeightedScore != null ? `${report.overallWeightedScore}%` : 'Insufficient Data'}
+                  sub={report.finalVerdict?.replace(/_/g, ' ')}
+                  tone="primary"
+                />
+                <KpiCard
+                  icon="layers"
+                  label="Evaluated Dims"
+                  value={`${report.availableDimensionsCount} / ${report.totalDimensionsCount}`}
+                  sub={`${report.staleDimensionsCount} stale dimension(s)`}
+                  tone="info"
+                />
+                <KpiCard
+                  icon="alertTriangle"
+                  label="Missing Evidence"
+                  value={report.missingEvidence?.length || 0}
+                  sub={`${report.criticalBlockers?.length || 0} critical blocker(s)`}
+                  tone={(report.missingEvidence?.length || 0) > 0 ? 'warning' : 'success'}
+                />
               </div>
-            </div>
+
+              <div className="p-4 bg-surface-secondary rounded-card border border-border text-sm text-ink-primary break-words">
+                <span className="font-semibold">Verdict Summary:</span> {report.finalExplanation}
+              </div>
+
+              {(report.dimensions || []).length > 0 && (
+                <div className="print:hidden">
+                  <ChartWrapper
+                    title="Dimension Readiness Matrix"
+                    subtitle="Evaluated dimension percentages (missing inputs stay INSUFFICIENT DATA)"
+                    items={(report.dimensions || []).map((dim) => ({
+                      label: dim.dimensionName,
+                      value: dim.score != null ? Math.round(dim.score) : 0,
+                      text: dim.score != null ? `${dim.score}% (${dim.status})` : 'INSUFFICIENT DATA',
+                      tone: dim.score == null ? 'neutral' : dim.stale ? 'warning' : dim.score >= 80 ? 'success' : 'primary',
+                    }))}
+                    valueSuffix="%"
+                    ariaLabel="Readiness evaluation dimensions chart"
+                  />
+                </div>
+              )}
+
+              {/* 9-Dimension Breakdown */}
+              <div>
+                <h3 className="font-semibold text-ink-primary mb-3">
+                  Evaluation Dimensions ({report.availableDimensionsCount}/{report.totalDimensionsCount} evaluated · {report.staleDimensionsCount} stale)
+                </h3>
+                <div className="space-y-2.5">
+                  {(report.dimensions || []).map(dim => (
+                    <div key={dim.dimensionName} className="p-3.5 border border-border rounded-control bg-surface">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <span className="text-sm font-semibold text-ink-primary break-words">{dim.dimensionName}</span>
+                          <span className="text-xs text-ink-muted-text">[{dim.phaseSource}]</span>
+                          <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${DIM_STATUS_BADGE[dim.status] || ''}`}>
+                            {dim.status}
+                          </span>
+                          <span className="text-xs text-ink-muted-text">Weight: {dim.weight}%</span>
+                        </div>
+                        <span className="text-sm font-bold text-primary shrink-0">
+                          {dim.score != null ? `${dim.score}%` : 'INSUFFICIENT DATA'}
+                        </span>
+                      </div>
+                      {dim.score != null && (
+                        <div role="progressbar" aria-label={`${dim.dimensionName} score`} aria-valuenow={Math.round(dim.score)} aria-valuemin={0} aria-valuemax={100} className="w-full bg-surface-subtle rounded-full h-2 mb-1.5 print:border print:border-border">
+                          <div className={`h-1.5 rounded-full ${dim.stale ? 'bg-warning' : 'bg-accent'}`}
+                            style={{ width: `${Math.min(100, dim.score)}%` }} />
+                        </div>
+                      )}
+                      <div className="text-xs text-ink-secondary break-words">{dim.summary}</div>
+                      {dim.staleReason && <div className="text-xs text-warning-fg mt-1 flex items-center gap-1 break-words"><Icon name="alertTriangle" className="w-3.5 h-3.5 shrink-0" /><span>{dim.staleReason}</span></div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
 
             {/* Blockers, Missing Evidence, Strengths, Weaknesses, Actions */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 border border-red-200 bg-red-50/40 rounded-xl">
-                <div className="font-bold text-red-800 mb-1.5">Critical Blockers ({report.criticalBlockers?.length || 0})</div>
-                <ul className="list-disc list-inside space-y-1 text-red-700">
-                  {(report.criticalBlockers || []).length === 0 ? <li className="list-none text-green-700">Zero critical blockers.</li>
+              <div className="p-4 border border-danger/30 bg-danger-bg/50 rounded-card">
+                <div className="font-bold text-danger-fg mb-1.5">Critical Blockers ({report.criticalBlockers?.length || 0})</div>
+                <ul className="list-disc list-inside space-y-1 text-danger-fg">
+                  {(report.criticalBlockers || []).length === 0 ? <li className="list-none text-success-fg">Zero critical blockers.</li>
                     : report.criticalBlockers.map((b, i) => <li key={i}>{b}</li>)}
                 </ul>
               </div>
-              <div className="p-4 border border-slate-200 bg-slate-50 rounded-xl">
-                <div className="font-bold text-slate-800 mb-1.5">Missing / Unavailable Evidence ({report.missingEvidence?.length || 0})</div>
-                <ul className="list-disc list-inside space-y-1 text-slate-700">
-                  {(report.missingEvidence || []).length === 0 ? <li className="list-none text-green-700">All dimensions populated.</li>
+              <div className="p-4 border border-border bg-surface-secondary rounded-card">
+                <div className="font-bold text-ink-primary mb-1.5">Missing / Unavailable Evidence ({report.missingEvidence?.length || 0})</div>
+                <ul className="list-disc list-inside space-y-1 text-ink-secondary">
+                  {(report.missingEvidence || []).length === 0 ? <li className="list-none text-success-fg">All dimensions populated.</li>
                     : report.missingEvidence.map((m, i) => {
                       const fix = resolveFixLink(m, selectedProjectId);
                       return (
                         <li key={i}>
                           <span>{m}</span>
                           {fix && (
-                            <Link to={fix.to} className="ml-2 text-indigo-600 hover:underline font-medium">
+                            <Link to={fix.to} className="ml-2 text-primary hover:underline font-medium">
                               → {fix.label}
                             </Link>
                           )}
@@ -305,26 +356,26 @@ export default function ProjectReadinessReport({ embedded = false }) {
                     })}
                 </ul>
               </div>
-              <div className="p-4 border border-emerald-200 bg-emerald-50/30 rounded-xl">
-                <div className="font-bold text-emerald-800 mb-1.5">Strengths</div>
-                <ul className="list-disc list-inside space-y-1 text-emerald-800">
-                  {(report.strengths || []).length === 0 ? <li className="list-none text-gray-500">None &ge; 80% yet.</li>
+              <div className="p-4 border border-success/30 bg-success-bg/45 rounded-card">
+                <div className="font-bold text-success-fg mb-1.5">Strengths</div>
+                <ul className="list-disc list-inside space-y-1 text-success-fg">
+                  {(report.strengths || []).length === 0 ? <li className="list-none text-ink-muted-text">None &ge; 80% yet.</li>
                     : report.strengths.map((s, i) => <li key={i}>{s}</li>)}
                 </ul>
               </div>
-              <div className="p-4 border border-amber-200 bg-amber-50/30 rounded-xl">
-                <div className="font-bold text-amber-900 mb-1.5">Weaknesses & Recommended Actions</div>
-                <ul className="list-disc list-inside space-y-1 text-amber-800 mb-2">
+              <div className="p-4 border border-warning/30 bg-warning-bg/45 rounded-card">
+                <div className="font-bold text-warning-fg mb-1.5">Weaknesses & Recommended Actions</div>
+                <ul className="list-disc list-inside space-y-1 text-warning-fg mb-2">
                   {(report.weaknesses || []).map((w, i) => <li key={i}>{w}</li>)}
                 </ul>
-                <ul className="list-disc list-inside space-y-1 text-indigo-800">
+                <ul className="list-disc list-inside space-y-1 text-primary">
                   {(report.recommendedActions || []).map((a, i) => {
                     const fix = resolveFixLink(a, selectedProjectId);
                     return (
                       <li key={i}>
                         <span>{a}</span>
                         {fix && (
-                          <Link to={fix.to} className="ml-2 text-indigo-600 hover:underline font-medium">
+                          <Link to={fix.to} className="ml-2 text-primary hover:underline font-medium">
                             → {fix.label}
                           </Link>
                         )}
@@ -335,22 +386,23 @@ export default function ProjectReadinessReport({ embedded = false }) {
               </div>
             </div>
 
-            <div className="text-xs text-gray-500 border-t pt-3">
-              <span className="font-semibold text-gray-700">Methodology & Data Sources:</span> {report.methodologyNotes}
+            <div className="text-xs text-ink-secondary border-t border-divider pt-3 break-words">
+              <span className="font-semibold text-ink-primary">Methodology & Data Sources:</span> {report.methodologyNotes}
+            </div>
             </div>
           </div>
 
           {/* Historical Comparison */}
           {comparison?.previousReport && (
-            <div className="bg-white rounded-xl shadow-sm border p-5 print:hidden">
-              <h3 className="font-semibold text-gray-800 text-sm mb-2">📈 Comparison vs Previous Report ({comparison.previousReport.reportCode})</h3>
-              <div className="text-xs text-gray-600 mb-2">
-                Score Delta: <span className={`font-bold ${(comparison.overallScoreDelta ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+            <div className="bg-surface rounded-card shadow-card border border-border p-5 print:hidden">
+              <h3 className="font-semibold text-ink-primary text-sm mb-2 flex items-center gap-2"><Icon name="trendingUp" className="w-4 h-4 text-primary" /><span>Comparison vs Previous Report ({comparison.previousReport.reportCode})</span></h3>
+              <div className="text-xs text-ink-secondary mb-2">
+                Score Delta: <span className={`font-bold ${(comparison.overallScoreDelta ?? 0) >= 0 ? 'text-success-fg' : 'text-danger-fg'}`}>
                   {comparison.overallScoreDelta != null ? `${comparison.overallScoreDelta >= 0 ? '+' : ''}${comparison.overallScoreDelta}%` : 'N/A'}
                 </span>
               </div>
-              <ul className="list-disc list-inside text-xs text-gray-700 space-y-0.5">
-                {(comparison.dimensionChanges || []).length === 0 ? <li className="list-none text-gray-400">No dimension score shifts detected.</li>
+              <ul className="list-disc list-inside text-xs text-ink-secondary space-y-0.5">
+                {(comparison.dimensionChanges || []).length === 0 ? <li className="list-none text-ink-muted-text">No dimension score shifts detected.</li>
                   : comparison.dimensionChanges.map((d, i) => <li key={i}>{d}</li>)}
               </ul>
             </div>
@@ -358,20 +410,20 @@ export default function ProjectReadinessReport({ embedded = false }) {
 
           {/* Report History */}
           {history.length > 0 && (
-            <div className="bg-white rounded-xl shadow-sm border p-5 print:hidden">
-              <h3 className="font-semibold text-gray-800 text-sm mb-3">🕒 Historical Readiness Snapshots</h3>
+            <div className="bg-surface rounded-card shadow-card border border-border p-5 print:hidden">
+              <h3 className="font-semibold text-ink-primary text-sm mb-3 flex items-center gap-2"><Icon name="clock" className="w-4 h-4 text-primary" /><span>Historical Readiness Snapshots</span></h3>
               <div className="space-y-2">
                 {history.map(h => (
-                  <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-gray-50 rounded border text-xs">
+                  <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-surface-secondary rounded-control border border-border text-xs">
                     <div>
-                      <span className="font-mono font-bold text-indigo-700">{h.reportCode}</span>
-                      <span className="ml-2 text-gray-600">{h.generatedAt ? new Date(h.generatedAt).toLocaleString() : ''}</span>
-                      <span className="ml-2 font-semibold">{h.finalVerdict}</span>
-                      <span className="ml-2 text-gray-500">({h.overallWeightedScore != null ? `${h.overallWeightedScore}%` : 'INSUFFICIENT DATA'})</span>
+                      <span className="font-mono font-bold text-primary">{h.reportCode}</span>
+                      <span className="ml-2 text-ink-secondary">{h.generatedAt ? new Date(h.generatedAt).toLocaleString() : ''}</span>
+                      <span className="ml-2 font-semibold text-ink-primary">{h.finalVerdict}</span>
+                      <span className="ml-2 text-ink-muted-text">({h.overallWeightedScore != null ? `${h.overallWeightedScore}%` : 'INSUFFICIENT DATA'})</span>
                     </div>
                     <div className="flex gap-2">
-                      <button onClick={() => setReport(h)} className="text-blue-600 hover:underline">View</button>
-                      <button onClick={() => handleDownloadPdf(h.id)} className="text-indigo-600 hover:underline">PDF</button>
+                      <button type="button" onClick={() => setReport(h)} className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-control border border-border bg-surface text-info-fg hover:underline font-medium cursor-pointer">View</button>
+                      <button type="button" onClick={() => handleDownloadPdf(h.id)} className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded-control border border-border bg-surface text-primary hover:underline font-medium cursor-pointer">PDF</button>
                     </div>
                   </div>
                 ))}
@@ -383,8 +435,8 @@ export default function ProjectReadinessReport({ embedded = false }) {
 
       {/* Admin Configuration */}
       {isAdmin && config && (
-        <form onSubmit={handleSaveConfig} className="mt-6 bg-slate-50 border rounded-xl p-5 space-y-3 print:hidden">
-          <div className="text-sm font-semibold text-gray-800">Admin Readiness Framework Thresholds & Weights (Sum = 100%)</div>
+        <form onSubmit={handleSaveConfig} className="mt-6 bg-surface-secondary border border-border rounded-card p-5 space-y-3 print:hidden">
+          <div className="text-sm font-semibold text-ink-primary">Admin Readiness Framework Thresholds & Weights (Sum = 100%)</div>
           <div className="grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
             {[
               ['feasibilityWeight', 'Feasibility'],
@@ -401,14 +453,14 @@ export default function ProjectReadinessReport({ embedded = false }) {
               ['minimumRequiredDimensions', 'Min Dims'],
             ].map(([field, label]) => (
               <div key={field}>
-                <label className="text-gray-600 block mb-1">{label}</label>
+                <label className="text-ink-secondary block mb-1">{label}</label>
                 <input type="number" step="0.5" value={config[field]}
                   onChange={e => setConfig(c => ({ ...c, [field]: Number(e.target.value) }))}
-                  className="w-full px-2 py-1 border rounded bg-white" />
+                  className="w-full px-2 py-1 border border-input-border rounded bg-surface text-ink-primary" />
               </div>
             ))}
           </div>
-          <button type="submit" className="bg-slate-800 text-white px-4 py-1.5 rounded text-xs hover:bg-slate-900">
+          <button type="submit" className="bg-navy text-ink-on-dark px-4 py-1.5 rounded-control text-xs font-medium hover:bg-sidebar-hover cursor-pointer">
             Save Readiness Config
           </button>
         </form>
@@ -416,20 +468,20 @@ export default function ProjectReadinessReport({ embedded = false }) {
 
       {/* Next Step Journey Card */}
       {!embedded && (
-      <div className="mt-8 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
+      <div className="mt-8 bg-accent-soft/75 border border-primary/20 rounded-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Next Step</p>
-          <h3 className="text-base font-bold text-gray-900 mt-0.5">Return to your journey overview</h3>
-          <p className="text-xs text-gray-600 mt-0.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">Next Step</p>
+          <h3 className="text-base font-bold text-ink-primary mt-0.5">Return to your journey overview</h3>
+          <p className="text-xs text-ink-secondary mt-0.5">
             Review your overall milestone progress and next recommended stage on your dashboard.
           </p>
         </div>
         <Link
           to="/dashboard"
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors shrink-0"
+          className={buttonClasses({ variant: 'primary', size: 'md', className: 'shrink-0' })}
         >
           <span>Back to Dashboard</span>
-          <span>→</span>
+          <Icon name="arrowRight" className="w-4 h-4" />
         </Link>
       </div>
       )}

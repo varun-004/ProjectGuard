@@ -28,6 +28,8 @@ public class RecommendationService {
     private final UserRepository userRepository;
     private final ProjectRepository projectRepository;
     private final ProjectIdeaGeneratorService ideaGeneratorService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.projectguard.repository.AssessmentResultRepository assessmentResultRepository;
 
     public RecommendationService(RecommendationEngineService recommendationEngine,
                                  StudentProjectRecommendationRepository recommendationRepository,
@@ -63,12 +65,24 @@ public class RecommendationService {
 
         List<ProjectRecommendationResponse> resultResponses;
 
-        if (!persisted.isEmpty() && !forceRefresh) {
+        boolean staleCache = false;
+        if (!persisted.isEmpty() && !forceRefresh && assessmentResultRepository != null) {
+            List<AssessmentResult> assessments = assessmentResultRepository.findByStudentProfileIdOrderByCreatedAtDesc(profile.getId());
+            if (!assessments.isEmpty()) {
+                LocalDateTime latestAssessAt = assessments.stream().map(AssessmentResult::getCreatedAt).filter(Objects::nonNull).max(LocalDateTime::compareTo).orElse(null);
+                LocalDateTime recCreatedAt = persisted.stream().map(StudentProjectRecommendation::getUpdatedAt).filter(Objects::nonNull).min(LocalDateTime::compareTo).orElse(null);
+                if (latestAssessAt != null && (recCreatedAt == null || latestAssessAt.isAfter(recCreatedAt))) {
+                    staleCache = true;
+                }
+            }
+        }
+
+        if (!persisted.isEmpty() && !forceRefresh && !staleCache) {
             // Load from database to satisfy persistence reload requirement
             resultResponses = new ArrayList<>();
             for (StudentProjectRecommendation rec : persisted) {
                 Project p = rec.getProject();
-                resultResponses.add(mapPersistedToDto(rec, p));
+                resultResponses.add(mapPersistedToDto(rec, p, profile));
             }
         } else {
             // Retrieve history of previously recommended project IDs to avoid duplicate recommendations
@@ -162,7 +176,7 @@ public class RecommendationService {
                 recommendationRepository.findByStudentProfileIdAndProjectId(profile.getId(), projectId);
 
         if (opt.isPresent()) {
-            return mapPersistedToDto(opt.get(), project);
+            return mapPersistedToDto(opt.get(), project, profile);
         }
 
         // Compute on the fly if not persisted yet
@@ -173,7 +187,7 @@ public class RecommendationService {
                 .orElseThrow(() -> new ResourceNotFoundException("No recommendation found for project ID: " + projectId));
     }
 
-    private ProjectRecommendationResponse mapPersistedToDto(StudentProjectRecommendation rec, Project p) {
+    private ProjectRecommendationResponse mapPersistedToDto(StudentProjectRecommendation rec, Project p, StudentProfile profile) {
         ProjectRecommendationResponse dto = new ProjectRecommendationResponse();
         dto.setRecommendationId(rec.getId());
         dto.setProjectId(p.getId());
@@ -257,6 +271,9 @@ public class RecommendationService {
 
         if (p.getIsCatalog() != null && !p.getIsCatalog()) {
             dto.setIsGeneratedIdea(true);
+        }
+        if (profile != null && recommendationEngine != null) {
+            dto.setAssessedSkillsMatch(recommendationEngine.evaluateSkillMatches(profile, p));
         }
 
         return dto;

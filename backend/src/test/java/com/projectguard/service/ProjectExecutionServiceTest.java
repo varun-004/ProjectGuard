@@ -3,7 +3,10 @@ package com.projectguard.service;
 import com.projectguard.dto.risk.*;
 import com.projectguard.entity.*;
 import com.projectguard.entity.enums.*;
+import com.projectguard.exception.BadRequestException;
 import com.projectguard.repository.*;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -196,6 +199,34 @@ class ProjectExecutionServiceTest {
 
         assertThrows(AccessDeniedException.class, () ->
                 executionService.updateMilestone("student@example.com", 500L, new MilestoneRequest())
+        );
+    }
+
+    @Test
+    void testTaskTitleValidation_RejectsTitlesOver200Chars() {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        String valid200 = "A".repeat(200);
+        String over201 = "B".repeat(201);
+
+        TaskRequest validReq = new TaskRequest();
+        validReq.setTitle(valid200);
+        assertTrue(validator.validate(validReq).isEmpty());
+
+        TaskRequest invalidReq = new TaskRequest();
+        invalidReq.setTitle(over201);
+        assertFalse(validator.validate(invalidReq).isEmpty());
+
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(testUser));
+        when(studentProfileRepository.findByUserId(10L)).thenReturn(Optional.of(testProfile));
+        when(milestoneRepository.findById(200L)).thenReturn(Optional.of(testMilestone));
+
+        assertThrows(BadRequestException.class, () ->
+                executionService.createTask("student@example.com", 200L, invalidReq)
+        );
+
+        when(taskRepository.findById(300L)).thenReturn(Optional.of(testTask));
+        assertThrows(BadRequestException.class, () ->
+                executionService.updateTask("student@example.com", 300L, invalidReq)
         );
     }
 }
